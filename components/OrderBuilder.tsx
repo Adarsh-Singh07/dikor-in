@@ -204,9 +204,15 @@ export default function OrderBuilder({ onConfig, compact = false }: {
         advancePct: 75,
       };
 
+      const payloadBody = JSON.stringify(payload);
+      if (payloadBody.length > 3_800_000) {
+        setError("Total photo size is still too large for a single upload. Please keep 4–5 clear photos and remove extras.");
+        return;
+      }
+
       const res = await api<{ order: { id: string; trackingToken: string } }>("/api/orders", {
         method: "POST",
-        body: JSON.stringify(payload),
+        body: payloadBody,
       });
 
       setOrderConfirmed(res.order);

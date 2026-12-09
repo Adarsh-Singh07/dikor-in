@@ -104,18 +104,28 @@ async function runTests() {
     await waitForServer(`${baseUrl}/order`);
     console.log(`PASS: Next.js server listening at ${baseUrl}`);
 
-    // 3. Verify frontend pages load & include Razorpay checkout script
+    // 3. Verify frontend pages load, include mobile-web-app-capable & Razorpay checkout script, and /api/auth/me returns 200
     for (const route of ["/", "/order", "/how-it-works"]) {
       const res = await fetch(`${baseUrl}${route}`);
       assert.equal(res.status, 200, `GET ${route} should return 200`);
       const html = await res.text();
       assert.equal(html.includes(keySecret), false, `HTML for ${route} must not contain KEY_SECRET`);
       assert.ok(
+        html.includes("mobile-web-app-capable"),
+        `HTML for ${route} should include <meta name="mobile-web-app-capable" content="yes">`
+      );
+      assert.ok(
         html.includes("https://checkout.razorpay.com/v1/checkout.js"),
         `HTML for ${route} should include Razorpay checkout.js script`
       );
     }
-    console.log("PASS: Public pages render 200, include checkout.js, and do not leak KEY_SECRET");
+    {
+      const meRes = await fetch(`${baseUrl}/api/auth/me`);
+      assert.equal(meRes.status, 200, "Unauthenticated GET /api/auth/me should return 200 with { user: null }");
+      const meData = await meRes.json();
+      assert.equal(meData.user, null);
+    }
+    console.log("PASS: Public pages render 200 with mobile-web-app-capable + checkout.js, /api/auth/me returns 200, no KEY_SECRET leak");
 
     // 4. Test POST /api/create-order validation edge cases
     {

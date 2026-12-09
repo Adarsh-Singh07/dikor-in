@@ -37,6 +37,7 @@ export const metadata: Metadata = {
     "DIKOR crafts custom 3D miniatures from your photos: dogs, cats, and human portraits. Hand-sculpted in resin, hand-painted in acrylic, delivered across India.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "DIKOR" },
+  other: { "mobile-web-app-capable": "yes" },
   icons: { icon: "/icon", apple: "/apple-icon" },
   openGraph: {
     title: "DIKOR · Custom 3D Miniatures Studio",
