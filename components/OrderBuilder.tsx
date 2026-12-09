@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth, api, fileToDataURL } from "@/lib/client";
+import { startRazorpayCheckout } from "@/lib/razorpay-client";
+import RazorpayCheckoutButton from "@/components/RazorpayCheckoutButton";
 import { GoldButton, GhostButton, Field, inputCls } from "@/components/ui";
 import {
   CATEGORIES,
@@ -88,7 +90,7 @@ function PhotoDrop({ photos, setPhotos, error, setError }: {
 /* ---------- the builder ----------
    Categories: Pets, Cats, Kids, Decor only.
    Order/auth/payment logic is upstream's real flow (create order via
-   /api/orders, Easebuzz via the dashboard order page, WhatsApp fallback).
+   /api/orders, Razorpay Standard Checkout for 75% advance, WhatsApp fallback).
    The 75% payment split is shown ONLY when signed in (`me`); guests see
    only the total and "Payment details appear after you sign in." ---------- */
 export default function OrderBuilder({ onConfig, compact = false }: {
@@ -107,9 +109,16 @@ export default function OrderBuilder({ onConfig, compact = false }: {
   const [ownerName, setOwnerName] = useState(me?.name || "");
   const [ownerPhone, setOwnerPhone] = useState("");
   const [ownerEmail, setOwnerEmail] = useState(me?.email || "");
+
+  useEffect(() => {
+    if (!me) return;
+    setOwnerName((prev) => prev || me.name || "");
+    setOwnerEmail((prev) => prev || me.email || "");
+  }, [me]);
   const [city, setCity] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [error, setError] = useState("");
   const [orderConfirmed, setOrderConfirmed] = useState<{ id: string; trackingToken: string } | null>(null);
 
@@ -163,7 +172,7 @@ export default function OrderBuilder({ onConfig, compact = false }: {
     return true;
   };
 
-  const handleCreateOrder = async (payMethod: "easebuzz" | "whatsapp") => {
+  const handleCreateOrder = async (payMethod: "razorpay" | "whatsapp") => {
     setError("");
     if (!ownerName.trim()) {
       setError("Please provide your name.");
@@ -202,8 +211,28 @@ export default function OrderBuilder({ onConfig, compact = false }: {
 
       setOrderConfirmed(res.order);
 
-      if (payMethod === "easebuzz") {
-        router.push(`/dashboard/orders/${res.order.id}?token=${res.order.trackingToken}&init=advance`);
+      if (payMethod === "razorpay" && split) {
+        const payResult = await startRazorpayCheckout({
+          amountPaise: Math.round(split.advance * 100),
+          currency: "INR",
+          receipt: `${res.order.id}_advance`,
+          description: `DIKOR 3D Keepsake 75% Advance - ${payload.title}`,
+          orderId: res.order.id,
+          paymentType: "advance",
+          trackingToken: res.order.trackingToken,
+          customerName: ownerName.trim(),
+          customerEmail: ownerEmail.trim() || null,
+          customerPhone: ownerPhone.trim() || null,
+        });
+
+        if (payResult.status === "success") {
+          setPaymentSuccess(true);
+          router.push(
+            `/dashboard/orders/${res.order.id}?token=${res.order.trackingToken}&payment=success`
+          );
+        } else {
+          setError(payResult.message);
+        }
       } else {
         const waMsg = `Hi DIKOR Atelier! I just configured an order (#${res.order.id}) for a ${category} figurine.\nSize: ${sizeLabel}\nName on Plaque: ${tagText || name || "None"}\nCustomer: ${ownerName}\nPhone: ${ownerPhone}\nTracking: ${window.location.origin}/dashboard/orders/${res.order.id}?token=${res.order.trackingToken}`;
         window.open(whatsappOrderLink(waMsg), "_blank");
@@ -230,11 +259,52 @@ export default function OrderBuilder({ onConfig, compact = false }: {
             : "Your custom miniature is logged in our studio queue. Sign in to see payment details and track your order."}
         </p>
 
+        {error && (
+          <p className="mx-auto mt-4 max-w-md rounded-sm bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           {me && split && (
-            <Link href={`/dashboard/orders/${orderConfirmed.id}?token=${orderConfirmed.trackingToken}`}>
-              <GoldButton>Proceed to 75% Advance ({inr(split.advance)})</GoldButton>
-            </Link>
+            <>
+              <RazorpayCheckoutButton
+                label={
+                  paymentSuccess
+                    ? "Payment Verified! Redirecting..."
+                    : busy
+                      ? "Opening Razorpay..."
+                      : `Pay 75% Advance (${inr(split.advance)}) via Razorpay`
+                }
+                disabled={busy || paymentSuccess}
+                amountPaise={Math.round(split.advance * 100)}
+                currency="INR"
+                receipt={`${orderConfirmed.id}_advance`}
+                description={`DIKOR 3D Keepsake 75% Advance - #${orderConfirmed.id}`}
+                orderId={orderConfirmed.id}
+                paymentType="advance"
+                trackingToken={orderConfirmed.trackingToken}
+                customerName={ownerName.trim()}
+                customerEmail={ownerEmail.trim() || null}
+                customerPhone={ownerPhone.trim() || null}
+                onStart={() => setError("")}
+                onSuccess={() => {
+                  setError("");
+                  setPaymentSuccess(true);
+                  router.push(
+                    `/dashboard/orders/${orderConfirmed.id}?token=${orderConfirmed.trackingToken}&payment=success`
+                  );
+                }}
+                onCancel={(msg) => setError(msg)}
+                onError={(msg) => setError(msg)}
+              />
+              <Link
+                href={`/dashboard/orders/${orderConfirmed.id}?token=${orderConfirmed.trackingToken}`}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-charcoal/20 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-charcoal hover:border-rosegold"
+              >
+                View Order Details
+              </Link>
+            </>
           )}
           {!me && (
             <Link href="/auth">
@@ -421,8 +491,8 @@ export default function OrderBuilder({ onConfig, compact = false }: {
             loading ? <p className="mt-5 text-sm text-charcoal-muted">Checking your sign-in…</p> : me ? (
               <div className="mt-6 space-y-3">
                 <div className="flex flex-col gap-3 sm:flex-row">
-                  <GoldButton disabled={busy} className="flex-1" onClick={() => handleCreateOrder("easebuzz")}>
-                    {busy ? "Reserving..." : `Pay 75% Advance (${inr(split!.advance)}) via Easebuzz`}
+                  <GoldButton disabled={busy} className="flex-1" onClick={() => handleCreateOrder("razorpay")}>
+                    {busy ? "Reserving..." : `Pay 75% Advance (${inr(split!.advance)}) via Razorpay`}
                   </GoldButton>
                   <button
                     type="button"

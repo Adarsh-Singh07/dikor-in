@@ -18,22 +18,25 @@ export async function POST(req: NextRequest) {
 
     const { key, salt, isConfigured } = getEasebuzzConfig();
 
-    let isValid = true;
-    if (isConfigured && hash) {
-      isValid = verifyEasebuzzResponseHash({
-        salt,
-        key,
-        status,
-        txnid,
-        amount,
-        productinfo,
-        firstname,
-        email,
-        udf1,
-        udf2,
-        receivedHash: hash,
-      });
+    if (!isConfigured || !hash) {
+      return NextResponse.redirect(
+        new URL(udf1 ? `/dashboard/orders/${udf1}?payment=failed` : "/", req.url)
+      );
     }
+
+    const isValid = verifyEasebuzzResponseHash({
+      salt,
+      key,
+      status,
+      txnid,
+      amount,
+      productinfo,
+      firstname,
+      email,
+      udf1,
+      udf2,
+      receivedHash: hash,
+    });
 
     if (isValid && status.toLowerCase() === "success" && udf1) {
       const order = await db.getOrder(udf1);

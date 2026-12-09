@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Reveal } from "@/components/Reveal";
 import OrderTimeline from "@/components/OrderTimeline";
 import { StatusPill, GoldButton, GhostButton, Field, inputCls } from "@/components/ui";
 import { api } from "@/lib/client";
+import { startRazorpayCheckout } from "@/lib/razorpay-client";
 import { inr, advanceAmount, balanceAmount, type Order } from "@/lib/types";
 
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -18,10 +18,11 @@ function CardTitle({ children }: { children: React.ReactNode }) {
 }
 
 export default function OrderDetail({ id, backHref }: { id: string; backHref: string }) {
-  const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [trackingToken, setTrackingToken] = useState("");
   const [revNote, setRevNote] = useState("");
   const [showRev, setShowRev] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,14 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
     let live = true;
     (async () => {
       try {
-        const d = await api(`/api/orders/${id}`);
+        const params = new URLSearchParams(window.location.search);
+        const urlToken = params.get("token") || "";
+        if (urlToken && live) setTrackingToken(urlToken);
+        if (params.get("payment") === "success" && live) {
+          setNotice("Payment verified and recorded! Thank you.");
+        }
+        const qs = urlToken ? `?token=${encodeURIComponent(urlToken)}` : "";
+        const d = await api(`/api/orders/${id}${qs}`);
         if (live) setOrder(d.order);
       } catch (e) {
         if (live) setError(e instanceof Error ? e.message : "Could not load order");
@@ -43,13 +51,15 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
     };
   }, [id]);
 
+  const tokenQs = trackingToken ? `?token=${encodeURIComponent(trackingToken)}` : "";
+
   const act = async (fn: () => Promise<{ order: Order }>, doneMsg?: string) => {
     setBusy(true);
     setError("");
     try {
       const d = await fn();
       setOrder(d.order);
-      if (doneMsg) alert(doneMsg);
+      if (doneMsg) setNotice(doneMsg);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Action failed");
     } finally {
@@ -58,17 +68,37 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
   };
 
   const handleInitiatePayment = async (type: "advance" | "balance") => {
+    if (!order) return;
     setBusy(true);
     setError("");
+    setNotice("");
     try {
-      const res = await api(`/api/orders/${id}/pay`, {
-        method: "POST",
-        body: JSON.stringify({ type, initiate: true }),
+      const amountInr = type === "advance" ? advanceAmount(order) : balanceAmount(order);
+      const result = await startRazorpayCheckout({
+        amountPaise: Math.round(amountInr * 100),
+        currency: "INR",
+        receipt: `${order.id}_${type}`,
+        description: `DIKOR 3D Keepsake ${type === "advance" ? "75% Advance" : "25% Balance"} - ${order.title}`,
+        orderId: order.id,
+        paymentType: type,
+        trackingToken: trackingToken || order.trackingToken,
+        customerName: order.customerName,
+        customerEmail: order.customerEmail,
+        customerPhone: order.customerPhone,
       });
-      if (res.paymentUrl) {
-        router.push(res.paymentUrl);
+
+      if (result.status === "success") {
+        if (result.order) {
+          setOrder(result.order);
+        } else {
+          const refreshed = await api(`/api/orders/${id}${tokenQs}`);
+          setOrder(refreshed.order);
+        }
+        setNotice(
+          `Payment verified (${result.razorpay_payment_id}). Your order is updated!`
+        );
       } else {
-        await act(() => api(`/api/orders/${id}/pay`, { method: "POST", body: JSON.stringify({ type }) }));
+        setError(result.message);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Payment initiation failed");
@@ -105,6 +135,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
           <StatusPill status={order.status} />
         </div>
       </Reveal>
+      {notice && <p className="mt-4 rounded-sm border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{notice}</p>}
       {error && <p className="mt-4 rounded-sm bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
       {/* Guest claim notification banner */}
@@ -165,7 +196,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                   <div className="rounded-sm bg-cream p-5">
                     <p className="text-xs uppercase tracking-[0.18em] text-charcoal-muted font-bold">75% Advance</p>
                     <p className="mt-1 font-display text-3xl text-charcoal">{inr(adv)}</p>
-                    <p className="mt-1 text-xs font-semibold">{order.advancePaid ? <span className="text-emerald-700">✓ Paid via Easebuzz</span> : "Due to begin 3D print"}</p>
+                    <p className="mt-1 text-xs font-semibold">{order.advancePaid ? <span className="text-emerald-700">✓ Paid</span> : "Due to begin 3D print"}</p>
                   </div>
                   <div className="rounded-sm bg-cream p-5">
                     <p className="text-xs uppercase tracking-[0.18em] text-charcoal-muted font-bold">25% Balance</p>
@@ -180,14 +211,14 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
               )}
 
               {/* Pay Advance Button */}
-              {(!order.advancePaid || order.status === "photos_received" || order.status === "advance_pending") && (
+              {!order.advancePaid && order.totalPrice >= 100 && adv >= 1 && order.status !== "cancelled" && (
                 <div className="mt-6 pt-4 border-t border-charcoal/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                   <div>
                     <p className="font-semibold text-charcoal text-sm">Step 1: Reserve Your Atelier Slot</p>
                     <p className="text-xs text-charcoal-muted">Pay 75% advance to start CAD sculpting & resin printing.</p>
                   </div>
                   <GoldButton disabled={busy} onClick={() => handleInitiatePayment("advance")}>
-                    {busy ? "Connecting..." : `Pay 75% Advance (${inr(adv)}) via Easebuzz`}
+                    {busy ? "Connecting..." : `Pay 75% Advance (${inr(adv)}) via Razorpay`}
                   </GoldButton>
                 </div>
               )}
@@ -217,7 +248,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                       <div className="flex flex-wrap gap-3">
                         <GoldButton
                           disabled={busy}
-                          onClick={() => act(() => api(`/api/orders/${id}/approve`, { method: "POST" }), "Craft Approved! You can now clear the balance for shipping.")}
+                          onClick={() => act(() => api(`/api/orders/${id}/approve${tokenQs}`, { method: "POST" }), "Craft Approved! You can now clear the balance for shipping.")}
                         >
                           ✓ Approve: Looks Perfect!
                         </GoldButton>
@@ -234,7 +265,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                           <GoldButton
                             disabled={busy}
                             onClick={() =>
-                              act(() => api(`/api/orders/${id}/request-changes`, { method: "POST", body: JSON.stringify({ note: revNote }) })).then(() => {
+                              act(() => api(`/api/orders/${id}/request-changes${tokenQs}`, { method: "POST", body: JSON.stringify({ note: revNote }) })).then(() => {
                                 setShowRev(false);
                                 setRevNote("");
                               })
@@ -254,7 +285,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
           )}
 
           {/* Balance Clearance & Shipping */}
-          {(order.status === "approved" || !order.balancePaid && ["approved", "in_production"].includes(order.status)) && (
+          {!order.balancePaid && order.advancePaid && order.totalPrice >= 100 && bal >= 1 && ["approved", "in_production", "balance_pending"].includes(order.status) && (
             <Reveal>
               <Card className="border border-gold/30">
                 <CardTitle>Step 2: Clear 25% Balance & Ship</CardTitle>
@@ -263,7 +294,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                 </p>
                 <div className="mt-5">
                   <GoldButton disabled={busy} onClick={() => handleInitiatePayment("balance")}>
-                    {busy ? "Connecting..." : `Pay Final 25% Balance (${inr(bal)}) via Easebuzz`}
+                    {busy ? "Connecting..." : `Pay Final 25% Balance (${inr(bal)}) via Razorpay`}
                   </GoldButton>
                 </div>
               </Card>

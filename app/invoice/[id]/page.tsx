@@ -200,11 +200,11 @@ export default function InvoicePage() {
               <span className="font-semibold">₹{order.totalPrice.toLocaleString("en-IN")}</span>
             </div>
             <div className="flex justify-between text-emerald-800">
-              <span>75% Advance Paid (Easebuzz):</span>
+              <span>75% Advance Paid:</span>
               <span className="font-semibold">-₹{order.advanceAmount.toLocaleString("en-IN")}</span>
             </div>
             <div className="flex justify-between text-emerald-800">
-              <span>25% Balance Paid (Easebuzz):</span>
+              <span>25% Balance Paid:</span>
               <span className="font-semibold">-₹{order.balanceAmount.toLocaleString("en-IN")}</span>
             </div>
             <hr className="border-charcoal/15 my-2" />

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/server-auth";
-import { db, inr, advanceAmount } from "@/lib/store";
+import { db, inr, advanceAmount, balanceAmount } from "@/lib/store";
 import { StatusPill, DemoBadge } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -65,11 +65,24 @@ export default async function DashboardPage() {
                   </p>
                 )}
 
-                {(!o.advancePaid || o.status === "photos_received") && o.totalPrice > 0 && (
-                  <p className="mt-4 rounded-sm bg-cream-dark px-4 py-2.5 text-xs font-semibold text-gold-dark">
-                    75% Advance: {inr(advanceAmount(o))} &bull; Tap to pay via Easebuzz
-                  </p>
-                )}
+                {!o.advancePaid &&
+                  o.totalPrice >= 100 &&
+                  advanceAmount(o) >= 1 &&
+                  o.status !== "cancelled" && (
+                    <p className="mt-4 rounded-sm bg-cream-dark px-4 py-2.5 text-xs font-semibold text-gold-dark">
+                      75% Advance: {inr(advanceAmount(o))} &bull; Tap to pay via Razorpay
+                    </p>
+                  )}
+
+                {!o.balancePaid &&
+                  o.advancePaid &&
+                  o.totalPrice >= 100 &&
+                  balanceAmount(o) >= 1 &&
+                  ["approved", "in_production", "balance_pending"].includes(o.status) && (
+                    <p className="mt-4 rounded-sm bg-cream-dark px-4 py-2.5 text-xs font-semibold text-gold-dark">
+                      25% Balance: {inr(balanceAmount(o))} &bull; Tap to pay via Razorpay
+                    </p>
+                  )}
 
                 {o.status === "delivered" && (
                   <div className="mt-4 flex items-center justify-between border-t border-charcoal/10 pt-3 text-xs font-bold text-emerald-800">

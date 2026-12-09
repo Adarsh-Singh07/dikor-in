@@ -119,15 +119,30 @@ export interface DBInvoice {
   createdAt: string;
 }
 
-// In-memory fallback cache when offline or local testing
-const localCache = {
-  users: new Map<string, DBUser>(),
-  orders: new Map<string, DBOrder>(),
-  products: new Map<string, DBProduct>(),
-  payments: new Map<string, DBPayment>(),
-  invoices: new Map<string, DBInvoice>(),
-  seeded: false,
+// In-memory fallback cache when offline or local testing (shared across Next.js route chunks via globalThis)
+interface LocalCacheStore {
+  users: Map<string, DBUser>;
+  orders: Map<string, DBOrder>;
+  products: Map<string, DBProduct>;
+  payments: Map<string, DBPayment>;
+  invoices: Map<string, DBInvoice>;
+  seeded: boolean;
+}
+
+const globalForCache = globalThis as typeof globalThis & {
+  __dikorLocalCache?: LocalCacheStore;
 };
+
+const localCache: LocalCacheStore =
+  globalForCache.__dikorLocalCache ??
+  (globalForCache.__dikorLocalCache = {
+    users: new Map<string, DBUser>(),
+    orders: new Map<string, DBOrder>(),
+    products: new Map<string, DBProduct>(),
+    payments: new Map<string, DBPayment>(),
+    invoices: new Map<string, DBInvoice>(),
+    seeded: false,
+  });
 
 function seedFallbackData() {
   if (localCache.seeded) return;
@@ -582,6 +597,37 @@ export const dikorDB = {
   },
 
   // ---- PAYMENTS ----
+  async findPaymentByTransactionId(transactionId: string): Promise<DBPayment | null> {
+    const txn = transactionId.trim();
+    if (!txn) return null;
+
+    const res = await query(
+      `SELECT txnid, order_id, part, amount, status, mode, created_at
+       FROM payments
+       WHERE txnid = $1 OR easepayid = $1
+       LIMIT 1`,
+      [txn]
+    );
+    if (res && res.rows.length > 0) {
+      const r = res.rows[0];
+      return {
+        id: r.txnid,
+        orderId: r.order_id,
+        paymentType: (r.part as "advance" | "balance" | "full") || "advance",
+        amount: Number(r.amount) || 0,
+        gateway: r.mode || "razorpay",
+        status: (r.status as DBPayment["status"]) || "success",
+        transactionId: r.txnid,
+        createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
+      };
+    }
+
+    for (const pay of localCache.payments.values()) {
+      if (pay.transactionId === txn) return pay;
+    }
+    return null;
+  },
+
   async recordPayment(p: {
     orderId: string;
     paymentType: "advance" | "balance" | "full";
@@ -590,8 +636,8 @@ export const dikorDB = {
     transactionId?: string;
   }): Promise<DBPayment> {
     const payId = `PAY-${Date.now().toString(36).toUpperCase()}`;
-    const txn = p.transactionId || `EBZ_${Date.now()}`;
-    const gateway = p.gateway || "easebuzz";
+    const txn = p.transactionId || `RZP_${Date.now()}`;
+    const gateway = p.gateway || "razorpay";
 
     await query(
       `INSERT INTO payments (txnid, order_id, part, amount, status, mode, easepayid, created_at, updated_at)
@@ -599,6 +645,13 @@ export const dikorDB = {
        ON CONFLICT (txnid) DO UPDATE SET status = EXCLUDED.status, updated_at = NOW()`,
       [txn, p.orderId, p.paymentType, String(p.amount), "success", gateway, txn]
     );
+
+    for (const existing of localCache.payments.values()) {
+      if (existing.transactionId === txn) {
+        existing.status = "success";
+        return existing;
+      }
+    }
 
     const payment: DBPayment = {
       id: payId,
