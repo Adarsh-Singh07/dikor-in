@@ -7,6 +7,7 @@ import {
   isRazorpayAuthFailure,
   verifyRazorpaySignature,
 } from "@/lib/razorpay";
+import { sendPaymentReceiptEmail } from "@/lib/email";
 
 interface VerifyPaymentBody {
   razorpay_order_id?: unknown;
@@ -209,6 +210,21 @@ export async function POST(req: NextRequest) {
           `25% Final balance of ₹${amountInr.toLocaleString("en-IN")} verified via Razorpay (${razorpayPaymentId}). Preparing for dispatch.`,
           order.customerName || "customer"
         );
+
+  if (updated?.customerEmail) {
+    const origin = req.headers.get("origin") || process.env.NEXT_PUBLIC_SITE_URL || "https://dikor.in";
+    const trackingUrl = `${origin}/dashboard/orders/${updated.id}?token=${updated.trackingToken}`;
+    sendPaymentReceiptEmail({
+      to: updated.customerEmail,
+      customerName: updated.customerName,
+      orderId: updated.id,
+      title: updated.title,
+      paymentType: payType,
+      amount: amountInr,
+      transactionId: razorpayPaymentId,
+      trackingUrl,
+    }).catch((mailErr) => console.error("Payment receipt email failed:", mailErr));
+  }
 
   return json({
     success: true,

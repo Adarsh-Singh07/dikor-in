@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { db, type OrderStatus } from "@/lib/store";
 import { getSessionUser, json, err } from "@/lib/api-lib";
-import { sendEmail, generateInvoiceEmailHtml } from "@/lib/email";
+import { sendEmail, sendStatusUpdateEmail, generateInvoiceEmailHtml } from "@/lib/email";
 
 const STATUSES: OrderStatus[] = [
   "photos_received",
@@ -28,11 +28,18 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   const order = await db.getOrder(params.id);
   if (!order) return err("Order not found", 404);
 
-  // Allow access if admin, or owner, or valid tracking token provided
-  const isOwner = me && (me.id === order.userId || (order.customerEmail && me.email === order.customerEmail));
-  const isTokenMatch = token && (order.trackingToken === token || order.id === token);
+  // Allow access if admin, or signed-in owner, or exact trackingToken match
+  const isAdmin = me?.role === "admin";
+  const isOwner = Boolean(
+    me &&
+      (me.id === order.userId ||
+        (order.customerEmail &&
+          me.email &&
+          me.email.toLowerCase() === order.customerEmail.toLowerCase()))
+  );
+  const isTokenMatch = Boolean(token && order.trackingToken === token);
 
-  if (!me?.role?.includes("admin") && !isOwner && !isTokenMatch && order.userId) {
+  if (!isAdmin && !isOwner && !isTokenMatch) {
     return err("Unauthorized to view this order", 403);
   }
 
@@ -90,13 +97,35 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 
   if (!updated) return err("Failed to update order", 500);
 
+  const hostUrl = req.headers.get("origin") || process.env.NEXT_PUBLIC_SITE_URL || "https://dikor.in";
+  const trackingUrl = `${hostUrl}/dashboard/orders/${updated.id}?token=${updated.trackingToken}`;
+
+  // Send approval video or shipping notifications when status changes
+  if (
+    updated.customerEmail &&
+    patch.status &&
+    patch.status !== order.status &&
+    (patch.status === "approval_shared" || patch.status === "shipped")
+  ) {
+    sendStatusUpdateEmail({
+      to: updated.customerEmail,
+      customerName: updated.customerName,
+      orderId: updated.id,
+      title: updated.title,
+      status: patch.status,
+      note: typeof body.note === "string" ? body.note.slice(0, 300) : undefined,
+      courierPartner: updated.courierPartner,
+      trackingNumber: updated.trackingNumber,
+      trackingUrl,
+    }).catch((mailErr) => console.error("Status notification email failed:", mailErr));
+  }
+
   // AUTOMATED INVOICE GENERATION & DISPATCH ON DELIVERY
   if (patch.status === "delivered" && order.status !== "delivered") {
     try {
       const invoice = await db.createInvoice(updated);
       if (updated.customerEmail) {
-        const hostUrl = req.headers.get("origin") || "https://dikor-in.vercel.app";
-        const invoiceUrl = `${hostUrl}/invoice/${updated.id}`;
+        const invoiceUrl = `${hostUrl}/invoice/${updated.id}?token=${updated.trackingToken}`;
         const emailHtml = generateInvoiceEmailHtml({
           customerName: updated.customerName,
           orderId: updated.id,

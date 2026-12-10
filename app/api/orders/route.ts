@@ -1,12 +1,9 @@
 import { NextRequest } from "next/server";
 import { db, type Category } from "@/lib/store";
 import { getSessionUser, json, err } from "@/lib/api-lib";
+import { sendOrderConfirmationEmail } from "@/lib/email";
 
-// Round-2 categories only. Dogs + Humans kept for stored-data compat — the
-// builder maps Dogs/Cats -> Pets and Humans -> Kids via
-// catalogKeyToStoreCategory before POSTing, so live traffic sends
-// Pets / Cats / Kids / Decor.
-const CATS: Category[] = ["Dogs", "Cats", "Humans", "Pets", "Kids", "Decor"];
+const CATS: Category[] = ["Dogs", "Cats", "Gifting", "Humans", "Pets", "Kids", "Decor"];
 
 // GET /api/orders :  customer: own orders · admin: all
 export async function GET(req: NextRequest) {
@@ -43,7 +40,14 @@ export async function POST(req: NextRequest) {
   if (!CATS.includes(category)) return err("Pick a valid category", 400);
 
   const priceNum = Number(price);
-  const validPrice = Number.isFinite(priceNum) && priceNum >= 500 ? Math.round(priceNum) : 1500;
+  const validPrice =
+    category === "Gifting" || category === "Decor"
+      ? Number.isFinite(priceNum) && priceNum >= 100
+        ? Math.round(priceNum)
+        : 0
+      : Number.isFinite(priceNum) && priceNum >= 100
+        ? Math.round(priceNum)
+        : 2600;
 
   // Determine owner details
   const name = customerName || (me ? me.name : "Guest Customer");
@@ -63,10 +67,26 @@ export async function POST(req: NextRequest) {
     tagText: tagText ? String(tagText).trim() : "",
     description: String(description || "").slice(0, 3000),
     photos: Array.isArray(photos) ? photos.slice(0, 8) : [],
-    size: String(size || '5" Standard'),
+    size: String(size || '5" · Custom Keepsake'),
     price: validPrice,
+    advancePct: Number.isFinite(Number(advancePct)) ? Math.round(Number(advancePct)) : 75,
     city: String(city || "Pan India").slice(0, 80),
   });
+
+  if (order.customerEmail) {
+    const origin = req.headers.get("origin") || process.env.NEXT_PUBLIC_SITE_URL || "https://dikor.in";
+    const trackingUrl = `${origin}/dashboard/orders/${order.id}?token=${order.trackingToken}`;
+    sendOrderConfirmationEmail({
+      to: order.customerEmail,
+      customerName: order.customerName,
+      orderId: order.id,
+      title: order.title,
+      size: order.size,
+      totalPrice: order.totalPrice,
+      advanceAmount: order.advanceAmount,
+      trackingUrl,
+    }).catch((mailErr) => console.error("Order confirmation email failed:", mailErr));
+  }
 
   return json({ order }, 201);
 }

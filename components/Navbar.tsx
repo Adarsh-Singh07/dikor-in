@@ -8,6 +8,7 @@ import { useAuth, api } from "@/lib/client";
 const LINKS = [
   { href: "/order", label: "Order Keepsake" },
   { href: "/gallery", label: "Gallery" },
+  { href: "/testimonials", label: "Testimonials" },
   { href: "/how-it-works", label: "Craft Process" },
 ];
 
@@ -133,7 +134,7 @@ export default function Navbar() {
                 </button>
               </>
             ) : (
-              <Link href="/auth" onClick={() => setOpen(false)} className="py-1 text-charcoal-soft">Sign in</Link>
+              <Link href="/auth" onClick={() => setOpen(false)} className="min-h-[44px] flex items-center text-sm font-semibold text-charcoal px-2">Sign in</Link>
             )}
           </div>
         </div>

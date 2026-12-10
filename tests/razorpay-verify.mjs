@@ -104,12 +104,15 @@ async function runTests() {
     await waitForServer(`${baseUrl}/order`);
     console.log(`PASS: Next.js server listening at ${baseUrl}`);
 
-    // 3. Verify frontend pages load, include mobile-web-app-capable & Razorpay checkout script, and /api/auth/me returns 200
-    for (const route of ["/", "/order", "/how-it-works"]) {
+    // 3. Verify frontend pages load, include mobile-web-app-capable & Razorpay checkout script, /auth has no demo leaks, and /api/auth/me returns 200
+    for (const route of ["/", "/order", "/how-it-works", "/gallery", "/testimonials", "/auth"]) {
       const res = await fetch(`${baseUrl}${route}`);
       assert.equal(res.status, 200, `GET ${route} should return 200`);
       const html = await res.text();
       assert.equal(html.includes(keySecret), false, `HTML for ${route} must not contain KEY_SECRET`);
+      assert.equal(html.includes("admin123"), false, `HTML for ${route} must not leak admin123`);
+      assert.equal(html.includes("demo123"), false, `HTML for ${route} must not leak demo123`);
+      assert.equal(html.includes("Try the demo"), false, `HTML for ${route} must not expose demo buttons`);
       assert.ok(
         html.includes("mobile-web-app-capable"),
         `HTML for ${route} should include <meta name="mobile-web-app-capable" content="yes">`
@@ -124,8 +127,18 @@ async function runTests() {
       assert.equal(meRes.status, 200, "Unauthenticated GET /api/auth/me should return 200 with { user: null }");
       const meData = await meRes.json();
       assert.equal(meData.user, null);
+
+      const badLogin = await fetch(`${baseUrl}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "nobody@example.com", password: "wrong" }),
+      });
+      assert.equal(badLogin.status, 401);
+      const badLoginData = await badLogin.json();
+      assert.equal(String(badLoginData.error || "").includes("admin123"), false, "Login error must not leak credentials");
+      assert.equal(String(badLoginData.error || "").includes("demo"), false, "Login error must not mention demo accounts");
     }
-    console.log("PASS: Public pages render 200 with mobile-web-app-capable + checkout.js, /api/auth/me returns 200, no KEY_SECRET leak");
+    console.log("PASS: All pages 200, no leaked credentials, mobile-web-app-capable + checkout.js, /api/auth/me 200");
 
     // 4. Test POST /api/create-order validation edge cases
     {
@@ -223,18 +236,22 @@ async function runTests() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: "Bruno pet figurine",
-          category: "Pets",
+          title: "Bruno dog miniature",
+          category: "Dogs",
           customerName: "Test Buyer",
           customerPhone: "9876543210",
-          size: '5" · Dog (Slim Breed)',
-          price: 1500,
+          size: "5-inch · Custom Dog Miniature",
+          price: 2600,
         }),
       });
       assert.equal(createOrderRes.status, 201);
       const { order } = await createOrderRes.json();
-      assert.equal(order.advanceAmount, 1125);
-      assert.equal(order.balanceAmount, 375);
+      assert.equal(order.advanceAmount, 1950);
+      assert.equal(order.balanceAmount, 650);
+
+      // Security check: unauthenticated GET without trackingToken must return 403
+      const unauthOrderGet = await fetch(`${baseUrl}/api/orders/${order.id}`);
+      assert.equal(unauthOrderGet.status, 403, "GET /api/orders/[id] without token/auth must return 403");
 
       // Attempting to pay balance before advance is paid must fail with 400
       const earlyBal = await fetch(`${baseUrl}/api/create-order`, {
@@ -273,7 +290,7 @@ async function runTests() {
       });
       const rzpAdv = await rzpAdvRes.json();
       assert.equal(rzpAdvRes.status, 200);
-      assert.equal(rzpAdv.amount, 112500, "Server must enforce 75% advance amount in paise (112500)");
+      assert.equal(rzpAdv.amount, 195000, "Server must enforce 75% advance amount in paise (195000)");
 
       // Security check: standalone/wrong Razorpay order_id with valid HMAC signature MUST NOT mark DIKOR order paid
       const cheapOrderRes = await fetch(`${baseUrl}/api/create-order`, {
@@ -363,7 +380,7 @@ async function runTests() {
       });
       const rzpBal = await rzpBalRes.json();
       assert.equal(rzpBalRes.status, 200);
-      assert.equal(rzpBal.amount, 37500, "Server must enforce 25% balance amount in paise (37500)");
+      assert.equal(rzpBal.amount, 65000, "Server must enforce 25% balance amount in paise (65000)");
 
       const balPayId = "pay_bal_valid_001";
       const balSig = signPayment(rzpBal.order_id, balPayId, keySecret);
@@ -389,16 +406,33 @@ async function runTests() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: "Milo cat figurine",
+          title: "Milo cat miniature",
           category: "Cats",
           customerName: "Second Buyer",
           customerPhone: "9876543211",
-          size: '5" · Cat (Standard Pose)',
-          price: 1500,
+          size: "6-inch · Custom Cat Miniature",
+          price: 3300,
         }),
       });
       assert.equal(order2Res.status, 201);
       const { order: order2 } = await order2Res.json();
+
+      // Verify Gifting order keeps price=0 ("Confirmed on WhatsApp")
+      const giftingRes = await fetch(`${baseUrl}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "Custom Name Sign",
+          category: "Gifting",
+          customerName: "Gift Buyer",
+          customerPhone: "9876543212",
+          size: "Custom Gifting Quote",
+          price: 0,
+        }),
+      });
+      assert.equal(giftingRes.status, 201);
+      const { order: giftOrder } = await giftingRes.json();
+      assert.equal(giftOrder.totalPrice, 0, "Gifting WhatsApp quote orders should preserve totalPrice=0");
 
       const replayRes = await fetch(`${baseUrl}/api/verify-payment`, {
         method: "POST",
@@ -442,43 +476,49 @@ async function runTests() {
         return match[0];
       };
 
-      const customerCookie = await loginAs("customer@demo.in", "demo123");
-      const adminCookie = await loginAs("admin@dikor.in", "admin123");
+      const customerCookie = await loginAs(
+        process.env.DIKOR_TEST_CUSTOMER_EMAIL || "customer@dikor.in",
+        process.env.DIKOR_TEST_CUSTOMER_PASS || "DikorUser#2026"
+      );
+      const adminCookie = await loginAs(
+        process.env.DIKOR_ADMIN_EMAIL || "admin@dikor.in",
+        process.env.DIKOR_ADMIN_PASS || "DikorAdmin#2026"
+      );
 
       const cases = [
         {
           title: "DashUnpaidPhotos",
-          patch: { status: "photos_received", advancePaid: false, balancePaid: false, price: 1500 },
+          patch: { status: "photos_received", advancePaid: false, balancePaid: false, price: 2600 },
           expectAdvance: true,
           expectBalance: false,
         },
         {
           title: "DashPaidPhotos",
-          patch: { status: "photos_received", advancePaid: true, balancePaid: false, price: 1500 },
+          patch: { status: "photos_received", advancePaid: true, balancePaid: false, price: 2600 },
           expectAdvance: false,
           expectBalance: false,
         },
         {
           title: "DashCancelled",
-          patch: { status: "cancelled", advancePaid: false, balancePaid: false, price: 1500 },
+          patch: { status: "cancelled", advancePaid: false, balancePaid: false, price: 2600 },
           expectAdvance: false,
           expectBalance: false,
         },
         {
           title: "DashApprovedBal",
-          patch: { status: "approved", advancePaid: true, balancePaid: false, price: 1500 },
+          patch: { status: "approved", advancePaid: true, balancePaid: false, price: 2600 },
           expectAdvance: false,
           expectBalance: true,
         },
         {
           title: "DashInProdBal",
-          patch: { status: "in_production", advancePaid: true, balancePaid: false, price: 1500 },
+          patch: { status: "in_production", advancePaid: true, balancePaid: false, price: 2600 },
           expectAdvance: false,
           expectBalance: true,
         },
         {
           title: "DashBalPending",
-          patch: { status: "balance_pending", advancePaid: true, balancePaid: false, price: 1500 },
+          patch: { status: "balance_pending", advancePaid: true, balancePaid: false, price: 2600 },
           expectAdvance: false,
           expectBalance: true,
         },
@@ -490,7 +530,7 @@ async function runTests() {
         },
         {
           title: "DashDelivered",
-          patch: { status: "delivered", advancePaid: true, balancePaid: true, price: 1500 },
+          patch: { status: "delivered", advancePaid: true, balancePaid: true, price: 2600 },
           expectAdvance: false,
           expectBalance: false,
         },
@@ -503,11 +543,11 @@ async function runTests() {
           headers: { "Content-Type": "application/json", Cookie: customerCookie },
           body: JSON.stringify({
             title: c.title,
-            category: "Pets",
-            customerName: "Demo Customer",
-            customerEmail: "customer@demo.in",
+            category: "Dogs",
+            customerName: "Aarav Test Buyer",
+            customerEmail: process.env.DIKOR_TEST_CUSTOMER_EMAIL || "customer@dikor.in",
             customerPhone: "9876543210",
-            size: '5" · Dog (Slim Breed)',
+            size: "5-inch · Custom Dog Miniature",
             price: c.patch.price,
           }),
         });

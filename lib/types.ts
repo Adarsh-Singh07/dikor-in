@@ -1,5 +1,5 @@
 export type Role = "customer" | "admin";
-export type Category = "Dogs" | "Cats" | "Humans" | "Pets" | "Kids" | "Decor";
+export type Category = "Dogs" | "Cats" | "Gifting" | "Humans" | "Pets" | "Kids" | "Decor";
 
 export type OrderStatus =
   | "photos_received"
@@ -73,49 +73,49 @@ export const PIPELINE_STEPS: { key: string; label: string; statuses: OrderStatus
     key: "photos",
     label: "Photos received",
     statuses: ["photos_received", "advance_pending"],
-    blurb: "Your 4-5 reference photos are in: our studio studies every detail.",
+    blurb: "Your 4–5 reference photos are in: our studio studies every detail.",
   },
   {
     key: "advance",
     label: "75% advance paid",
     statuses: ["advance_paid"],
-    blurb: "The advance confirms your order and reserves your production slot.",
+    blurb: "The advance confirms your order and reserves your studio slot.",
   },
   {
     key: "production",
     label: "Printing & painting",
     statuses: ["in_production"],
-    blurb: "Your piece is 3D-printed layer by layer, then hand-painted by our artists. Takes 4-5 days.",
+    blurb: "Sculpted, resin-printed, and hand-painted in our Jalandhar studio (ready in 7 days).",
   },
   {
     key: "approval",
     label: "Approval video shared",
     statuses: ["approval_shared", "changes_requested"],
-    blurb: "We send photos or a video of the finished piece: you approve it before anything ships.",
+    blurb: "Inspect the 360-degree video of the finished piece before anything ships.",
   },
   {
     key: "approved",
     label: "You approved it",
     statuses: ["approved", "balance_pending"],
-    blurb: "Perfect: you love it. Just the balance and we are off to shipping.",
+    blurb: "Clear the 25% balance and your piece dispatches via insured courier.",
   },
   {
     key: "balance",
     label: "25% balance paid",
     statuses: ["balance_paid"],
-    blurb: "Balance cleared. Your keepsake is packed with care.",
+    blurb: "Balance cleared. Packed in a velvet-lined wooden box for dispatch.",
   },
   {
     key: "shipped",
     label: "Shipped",
     statuses: ["shipped"],
-    blurb: "On its way to your doorstep, anywhere in India.",
+    blurb: "On its way across India (9–12 days total turnaround).",
   },
   {
     key: "delivered",
     label: "Delivered",
     statuses: ["delivered"],
-    blurb: "Delivered: enjoy your keepsake!",
+    blurb: "Delivered safely to your doorstep.",
   },
 ];
 
@@ -134,11 +134,10 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   cancelled: "Order cancelled",
 };
 
-export const CATEGORIES: { key: Category; tagline: string; from: string }[] = [
-  { key: "Pets", tagline: "Lifelike replicas of your furry family", from: "₹1,500" },
-  { key: "Cats", tagline: "Lifelike replicas of your cat", from: "₹1,500" },
-  { key: "Kids", tagline: "Adorable keepsakes of little moments", from: "₹1,999" },
-  { key: "Decor", tagline: "Custom showpieces for warm homes", from: "₹1,499" },
+export const CATEGORIES: { key: "Dogs" | "Cats" | "Gifting"; tagline: string; from: string }[] = [
+  { key: "Dogs", tagline: "Lifelike 5\" and 6\" dog keepsakes", from: "₹2,600" },
+  { key: "Cats", tagline: "Hand-painted 5\" and 6\" cat miniatures", from: "₹2,600" },
+  { key: "Gifting", tagline: "Custom 3D gifts quoted on WhatsApp", from: "Confirmed on WhatsApp" },
 ];
 
 export const inr = (n: number) => "₹" + (n || 0).toLocaleString("en-IN");

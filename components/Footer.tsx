@@ -16,7 +16,7 @@ export default function Footer() {
           <div>
             <Logo dark />
             <p className="mt-6 max-w-xs text-sm leading-relaxed text-cream/60">
-              Custom decor, gifts and 3D creations — made with precision, delivered with love across India.
+              Hand-painted dog and cat miniatures and custom 3D gifts crafted in Jalandhar.
             </p>
           </div>
           <nav aria-label="Shop">
@@ -24,13 +24,15 @@ export default function Footer() {
             <ul className="mt-4 space-y-3 text-sm">
               <li><Link href="/order" className="hover:text-gold-light">Start an order</Link></li>
               <li><Link href="/gallery" className="hover:text-gold-light">Gallery</Link></li>
-              <li><Link href="/how-it-works" className="hover:text-gold-light">How it works</Link></li>
+              <li><Link href="/testimonials" className="hover:text-gold-light">Testimonials</Link></li>
+              <li><Link href="/how-it-works" className="hover:text-gold-light">Craft process</Link></li>
             </ul>
           </nav>
           <nav aria-label="Help">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Help</p>
             <ul className="mt-4 space-y-3 text-sm">
-              <li><Link href="/#faq" className="hover:text-gold-light">Prices and questions</Link></li>
+              <li><Link href="/#faq" className="hover:text-gold-light">Prices &amp; FAQ</Link></li>
+              <li><Link href="/#delivery-estimator" className="hover:text-gold-light">Delivery estimator</Link></li>
               <li>
                 <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="hover:text-gold-light">
                   WhatsApp us
@@ -56,10 +58,10 @@ export default function Footer() {
                   Instagram — @dikor_in
                 </a>
               </li>
-              <li className="text-cream/60">Studio in Jalandhar, Punjab</li>
+              <li className="text-cream/60">Jalandhar, Punjab · Dispatch in 7 days</li>
             </ul>
             <p className="mt-6 text-xs leading-relaxed text-cream/50">
-              Every piece is made to order. You approve photos or a video before it ships. Delivery 7–10 days.
+              Video proof approved by you before dispatch. Delivery in 9–12 days across India.
             </p>
           </div>
         </div>

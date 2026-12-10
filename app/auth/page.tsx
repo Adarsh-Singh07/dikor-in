@@ -1,8 +1,8 @@
 "use client";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Reveal } from "@/components/Reveal";
-import { GoldButton, Field, inputCls, DemoBadge } from "@/components/ui";
+import { GoldButton, Field, inputCls } from "@/components/ui";
 import { api, useAuth } from "@/lib/client";
 
 type Mode = "login" | "signup";
@@ -12,18 +12,11 @@ export default function AuthPage() {
   const { refresh } = useAuth();
   const [mode, setMode] = useState<Mode>("login");
   const [name, setName] = useState("");
-  const [identifier, setIdentifier] = useState(""); // email or phone
+  const [identifier, setIdentifier] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  const fill = (e: string, p: string) => {
-    setIdentifier(e);
-    setPassword(p);
-    setMode("login");
-    setError("");
-  };
 
   const submit = async (ev: React.FormEvent) => {
     ev.preventDefault();
@@ -59,136 +52,112 @@ export default function AuthPage() {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-7xl items-center justify-center px-5 pb-20 pt-32 md:px-8">
-      <div className="grid w-full max-w-4xl overflow-hidden rounded-sm border border-charcoal/10 bg-white md:grid-cols-2">
-        {/* brand panel */}
-        <div className="relative hidden flex-col justify-between bg-charcoal p-10 text-cream md:flex">
+      <div className="grid w-full max-w-4xl overflow-hidden border border-charcoal/15 bg-white md:grid-cols-2">
+        {/* Studio side */}
+        <div className="hidden flex-col justify-between bg-charcoal p-10 text-cream md:flex">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/dikor-logo-light.svg" alt="DIKOR" className="h-12 w-auto shrink-0 self-start" draggable={false} />
           <div>
-            <h2 className="mt-8 font-display text-4xl leading-tight">Your keepsake journey begins here.</h2>
-            <p className="mt-4 text-cream/70">
-              Track print progress, approve your video proof, and download tax invoices — all from your dashboard.
+            <h2 className="mt-8 font-display text-4xl leading-tight">Track every stage from sculpt to dispatch.</h2>
+            <p className="mt-4 text-sm leading-relaxed text-cream/75">
+              Sign in to review your 360-degree approval video, clear payments, and download tax invoices.
             </p>
-            <div className="mt-6 border border-white/10 bg-white/5 p-4 text-xs text-cream/80">
-              <p className="font-semibold text-gold-light">Placed a Guest WhatsApp Order?</p>
-              <p className="mt-1 text-cream/60">
-                Enter the same mobile number or email you used on WhatsApp — all your orders will be instantly linked to your account.
+            <div className="mt-6 border border-white/15 bg-charcoal-soft/40 p-4 text-xs text-cream/85">
+              <p className="font-semibold text-gold-light">Ordered on WhatsApp or Instagram?</p>
+              <p className="mt-1 text-cream/70">
+                Sign in or sign up with the same mobile number or email to link your existing orders automatically.
               </p>
             </div>
           </div>
-          <p className="text-xs uppercase tracking-[0.24em] text-cream/50">dikor.in — made with precision</p>
+          <p className="text-xs uppercase tracking-[0.22em] text-cream/55">dikor.in · Jalandhar Studio</p>
         </div>
 
         {/* Form panel */}
         <div className="p-8 md:p-10">
-          <Reveal>
-            <div className="mb-6 flex items-center gap-3">
-              <h1 className="font-display text-4xl text-charcoal">
-                {mode === "login" ? "Welcome back" : "Join DIKOR"}
-              </h1>
-              <DemoBadge />
-            </div>
-            <p className="mb-6 text-xs text-charcoal-muted">
-              {mode === "login"
-                ? "Access your studio dashboard and orders"
-                : "Sign up to track and approve your 3D miniature"}
-            </p>
+          <h1 className="font-display text-4xl text-charcoal">
+            {mode === "login" ? "Sign in" : "Create account"}
+          </h1>
+          <p className="mt-2 mb-6 text-sm text-charcoal-muted">
+            {mode === "login"
+              ? "Access your studio dashboard and orders."
+              : "Track sculpting progress and approve video proofs."}
+          </p>
 
-            <div className="mb-6 grid grid-cols-2 rounded-full bg-cream-dark p-1">
-              {(["login", "signup"] as Mode[]).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => {
-                    setMode(m);
-                    setError("");
-                  }}
-                  className={`rounded-full py-2.5 text-xs font-bold uppercase tracking-[0.16em] transition-all ${
-                    mode === m ? "border border-charcoal/10 bg-white text-charcoal" : "text-charcoal-muted"
-                  }`}
-                >
-                  {m === "login" ? "Sign in" : "Sign up"}
-                </button>
-              ))}
-            </div>
-
-            <form onSubmit={submit} className="space-y-4">
-              {mode === "signup" && (
-                <Field label="Your Full Name">
-                  <input
-                    className={inputCls}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Adarsh Singh"
-                    required
-                  />
-                </Field>
-              )}
-
-              <Field label="Mobile Number or Email Address">
-                <input
-                  type="text"
-                  className={inputCls}
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="9878070123 or you@example.com"
-                  required
-                />
-              </Field>
-
-              {mode === "signup" && identifier.includes("@") && (
-                <Field label="WhatsApp Phone Number (Optional)">
-                  <input
-                    type="tel"
-                    className={inputCls}
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="9876543210"
-                  />
-                </Field>
-              )}
-
-              <Field
-                label="Password"
-                hint={mode === "signup" ? "Minimum 4 characters." : undefined}
+          <div className="mb-6 grid grid-cols-2 border border-charcoal/15 bg-cream-dark p-1">
+            {(["login", "signup"] as Mode[]).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  setMode(m);
+                  setError("");
+                }}
+                className={`min-h-[44px] text-xs font-bold uppercase tracking-[0.16em] transition-colors ${
+                  mode === m ? "bg-white text-charcoal border border-charcoal/10" : "text-charcoal-muted"
+                }`}
               >
+                {m === "login" ? "Sign in" : "Sign up"}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={submit} className="space-y-4">
+            {mode === "signup" && (
+              <Field label="Full Name">
                 <input
-                  type="password"
                   className={inputCls}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Rohan Verma"
                   required
                 />
               </Field>
+            )}
 
-              {error && <p className="rounded-sm bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+            <Field label="Mobile Number or Email">
+              <input
+                type="text"
+                className={inputCls}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="9876543210 or you@example.com"
+                required
+              />
+            </Field>
 
-              <GoldButton type="submit" disabled={busy} className="w-full">
-                {busy ? "Authorizing..." : mode === "login" ? "Sign In to Dashboard" : "Create My Account"}
-              </GoldButton>
-            </form>
+            {mode === "signup" && identifier.includes("@") && (
+              <Field label="WhatsApp Number (Optional)">
+                <input
+                  type="tel"
+                  className={inputCls}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="9876543210"
+                />
+              </Field>
+            )}
 
-            <div className="mt-8 rounded-sm border border-charcoal/10 bg-cream-dark p-5">
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-charcoal-soft">Try the demo — one tap</p>
-              <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={() => fill("customer@demo.in", "demo123")}
-                  className="rounded-full border border-rosegold/40 bg-white px-4 py-2 text-xs font-semibold text-rosegold-dark transition hover:bg-blush"
-                >
-                  Customer demo
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fill("admin@demo.in", "admin123")}
-                  className="rounded-full border border-gold/50 bg-white px-4 py-2 text-xs font-semibold text-gold-dark transition hover:bg-cream"
-                >
-                  Studio admin demo
-                </button>
-              </div>
-              <p className="mt-3 text-xs text-charcoal-muted">customer@demo.in / demo123, admin@demo.in / admin123</p>
-            </div>
-          </Reveal>
+            <Field label="Password" hint={mode === "signup" ? "Minimum 4 characters." : undefined}>
+              <input
+                type="password"
+                className={inputCls}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                required
+              />
+            </Field>
+
+            {error && (
+              <p className="border-l-2 border-charcoal bg-cream-dark px-4 py-3 text-sm font-medium text-charcoal">
+                {error}
+              </p>
+            )}
+
+            <GoldButton type="submit" disabled={busy} className="w-full">
+              {busy ? "Signing in..." : mode === "login" ? "Sign In" : "Create Account"}
+            </GoldButton>
+          </form>
         </div>
       </div>
     </div>

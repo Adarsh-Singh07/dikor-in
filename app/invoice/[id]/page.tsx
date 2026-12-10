@@ -39,7 +39,9 @@ export default function InvoicePage() {
   useEffect(() => {
     async function fetchOrder() {
       try {
-        const res = await fetch(`/api/orders/${orderId}`);
+        const token = new URLSearchParams(window.location.search).get("token") || "";
+        const qs = token ? `?token=${encodeURIComponent(token)}` : "";
+        const res = await fetch(`/api/orders/${orderId}${qs}`);
         const data = await res.json();
         if (data.order) {
           setOrder(data.order);
@@ -64,8 +66,8 @@ export default function InvoicePage() {
   if (!order) {
     return (
       <div className="min-h-screen bg-cream flex flex-col items-center justify-center p-4">
-        <h2 className="text-2xl font-serif font-bold text-charcoal">Invoice Not Found</h2>
-        <GhostButton className="mt-4" onClick={() => router.push("/")}>Return to Atelier</GhostButton>
+        <h2 className="font-display text-2xl text-charcoal">Invoice Not Found</h2>
+        <GhostButton className="mt-4" onClick={() => router.push("/")}>Return to DIKOR</GhostButton>
       </div>
     );
   }
@@ -89,7 +91,7 @@ export default function InvoicePage() {
         </button>
         <div className="flex gap-3">
           <GhostButton onClick={() => window.print()} className="py-2 px-5 text-xs">
-            🖨️ Print Invoice
+            Print Invoice
           </GhostButton>
           <GoldButton onClick={() => window.print()} className="py-2 px-5 text-xs">
             Download PDF
@@ -97,8 +99,8 @@ export default function InvoicePage() {
         </div>
       </div>
 
-      {/* Luxury Printable Invoice Sheet */}
-      <div className="max-w-3xl mx-auto bg-white rounded-3xl shadow-xl border border-gold/40 p-8 sm:p-12 print:shadow-none print:border-none print:p-0 relative overflow-hidden">
+      {/* Printable Invoice Sheet */}
+      <div className="max-w-3xl mx-auto bg-white border border-charcoal/20 p-8 sm:p-12 print:border-none print:p-0 relative overflow-hidden">
         {/* Subtle Watermark Seal */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.03] pointer-events-none">
           <DikorSeal size={480} />
@@ -118,10 +120,10 @@ export default function InvoicePage() {
           </div>
 
           <div className="sm:text-right space-y-1">
-            <span className="inline-block px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-300 text-xs font-bold uppercase tracking-widest mb-2">
-              Paid in Full &bull; Tax Invoice
+            <span className="inline-block px-3 py-1 border border-charcoal/20 bg-cream text-xs font-bold uppercase tracking-wider text-charcoal mb-2">
+              Paid in Full · Tax Invoice
             </span>
-            <h1 className="font-serif text-2xl font-bold text-charcoal">TAX INVOICE</h1>
+            <h1 className="font-display text-2xl font-bold text-charcoal">TAX INVOICE</h1>
             <p className="text-xs text-charcoal-soft">Invoice No: <strong className="text-charcoal">{invoiceNumber}</strong></p>
             <p className="text-xs text-charcoal-soft">Order ID: <strong>#{order.id}</strong></p>
             <p className="text-xs text-charcoal-soft">Date: <strong>{issueDate}</strong></p>
@@ -130,8 +132,8 @@ export default function InvoicePage() {
 
         {/* Bill To & Ship To */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 my-8 text-xs leading-relaxed">
-          <div className="p-4 rounded-2xl bg-cream/40 border border-charcoal/10">
-            <h4 className="font-semibold text-charcoal uppercase tracking-wider text-[11px] mb-2 text-gold-dark">
+          <div className="p-4 bg-cream/50 border border-charcoal/15">
+            <h4 className="font-semibold text-charcoal uppercase tracking-wider text-[11px] mb-2">
               Billed To
             </h4>
             <p className="font-bold text-sm text-charcoal">{order.customerName}</p>
@@ -140,8 +142,8 @@ export default function InvoicePage() {
             <p className="text-charcoal-soft">Destination: {order.city || "Pan-India"}</p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-cream/40 border border-charcoal/10">
-            <h4 className="font-semibold text-charcoal uppercase tracking-wider text-[11px] mb-2 text-gold-dark">
+          <div className="p-4 bg-cream/50 border border-charcoal/15">
+            <h4 className="font-semibold text-charcoal uppercase tracking-wider text-[11px] mb-2">
               Shipping & Courier Details
             </h4>
             <p className="font-bold text-sm text-charcoal">Pan-India Insured Express Delivery</p>
@@ -194,7 +196,7 @@ export default function InvoicePage() {
             <p>2. Handcrafted to order from client reference photos. Non-transferable original artwork.</p>
           </div>
 
-          <div className="w-full sm:w-72 bg-cream-dark/30 p-4 rounded-2xl border border-charcoal/10 space-y-2 text-xs">
+          <div className="w-full sm:w-72 bg-cream/50 p-4 border border-charcoal/15 space-y-2 text-xs">
             <div className="flex justify-between text-charcoal">
               <span>Gross Total:</span>
               <span className="font-semibold">₹{order.totalPrice.toLocaleString("en-IN")}</span>
@@ -226,10 +228,10 @@ export default function InvoicePage() {
           </div>
 
           <div className="text-right">
-            <div className="font-serif italic text-lg text-charcoal font-bold tracking-wider mb-1">
-              Rajat Saini & Sheetal
+            <div className="font-display text-lg text-charcoal font-bold mb-1">
+              Rajat Saini &amp; Sheetal
             </div>
-            <p className="text-[10px] uppercase tracking-widest text-charcoal-muted">Authorized Signatory &bull; DIKOR</p>
+            <p className="text-[10px] uppercase tracking-widest text-charcoal-muted">Authorized Signatory · DIKOR</p>
           </div>
         </div>
       </div>

@@ -10,10 +10,16 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const order = await db.getOrder(params.id);
   if (!order) return err("Order not found", 404);
 
-  const isOwner = me && (me.id === order.userId || (order.customerEmail && me.email === order.customerEmail));
-  const isTokenMatch = token && (order.trackingToken === token || order.id === token);
+  const isOwner = Boolean(
+    me &&
+      (me.id === order.userId ||
+        (order.customerEmail &&
+          me.email &&
+          me.email.toLowerCase() === order.customerEmail.toLowerCase()))
+  );
+  const isTokenMatch = Boolean(token && order.trackingToken === token);
 
-  if (order.userId && !isOwner && !isTokenMatch && me?.role !== "admin") {
+  if (me?.role !== "admin" && !isOwner && !isTokenMatch) {
     return err("Unauthorized", 403);
   }
 

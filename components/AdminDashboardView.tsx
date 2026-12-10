@@ -28,12 +28,12 @@ export default function AdminDashboardView({
 
   // Manual Order Form State
   const [manualTitle, setManualTitle] = useState("");
-  const [manualCat, setManualCat] = useState<Category>("Pets");
+  const [manualCat, setManualCat] = useState<Category>("Dogs");
   const [manualName, setManualName] = useState("");
   const [manualPhone, setManualPhone] = useState("");
   const [manualEmail, setManualEmail] = useState("");
-  const [manualPrice, setManualPrice] = useState("1500");
-  const [manualSize, setManualSize] = useState('5" · Bulky breeds');
+  const [manualPrice, setManualPrice] = useState("2600");
+  const [manualSize, setManualSize] = useState("5-inch · Custom Keepsake");
   const [manualSource, setManualSource] = useState<"instagram" | "whatsapp" | "manual_admin">("instagram");
   const [manualCity, setManualCity] = useState("");
   const [manualNotes, setManualNotes] = useState("");
@@ -95,7 +95,7 @@ export default function AdminDashboardView({
           customerName: manualName,
           customerPhone: manualPhone,
           customerEmail: manualEmail,
-          price: Number(manualPrice) || 1500,
+          price: Number(manualPrice) || 2600,
           size: manualSize,
           city: manualCity,
           source: manualSource,
@@ -179,8 +179,8 @@ export default function AdminDashboardView({
       </div>
 
       {message && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-sm font-semibold text-emerald-800">
-          ✨ {message}
+        <div className="p-4 border border-charcoal/20 bg-cream-dark text-sm font-semibold text-charcoal">
+          {message}
         </div>
       )}
 
@@ -392,10 +392,9 @@ export default function AdminDashboardView({
                   onChange={(e) => setManualCat(e.target.value as any)}
                   className="w-full rounded-xl border border-charcoal/20 px-3.5 py-2.5 text-xs focus:outline-none"
                 >
-                  <option value="Pets">Pets (Dog / Cat)</option>
-                  <option value="Cats">Cats</option>
-                  <option value="Kids">Kids</option>
-                  <option value="Decor">Custom Decor</option>
+                  <option value="Dogs">Dogs (5&quot; ₹2,600 / 6&quot; ₹3,300)</option>
+                  <option value="Cats">Cats (5&quot; ₹2,600 / 6&quot; ₹3,300)</option>
+                  <option value="Gifting">Gifting (Custom Quote)</option>
                 </select>
               </div>
             </div>

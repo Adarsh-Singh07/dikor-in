@@ -1,7 +1,8 @@
 import { query } from "./pg";
+import { hashPassword } from "./crypto-auth";
 
 export type Role = "customer" | "admin";
-export type Category = "Dogs" | "Cats" | "Humans" | "Pets" | "Kids" | "Decor";
+export type Category = "Dogs" | "Cats" | "Gifting" | "Humans" | "Pets" | "Kids" | "Decor";
 
 export type OrderStatus =
   | "photos_received"
@@ -148,26 +149,31 @@ function seedFallbackData() {
   if (localCache.seeded) return;
   localCache.seeded = true;
 
+  const adminEmail = (process.env.DIKOR_ADMIN_EMAIL || "admin@dikor.in").toLowerCase();
+  const adminPass = process.env.DIKOR_ADMIN_PASS || "DikorAdmin#2026";
+  const custEmail = (process.env.DIKOR_TEST_CUSTOMER_EMAIL || "customer@dikor.in").toLowerCase();
+  const custPass = process.env.DIKOR_TEST_CUSTOMER_PASS || "DikorUser#2026";
+
   const admin: DBUser = {
     id: "usr_admin_001",
     name: "DIKOR Studio Admin",
-    email: "admin@dikor.in",
-    phone: "919878070123",
-    password: "admin123",
+    email: adminEmail,
+    phone: "9878070123",
+    password: hashPassword(adminPass),
     role: "admin",
     createdAt: new Date().toISOString(),
   };
-  const demoCustomer: DBUser = {
+  const testCustomer: DBUser = {
     id: "usr_cust_001",
-    name: "Demo Customer",
-    email: "customer@demo.in",
+    name: "Aarav Test Buyer",
+    email: custEmail,
     phone: "9876543210",
-    password: "demo123",
+    password: hashPassword(custPass),
     role: "customer",
     createdAt: new Date().toISOString(),
   };
   localCache.users.set(admin.id, admin);
-  localCache.users.set(demoCustomer.id, demoCustomer);
+  localCache.users.set(testCustomer.id, testCustomer);
 }
 
 seedFallbackData();
@@ -178,7 +184,7 @@ export const dikorDB = {
     const res = await query(
       `SELECT id, slug, name, category, tagline, description, image, price, sizes, photo_hint, active 
        FROM products 
-       WHERE active = true 
+       WHERE active = true AND LOWER(COALESCE(category, '')) <> 'kids'
        ORDER BY sort ASC, created_at ASC`
     );
     if (res && res.rows.length > 0) {
@@ -242,19 +248,25 @@ export const dikorDB = {
 
   async findUserByPhone(phone: string): Promise<DBUser | null> {
     const clean = phone.replace(/\D/g, "");
+    if (!clean) return null;
+    const last10 = clean.length >= 10 ? clean.slice(-10) : clean;
     const res = await query(
       `SELECT id, name, email, phone, role, password_hash, created_at 
        FROM users 
        WHERE phone = $1 
+          OR RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) = $2
        LIMIT 1`,
-      [clean]
+      [clean, last10]
     );
     if (res && res.rows.length > 0) {
       return mapRowToUser(res.rows[0]);
     }
 
     for (const u of localCache.users.values()) {
-      if (u.phone && u.phone.replace(/\D/g, "") === clean) return u;
+      const uClean = u.phone ? u.phone.replace(/\D/g, "") : "";
+      if (uClean && (uClean === clean || (last10.length === 10 && uClean.slice(-10) === last10))) {
+        return u;
+      }
     }
     return null;
   },
@@ -384,10 +396,15 @@ export const dikorDB = {
     const timestamp = Date.now().toString().slice(-4);
     const orderId = `DKR-${new Date().getFullYear()}-${timestamp}${Math.floor(Math.random() * 90 + 10)}`;
     const trackingToken = `tk_${Math.random().toString(36).substring(2, 10)}`;
-    const finalPrice = data.totalPrice || data.price || 1500;
+    const finalPrice =
+      typeof data.totalPrice === "number"
+        ? data.totalPrice
+        : typeof data.price === "number"
+          ? data.price
+          : 0;
     const advancePct = data.advancePct || 75;
-    const advanceAmount = Math.round((finalPrice * advancePct) / 100);
-    const balanceAmount = finalPrice - advanceAmount;
+    const advanceAmount = finalPrice > 0 ? Math.round((finalPrice * advancePct) / 100) : 0;
+    const balanceAmount = finalPrice > 0 ? finalPrice - advanceAmount : 0;
     const now = new Date().toISOString();
 
     const initialEvent: DBOrderEvent = {
@@ -552,6 +569,14 @@ export const dikorDB = {
       sets.push(`demo_note = $${idx++}`);
       vals.push(patch.studioNotes);
     }
+    if (patch.timelineDays !== undefined) {
+      sets.push(`timeline_days = $${idx++}`);
+      vals.push(patch.timelineDays);
+    }
+    if (patch.revisionCount !== undefined) {
+      sets.push(`revision_count = $${idx++}`);
+      vals.push(patch.revisionCount);
+    }
     if (patch.userId !== undefined) {
       sets.push(`user_id = $${idx++}`);
       vals.push(patch.userId);
@@ -567,7 +592,21 @@ export const dikorDB = {
       return mapRowToOrder(res.rows[0]);
     }
 
-    const updated = { ...existing, ...patch, events, updatedAt: now };
+    const updatedTotal = patch.totalPrice !== undefined ? patch.totalPrice : existing.totalPrice;
+    const updatedAdvPct = patch.advancePct !== undefined ? patch.advancePct : existing.advancePct;
+    const updatedAdvAmt = updatedTotal > 0 ? Math.round((updatedTotal * (updatedAdvPct || 75)) / 100) : 0;
+    const updatedBalAmt = updatedTotal > 0 ? updatedTotal - updatedAdvAmt : 0;
+
+    const updated: DBOrder = {
+      ...existing,
+      ...patch,
+      totalPrice: updatedTotal,
+      advancePct: updatedAdvPct,
+      advanceAmount: updatedAdvAmt,
+      balanceAmount: updatedBalAmt,
+      events,
+      updatedAt: now,
+    };
     localCache.orders.set(id, updated);
     return updated;
   },
@@ -732,7 +771,7 @@ export const dikorDB = {
 };
 
 function mapRowToProduct(r: Record<string, any>): DBProduct {
-  const basePrice = Number(r.price) || 1500;
+  const basePrice = Number(r.price) || 2600;
   let parsedSizes: DBProductSize[] = [];
   try {
     if (typeof r.sizes === "string") {
@@ -744,37 +783,35 @@ function mapRowToProduct(r: Record<string, any>): DBProduct {
     parsedSizes = [];
   }
 
-  if (parsedSizes.length === 0) {
+  if (parsedSizes.length === 0 && (r.category === "Dogs" || r.category === "Cats" || r.category === "Pets")) {
     parsedSizes = [
-      { id: "4in", label: "4 inch · Compact Keepsake", price: basePrice },
-      { id: "5in", label: "5 inch · Studio Favorite", price: Math.round(basePrice * 1.3), popular: true },
-      { id: "6in", label: "6 inch · Premium Atelier", price: Math.round(basePrice * 1.6) },
-      { id: "7in", label: "7 inch · Centerpiece Heirloom", price: Math.round(basePrice * 2.1) },
-      { id: "8in", label: "8 inch · Grand Monumental", price: Math.round(basePrice * 2.7) },
+      { id: "5in", label: "5-inch · Custom Miniature", price: 2600, popular: true },
+      { id: "6in", label: "6-inch · Collector Miniature", price: 3300 },
     ];
   }
 
   return {
     id: r.id,
-    title: r.name || r.title || "Custom 3D Figurine",
-    category: r.category || "Pets",
+    title: r.name || r.title || "Custom 3D Miniature",
+    category: r.category || "Dogs",
     tagline: r.tagline || "",
     description: r.description || "",
-    imageUrl: r.image || "/images/cat-figurine.jpg",
+    imageUrl: r.image || "/images/cat-figurine-card.jpg",
     basePrice,
     advancePct: 75,
     isActive: r.active !== false,
     sizes: parsedSizes,
-    craftingDays: 5,
-    shippingDays: 3,
+    craftingDays: 7,
+    shippingDays: 4,
   };
 }
 
 function mapRowToOrder(r: Record<string, any>): DBOrder {
-  const tot = Number(r.price) || Number(r.total_price) || 1500;
+  const rawPrice = r.price !== undefined && r.price !== null ? r.price : r.total_price;
+  const tot = rawPrice !== undefined && rawPrice !== null ? Number(rawPrice) : 0;
   const advPct = Number(r.advance_pct) || 75;
-  const advAmt = Math.round((tot * advPct) / 100);
-  const balAmt = tot - advAmt;
+  const advAmt = tot > 0 ? Math.round((tot * advPct) / 100) : 0;
+  const balAmt = tot > 0 ? tot - advAmt : 0;
 
   let parsedPhotos: string[] = [];
   try {

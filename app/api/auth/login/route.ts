@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (!user || !verifyPassword(String(password), user.password)) {
-    return err("Invalid credentials. For demo: admin@demo.in / admin123 or customer@demo.in / demo123", 401);
+    return err("Invalid email/phone or password.", 401);
   }
 
   // Claim any guest orders placed via WhatsApp or Web matching this email or phone

@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "DIKOR — Custom 3D-Printed Keepsakes",
+    name: "DIKOR — Custom 3D Miniatures & Gifting",
     short_name: "DIKOR",
-    description: "Custom decor, gifts & 3D creations — made with precision.",
+    description: "Hand-painted dog & cat 3D miniatures (₹2,600 / ₹3,300) and custom gifting — 9–12 days delivery.",
     start_url: "/",
     display: "standalone",
     background_color: "#FAF5EC",

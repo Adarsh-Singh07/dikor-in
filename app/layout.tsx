@@ -32,16 +32,16 @@ const grotesk = Inter_Tight({
 });
 
 export const metadata: Metadata = {
-  title: { default: "DIKOR · Custom 3D Miniatures Studio", template: "%s · DIKOR" },
+  title: { default: "DIKOR · Custom 3D Pet Miniatures & Gifting", template: "%s · DIKOR" },
   description:
-    "DIKOR crafts custom 3D miniatures from your photos: dogs, cats, and human portraits. Hand-sculpted in resin, hand-painted in acrylic, delivered across India.",
+    "DIKOR crafts custom 3D dog and cat miniatures (5-inch ₹2,600 & 6-inch ₹3,300) and custom 3D gifts from your photos. Video approved before dispatch, delivered across India in 9–12 days.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "DIKOR" },
   other: { "mobile-web-app-capable": "yes" },
   icons: { icon: "/icon", apple: "/apple-icon" },
   openGraph: {
-    title: "DIKOR · Custom 3D Miniatures Studio",
-    description: "Turn your favourite photo into a hand-finished 3D miniature. Crafted with precision in Jalandhar.",
+    title: "DIKOR · Custom 3D Pet Miniatures & Gifting",
+    description: "Turn 4–5 clear photos into a hand-painted 3D dog or cat miniature or custom gift. Jalandhar studio · 9–12 days delivery.",
     type: "website",
   },
 };

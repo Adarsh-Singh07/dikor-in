@@ -124,14 +124,9 @@ export function StatusPill({ status }: { status: OrderStatus }) {
   );
 }
 
-/* ---------- Official Studio badge (upstream name + label; DemoBadge alias kept
-   because dashboard/admin/order pages import DemoBadge). ---------- */
+/* ---------- Deprecated DemoBadge removed for production cleanliness (kept as null no-op) ---------- */
 export function StudioBadge() {
-  return (
-    <span className="inline-flex items-center rounded-full bg-charcoal px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-gold-light border border-gold/40">
-      Official Atelier
-    </span>
-  );
+  return null;
 }
 export const DemoBadge = StudioBadge;
 

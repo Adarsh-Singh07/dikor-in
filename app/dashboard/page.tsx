@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/server-auth";
 import { db, inr, advanceAmount, balanceAmount } from "@/lib/store";
-import { StatusPill, DemoBadge } from "@/components/ui";
+import { StatusPill } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -13,13 +13,13 @@ export default async function DashboardPage() {
     <div className="mx-auto max-w-7xl px-5 pb-28 pt-32 md:px-8">
       <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-rosegold-dark">
-            My studio <DemoBadge />
+          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rosegold-dark">
+            My Studio
           </p>
           <h1 className="mt-2 font-display text-4xl text-charcoal md:text-5xl">
             Hello, {me.name.split(" ")[0]}.
           </h1>
-          <p className="mt-2 text-charcoal-muted">Track your keepsakes from photo to doorstep.</p>
+          <p className="mt-2 text-charcoal-muted">Track every keepsake from sculpting to doorstep delivery (9–12 days).</p>
         </div>
         <Link
           href="/dashboard/new"

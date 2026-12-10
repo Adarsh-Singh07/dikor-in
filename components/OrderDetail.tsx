@@ -320,9 +320,9 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                     )}
                   </div>
                   <div>
-                    <Link href={`/invoice/${order.id}`} target="_blank">
+                    <Link href={`/invoice/${order.id}${tokenQs}`} target="_blank">
                       <GoldButton className="py-2.5 px-6 text-xs">
-                        View & Print Tax Invoice
+                        View &amp; Print Tax Invoice
                       </GoldButton>
                     </Link>
                   </div>

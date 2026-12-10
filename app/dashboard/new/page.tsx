@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import OrderBuilder from "@/components/OrderBuilder";
-import { DemoBadge } from "@/components/ui";
 
 export default function NewOrderPage() {
   return (
@@ -11,12 +10,12 @@ export default function NewOrderPage() {
         ← Back to Dashboard
       </Link>
       <div className="mt-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.28em] text-rosegold-dark">
-          New keepsake <DemoBadge />
+        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rosegold-dark">
+          New Keepsake
         </p>
-        <h1 className="mt-2 font-display text-4xl text-charcoal md:text-5xl">Create your next keepsake</h1>
+        <h1 className="mt-2 font-display text-4xl text-charcoal md:text-5xl">Order your keepsake</h1>
         <p className="mt-2 text-charcoal-muted">
-          Configure your subject, select a size with live 3D preview, and upload reference photos.
+          Choose Dogs, Cats, or Custom Gifting, select 5&quot; (₹2,600) or 6&quot; (₹3,300), and upload clear photos.
         </p>
       </div>
 

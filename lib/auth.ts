@@ -2,7 +2,7 @@
 import type { Role } from "./store";
 
 export const COOKIE_NAME = "dikor_session";
-const SECRET = process.env.DIKOR_SESSION_SECRET || "dikor-demo-secret-change-me";
+const SECRET = process.env.DIKOR_SESSION_SECRET || "dikor-dev-session-key-override-in-prod";
 const MAX_AGE = 7 * 24 * 3600; // 7 days
 
 function b64urlEncode(bytes: Uint8Array): string {
@@ -61,9 +61,11 @@ export async function verifySession(token: string | undefined | null): Promise<S
 }
 
 export function sessionCookie(token: string): string {
-  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${MAX_AGE}`;
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax${secure}; Max-Age=${MAX_AGE}`;
 }
 
 export function clearSessionCookie(): string {
-  return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax${secure}; Max-Age=0`;
 }
