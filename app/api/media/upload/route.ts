@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { err, json } from "@/lib/api-lib";
+import { err, getSessionUser, json } from "@/lib/api-lib";
 import {
   MAX_MEDIA_SIZE_BYTES,
   isAllowedMediaType,
@@ -9,8 +9,14 @@ import {
 
 export const dynamic = "force-dynamic";
 
-// POST /api/media/upload (multipart/form-data or raw binary fallback)
+const ALLOWED_FOLDERS = ["uploads", "orders", "proof-videos", "references", "gifting"];
+
+// POST /api/media/upload (authenticated multipart/form-data or raw binary fallback)
 export async function POST(req: NextRequest) {
+  const me = await getSessionUser(req);
+  if (!me) {
+    return err("Please sign in to upload photos or media.", 401);
+  }
   const reqContentType = (req.headers.get("content-type") || "").toLowerCase();
 
   let buffer: Buffer;
@@ -35,6 +41,9 @@ export async function POST(req: NextRequest) {
       const rawFolder = formData.get("folder");
       if (typeof rawFolder === "string" && rawFolder.trim()) {
         folder = rawFolder.trim();
+      }
+      if (!ALLOWED_FOLDERS.includes(folder)) {
+        return err("Unknown upload folder", 400);
       }
 
       if (!isAllowedMediaType(contentType)) {
@@ -73,6 +82,9 @@ export async function POST(req: NextRequest) {
         req.headers.get("x-folder")?.trim() ||
         req.nextUrl.searchParams.get("folder")?.trim() ||
         "uploads";
+      if (!ALLOWED_FOLDERS.includes(folder)) {
+        return err("Unknown upload folder", 400);
+      }
 
       buffer = Buffer.from(await req.arrayBuffer());
       if (buffer.byteLength <= 0) {

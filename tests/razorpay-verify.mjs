@@ -113,6 +113,7 @@ async function runTests() {
       "/gallery",
       "/testimonials",
       "/contact",
+      "/terms-and-conditions",
       "/privacy-policy",
       "/cookie-policy",
       "/return-refund-policy",
@@ -133,11 +134,12 @@ async function runTests() {
         html.includes("mobile-web-app-capable"),
         `HTML for ${route} should include <meta name="mobile-web-app-capable" content="yes">`
       );
-      assert.ok(
-        html.includes("https://checkout.razorpay.com/v1/checkout.js"),
-        `HTML for ${route} should include Razorpay checkout.js script`
-      );
     }
+    const razorpayClientSrc = fs.readFileSync(path.join(process.cwd(), "lib", "razorpay-client.ts"), "utf8");
+    assert.ok(
+      razorpayClientSrc.includes("https://checkout.razorpay.com/v1/checkout.js"),
+      "lib/razorpay-client.ts must lazily load Razorpay checkout.js"
+    );
     {
       const meRes = await fetch(`${baseUrl}/api/auth/me`);
       assert.equal(meRes.status, 200, "Unauthenticated GET /api/auth/me should return 200 with { user: null }");
@@ -717,18 +719,29 @@ async function runTests() {
     }
     console.log("PASS: /api/admin/products GET/POST/PATCH/DELETE CRUD verified");
 
-    // 12. Media 75 MB presign, direct upload, purge-photos, and cron cleanup-media
+    // 12. Media auth guard, 75 MB presign, direct upload, purge-photos, and cron cleanup-media
     {
-      const overLimit = await fetch(`${baseUrl}/api/media/upload-url`, {
+      const unauthPresign = await fetch(`${baseUrl}/api/media/upload-url`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: "guest.png", contentType: "image/png", sizeBytes: 1024, folder: "orders" }),
+      });
+      assert.equal(unauthPresign.status, 401, "Unauthenticated upload-url must return 401");
+
+      const unauthDirect = await fetch(`${baseUrl}/api/media/upload`, { method: "POST" });
+      assert.equal(unauthDirect.status, 401, "Unauthenticated direct upload must return 401");
+      console.log("PASS: Guest media upload endpoints require authentication (401)");
+
+      const overLimit = await fetch(`${baseUrl}/api/media/upload-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
         body: JSON.stringify({ filename: "huge.mp4", contentType: "video/mp4", sizeBytes: 78643201 }),
       });
       assert.equal(overLimit.status, 413, "Files > 75 MB (78,643,200 bytes) must return 413");
 
       const badMime = await fetch(`${baseUrl}/api/media/upload-url`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
         body: JSON.stringify({ filename: "doc.pdf", contentType: "application/pdf", sizeBytes: 1024 }),
       });
       assert.equal(badMime.status, 400, "Unsupported MIME type must return 400");
@@ -741,7 +754,7 @@ async function runTests() {
       // Presigned URL + PUT upload
       const signRes = await fetch(`${baseUrl}/api/media/upload-url`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
         body: JSON.stringify({
           filename: "qa-front.png",
           contentType: "image/png",
@@ -754,7 +767,7 @@ async function runTests() {
 
       const bogusFolder = await fetch(`${baseUrl}/api/media/upload-url`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
         body: JSON.stringify({
           filename: "qa-front.png",
           contentType: "image/png",
@@ -778,8 +791,12 @@ async function runTests() {
       // Direct /api/media/upload multipart
       const fd = new FormData();
       fd.append("file", new Blob([png1x1], { type: "image/png" }), "qa-side.png");
-      fd.append("folder", "qa-tests");
-      const directRes = await fetch(`${baseUrl}/api/media/upload`, { method: "POST", body: fd });
+      fd.append("folder", "orders");
+      const directRes = await fetch(`${baseUrl}/api/media/upload`, {
+        method: "POST",
+        headers: { Cookie: adminCookie },
+        body: fd,
+      });
       assert.equal(directRes.status, 201, `Direct upload should return 201, got ${directRes.status}`);
       const direct = await directRes.json();
       assert.ok(direct.key && direct.publicUrl);

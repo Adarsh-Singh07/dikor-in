@@ -69,12 +69,18 @@ export default function ContactPage() {
                 <Mail className="mt-0.5 h-4 w-4 shrink-0 text-rosegold-dark" aria-hidden />
                 <div>
                   <dt className="font-semibold text-charcoal">Email</dt>
-                  <dd>
+                  <dd className="space-y-1">
                     <a
                       href="mailto:orders@dikor.in?subject=DIKOR%20Order%20Inquiry"
                       className="inline-flex min-h-[44px] items-center font-semibold text-rosegold-dark underline"
                     >
                       orders@dikor.in
+                    </a>
+                    <a
+                      href="mailto:dikorgifts@gmail.com?subject=DIKOR%20Support%20Inquiry"
+                      className="flex min-h-[44px] items-center text-xs text-charcoal-muted underline"
+                    >
+                      Support alias: dikorgifts@gmail.com
                     </a>
                   </dd>
                 </div>
@@ -153,10 +159,10 @@ export default function ContactPage() {
                 <span className="text-xs text-rosegold-dark">Open</span>
               </Link>
               <Link
-                href="/return-refund-policy"
+                href="/terms-and-conditions"
                 className="flex min-h-[44px] items-center justify-between border border-charcoal/15 px-4 py-3 text-sm font-semibold text-charcoal transition hover:border-charcoal"
               >
-                <span>Return &amp; Refund Policy</span>
+                <span>Terms &amp; Conditions</span>
                 <span className="text-xs text-charcoal-muted">Read</span>
               </Link>
               <Link

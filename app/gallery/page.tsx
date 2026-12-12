@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { SectionHeading } from "@/components/ui";
 import { whatsappOrderLink } from "@/lib/catalog";
 
 const FILTERS = ["All", "Dogs", "Cats", "Gifting"] as const;
@@ -79,11 +78,19 @@ export default function GalleryPage() {
   const shown = filter === "All" ? PIECES : PIECES.filter((p) => p.category === filter);
 
   return (
-    <div className="mx-auto max-w-7xl px-5 pb-28 pt-32 md:px-8">
-      <SectionHeading
-        title="Studio gallery"
-        sub="Finished PLA dog and cat miniatures, Display Base pedestals, and custom gifting keepsakes from our Jalandhar studio."
-      />
+    <div className="mx-auto max-w-7xl px-5 pb-28 pt-28 md:px-8 md:pt-32">
+      <div className="mb-10 max-w-2xl">
+        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rosegold-dark">
+          Studio Gallery · DIKOR
+        </p>
+        <h1 className="mt-2 font-display text-3xl leading-tight text-charcoal sm:text-4xl md:text-5xl">
+          Finished pieces from Jalandhar.
+        </h1>
+        <p className="mt-3 text-sm leading-relaxed text-[#57534E] sm:text-base">
+          PLA 3D printed and hand-painted dog and cat miniatures, Display Base pedestals, and custom gifting keepsakes.
+        </p>
+        <div className="mt-5 h-px w-20 bg-gold" />
+      </div>
 
       <div className="mb-10 flex flex-wrap gap-3">
         {FILTERS.map((c) => (
@@ -91,10 +98,11 @@ export default function GalleryPage() {
             key={c}
             type="button"
             onClick={() => setFilter(c)}
-            className={`min-h-[44px] border px-6 py-2 text-xs font-bold uppercase tracking-[0.16em] transition ${
+            aria-pressed={filter === c}
+            className={`min-h-[44px] cursor-pointer rounded-sm border px-6 py-2 text-xs font-bold uppercase tracking-[0.16em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 ${
               filter === c
                 ? "border-charcoal bg-charcoal text-cream"
-                : "border-charcoal/15 bg-white text-charcoal-soft hover:border-charcoal"
+                : "border-charcoal/20 bg-white text-charcoal-soft hover:border-charcoal"
             }`}
           >
             {c}
@@ -105,25 +113,30 @@ export default function GalleryPage() {
       <div className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((p, i) => (
           <div key={`${p.title}-${i}`} className="border-t border-charcoal/15 pt-5">
-            <div className="overflow-hidden bg-cream-dark">
+            <div className="overflow-hidden border border-charcoal/10 bg-[#F3ECE1] p-3 sm:p-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.image} alt={p.title} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+              <img
+                src={p.image}
+                alt={p.title}
+                className="aspect-[4/3] w-full object-contain"
+                loading="lazy"
+              />
             </div>
             {p.baseCaption && (
-              <p className="mt-1.5 text-[11px] text-charcoal-muted">* Base sold separately under Gifting</p>
+              <p className="mt-1.5 text-[11px] text-[#57534E]">* Base sold separately under Gifting</p>
             )}
             <div className="mt-3 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.18em]">
               <span className="text-gold-dark">{p.category}</span>
-              <span className="text-charcoal-muted">{p.scale}</span>
+              <span className="text-[#57534E]">{p.scale}</span>
             </div>
-            <h3 className="mt-1 font-display text-2xl text-charcoal">{p.title}</h3>
-            <p className="mt-1 text-sm text-charcoal-muted">{p.note}</p>
+            <h2 className="mt-1 font-display text-2xl text-charcoal">{p.title}</h2>
+            <p className="mt-1 text-sm text-[#57534E]">{p.note}</p>
             {p.quoteMessage && (
               <a
                 href={whatsappOrderLink(p.quoteMessage)}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-3 inline-flex min-h-[44px] items-center text-xs font-bold uppercase tracking-wider text-rosegold-dark underline"
+                className="mt-2 inline-flex min-h-[44px] cursor-pointer items-center text-xs font-bold uppercase tracking-wider text-rosegold-dark underline underline-offset-4 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
               >
                 Quote on WhatsApp
               </a>
@@ -137,22 +150,22 @@ export default function GalleryPage() {
           <p className="text-sm font-medium text-charcoal">
             Want to read customer reactions?
           </p>
-          <p className="text-xs text-charcoal-muted">
+          <p className="text-xs text-[#57534E]">
             See verified Instagram reviews from Mumbai, New Delhi, Jammu, Assam, and Kanpur.
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
           <Link
             href="/testimonials"
-            className="inline-flex min-h-[44px] items-center border border-charcoal/20 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-charcoal transition hover:border-charcoal"
+            className="inline-flex min-h-[44px] cursor-pointer items-center rounded-sm border border-charcoal/20 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Read testimonials
           </Link>
           <Link
             href="/order"
-            className="inline-flex min-h-[44px] items-center rounded-full bg-charcoal px-7 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-cream transition hover:bg-black"
+            className="inline-flex min-h-[44px] cursor-pointer items-center rounded-sm bg-charcoal px-7 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-cream transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
           >
-            Start order
+            Start Your Order
           </Link>
         </div>
       </div>

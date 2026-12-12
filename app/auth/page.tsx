@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GoldButton, Field, inputCls } from "@/components/ui";
 import { api, useAuth } from "@/lib/client";
@@ -78,7 +79,7 @@ function AuthContent() {
     setError("");
     setNotice("");
     if (!supabase) {
-      setError("Google sign-in is unavailable right now. Please sign in with your email verification code below.");
+      setError("Google sign-in is unavailable right now. Use your email code below.");
       return;
     }
 
@@ -121,7 +122,7 @@ function AuthContent() {
       setOtpStep("code");
       setOtpCode("");
       setCooldown(data.cooldownSeconds || 45);
-      setNotice(`We sent a 6-digit code to ${cleanEmail}.`);
+      setNotice(`6-digit code sent to ${cleanEmail}.`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not send verification code.");
     } finally {
@@ -186,197 +187,231 @@ function AuthContent() {
     <div className="mx-auto flex min-h-screen max-w-7xl items-center justify-center bg-[#FAF7F2] px-4 pb-16 pt-28 sm:px-6 md:px-8">
       <div className="grid w-full max-w-4xl overflow-hidden border border-[#1C1917]/15 bg-white md:grid-cols-2">
         {/* Studio side */}
-        <div className="hidden flex-col justify-between bg-[#1C1917] p-10 text-[#FAF7F2] md:flex">
+        <div className="hidden flex-col justify-between bg-[#2A2320] p-8 text-[#FAF5EC] md:flex lg:p-10">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/dikor-logo-light.svg" alt="DIKOR" className="h-12 w-auto shrink-0 self-start" draggable={false} />
-          <div>
-            <h2 className="mt-8 font-display text-4xl leading-tight">Track every stage from sculpt to dispatch.</h2>
-            <p className="mt-4 text-sm leading-relaxed text-[#FAF7F2]/80">
-              Sign in with Google or a 6-digit email code to inspect your 360-degree craft proof video, clear balance payments, and download tax invoices.
-            </p>
-            <div className="mt-6 border border-[#9E7B34]/35 bg-[#26221F] p-4 text-xs text-[#FAF7F2]">
-              <p className="font-semibold text-[#E9CE7A]">Resuming a guest order?</p>
-              <p className="mt-1 text-[#FAF7F2]/75">
-                Use the same email address from your order form to link existing studio orders automatically.
-              </p>
+          <img
+            src="/brand/dikor-mark.png"
+            alt="DIKOR"
+            width={48}
+            height={48}
+            className="h-12 w-12 shrink-0 rounded-md object-cover ring-1 ring-[#FAF5EC]/20"
+            draggable={false}
+          />
+
+          <div className="my-6">
+            <h2 className="font-display text-3xl leading-tight text-[#FAF5EC] lg:text-4xl">
+              Sculpted. Verified. Delivered.
+            </h2>
+            <div className="mt-6 overflow-hidden rounded-sm border border-[#FAF5EC]/15 bg-[#F3ECE1] p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/pets-group.webp"
+                alt="Completed DIKOR custom pet miniatures"
+                width={1920}
+                height={1280}
+                loading="eager"
+                className="aspect-[4/3] w-full object-contain"
+                draggable={false}
+              />
             </div>
           </div>
-          <p className="text-xs uppercase tracking-[0.2em] text-[#FAF7F2]/60">dikor.in · A Brand of Qanimo</p>
+
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E9CE7A]">
+            DIKOR · A Brand of Qanimo
+          </p>
         </div>
 
         {/* Form panel */}
-        <div className="flex min-h-[520px] flex-col justify-between p-6 sm:p-8 md:p-10">
+        <div className="flex min-h-[540px] flex-col justify-between p-6 sm:p-8 md:p-10">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#9E7B34]">
-              {viewMode === "admin" ? "Studio Access" : "Customer Sign In"}
-            </p>
-            <h1 className="mt-2 font-display text-3xl text-[#1C1917] sm:text-4xl">
-              {viewMode === "admin" ? "Studio Admin Sign In" : "Sign in to DIKOR"}
+            <div className="mb-4 flex items-center gap-3 md:hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/brand/dikor-mark.png"
+                alt="DIKOR"
+                width={40}
+                height={40}
+                className="h-10 w-10 shrink-0 rounded-md object-cover ring-1 ring-[#1C1917]/15"
+                draggable={false}
+              />
+              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#57534E]">
+                DIKOR · A Brand of Qanimo
+              </span>
+            </div>
+
+            <h1 className="font-display text-3xl text-[#1C1917] sm:text-4xl">
+              {viewMode === "admin" ? "Studio Admin Login" : "Sign in"}
             </h1>
-            <p className="mt-2 text-sm text-[#57534E]">
-              {viewMode === "admin"
-                ? "Restricted to authorised Jalandhar studio team members."
-                : "Passwordless sign-in via Google or a one-time email code."}
-            </p>
 
-            {nextUrl && viewMode === "customer" && (
-              <div className="mt-4 border border-[#9E7B34]/40 bg-[#FAF7F2] px-4 py-3 text-xs font-medium text-[#1C1917]">
-                Sign in to continue directly to your order and keep your uploaded photos intact.
-              </div>
-            )}
+            <div className="mt-6 min-h-[300px]">
+              {viewMode === "customer" ? (
+                <div className="space-y-5">
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignIn}
+                    disabled={googleBusy || busy}
+                    className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-3 rounded-sm border border-[#1C1917]/20 bg-white px-5 py-3 text-sm font-semibold text-[#1C1917] transition-colors hover:border-[#1C1917] hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <GoogleGlyph />
+                    <span>{googleBusy ? "Connecting to Google..." : "Continue with Google"}</span>
+                  </button>
 
-            {viewMode === "customer" ? (
-              <div className="mt-6 space-y-5">
-                <button
-                  type="button"
-                  onClick={handleGoogleSignIn}
-                  disabled={googleBusy || busy}
-                  className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-3 rounded-sm border border-[#1C1917]/20 bg-white px-5 py-3 text-sm font-semibold text-[#1C1917] transition-colors hover:border-[#1C1917] hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <GoogleGlyph />
-                  <span>{googleBusy ? "Connecting to Google..." : "Continue with Google"}</span>
-                </button>
+                  <div className="flex items-center gap-3">
+                    <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
+                    <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#57534E]">or</span>
+                    <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
+                  </div>
 
-                <div className="flex items-center gap-3">
-                  <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#57534E]">
-                    or email code
-                  </span>
-                  <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
-                </div>
+                  {otpStep === "email" ? (
+                    <form onSubmit={requestOtp} className="space-y-4">
+                      <Field label="Email Address">
+                        <input
+                          type="email"
+                          autoComplete="email"
+                          className={`${inputCls} min-h-[44px]`}
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="you@example.com"
+                          required
+                        />
+                      </Field>
 
-                {otpStep === "email" ? (
-                  <form onSubmit={requestOtp} className="space-y-4">
-                    <Field label="Email Address">
-                      <input
-                        type="email"
-                        autoComplete="email"
-                        className={`${inputCls} min-h-[44px]`}
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="you@example.com"
-                        required
-                      />
-                    </Field>
+                      {notice && (
+                        <p className="rounded-sm border border-[#9E7B34]/40 bg-[#FAF7F2] px-4 py-3 text-sm text-[#1C1917]">
+                          {notice}
+                        </p>
+                      )}
 
-                    {notice && (
-                      <p className="border border-[#9E7B34]/40 bg-[#FAF7F2] px-4 py-3 text-sm text-[#1C1917]">
-                        {notice}
-                      </p>
-                    )}
+                      {error && (
+                        <p role="alert" className="rounded-sm border border-[#934F5B]/40 bg-[#F4EFEA] px-4 py-3 text-sm font-medium text-[#1C1917]">
+                          {error}
+                        </p>
+                      )}
 
-                    {error && (
-                      <p role="alert" className="border border-[#1C1917]/25 bg-[#F4EFEA] px-4 py-3 text-sm font-medium text-[#1C1917]">
-                        {error}
-                      </p>
-                    )}
+                      <GoldButton type="submit" disabled={busy || googleBusy} className="w-full cursor-pointer">
+                        {busy ? "Sending Code..." : "Send Verification Code"}
+                      </GoldButton>
+                    </form>
+                  ) : (
+                    <form onSubmit={verifyOtp} className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-[#1C1917]/10 bg-[#FAF7F2] px-4 py-2 text-xs text-[#1C1917]">
+                        <span>
+                          Code sent to <strong>{email}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOtpStep("email");
+                            setOtpCode("");
+                            setError("");
+                            setNotice("");
+                          }}
+                          className="min-h-[44px] cursor-pointer px-2 font-semibold text-[#7C6510] underline underline-offset-4 hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
+                        >
+                          Change email
+                        </button>
+                      </div>
 
-                    <GoldButton type="submit" disabled={busy || googleBusy} className="w-full cursor-pointer">
-                      {busy ? "Sending Code..." : "Send Verification Code"}
-                    </GoldButton>
-                  </form>
-                ) : (
-                  <form onSubmit={verifyOtp} className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border border-[#1C1917]/10 bg-[#FAF7F2] px-4 py-3 text-xs text-[#1C1917]">
-                      <span>
-                        Code sent to <strong>{email}</strong>
-                      </span>
+                      <Field label="6-Digit Verification Code">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]{6}"
+                          maxLength={6}
+                          autoComplete="one-time-code"
+                          className={`${inputCls} min-h-[48px] text-center font-grotesk text-lg font-semibold tabular-nums tracking-[0.35em]`}
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                          placeholder="000000"
+                          required
+                        />
+                      </Field>
+
+                      {notice && (
+                        <p className="rounded-sm border border-[#9E7B34]/40 bg-[#FAF7F2] px-4 py-3 text-sm text-[#1C1917]">
+                          {notice}
+                        </p>
+                      )}
+
+                      {error && (
+                        <p role="alert" className="rounded-sm border border-[#934F5B]/40 bg-[#F4EFEA] px-4 py-3 text-sm font-medium text-[#1C1917]">
+                          {error}
+                        </p>
+                      )}
+
+                      <GoldButton type="submit" disabled={busy} className="w-full cursor-pointer">
+                        {busy ? "Verifying..." : "Verify & Continue"}
+                      </GoldButton>
+
                       <button
                         type="button"
-                        onClick={() => {
-                          setOtpStep("email");
-                          setOtpCode("");
-                          setError("");
-                          setNotice("");
-                        }}
-                        className="min-h-[44px] cursor-pointer px-2 font-semibold text-[#9E7B34] underline underline-offset-4 hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+                        onClick={() => requestOtp()}
+                        disabled={busy || cooldown > 0}
+                        className="min-h-[44px] w-full cursor-pointer rounded-sm border border-[#1C1917]/15 bg-white px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#1C1917] transition-colors hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510] disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        Change email
+                        {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend verification code"}
                       </button>
-                    </div>
+                    </form>
+                  )}
 
-                    <Field label="6-Digit Verification Code" hint="Valid for 10 minutes.">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]{6}"
-                        maxLength={6}
-                        autoComplete="one-time-code"
-                        className={`${inputCls} min-h-[48px] text-center font-grotesk text-lg font-semibold tabular-nums tracking-[0.35em]`}
-                        value={otpCode}
-                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                        placeholder="000000"
-                        required
-                      />
-                    </Field>
-
-                    {notice && (
-                      <p className="border border-[#9E7B34]/40 bg-[#FAF7F2] px-4 py-3 text-sm text-[#1C1917]">
-                        {notice}
-                      </p>
-                    )}
-
-                    {error && (
-                      <p role="alert" className="border border-[#1C1917]/25 bg-[#F4EFEA] px-4 py-3 text-sm font-medium text-[#1C1917]">
-                        {error}
-                      </p>
-                    )}
-
-                    <GoldButton type="submit" disabled={busy} className="w-full cursor-pointer">
-                      {busy ? "Verifying..." : "Verify & Continue"}
-                    </GoldButton>
-
-                    <button
-                      type="button"
-                      onClick={() => requestOtp()}
-                      disabled={busy || cooldown > 0}
-                      className="min-h-[44px] w-full cursor-pointer rounded-sm border border-[#1C1917]/15 bg-white px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#1C1917] transition-colors hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
+                  <div className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-[#57534E]">
+                    <span>By continuing, you agree to our</span>
+                    <Link
+                      href="/terms-and-conditions"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center font-medium text-[#1C1917] underline underline-offset-4 hover:text-[#934F5B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
                     >
-                      {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend verification code"}
-                    </button>
-                  </form>
-                )}
-              </div>
-            ) : (
-              <form onSubmit={submitAdminLogin} className="mt-6 space-y-4">
-                <Field label="Studio Email">
-                  <input
-                    type="email"
-                    autoComplete="email"
-                    className={`${inputCls} min-h-[44px]`}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@dikor.in"
-                    required
-                  />
-                </Field>
+                      Terms
+                    </Link>
+                    <span>&amp;</span>
+                    <Link
+                      href="/privacy-policy"
+                      className="inline-flex min-h-[44px] cursor-pointer items-center font-medium text-[#1C1917] underline underline-offset-4 hover:text-[#934F5B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
+                    >
+                      Privacy Policy
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={submitAdminLogin} className="space-y-4">
+                  <Field label="Studio Email">
+                    <input
+                      type="email"
+                      autoComplete="email"
+                      className={`${inputCls} min-h-[44px]`}
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="admin@dikor.in"
+                      required
+                    />
+                  </Field>
 
-                <Field label="Password">
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    className={`${inputCls} min-h-[44px]`}
-                    value={adminPassword}
-                    onChange={(e) => setAdminPassword(e.target.value)}
-                    placeholder="Enter studio password"
-                    required
-                  />
-                </Field>
+                  <Field label="Password">
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      className={`${inputCls} min-h-[44px]`}
+                      value={adminPassword}
+                      onChange={(e) => setAdminPassword(e.target.value)}
+                      placeholder="Enter studio password"
+                      required
+                    />
+                  </Field>
 
-                {error && (
-                  <p role="alert" className="border border-[#1C1917]/25 bg-[#F4EFEA] px-4 py-3 text-sm font-medium text-[#1C1917]">
-                    {error}
-                  </p>
-                )}
+                  {error && (
+                    <p role="alert" className="rounded-sm border border-[#934F5B]/40 bg-[#F4EFEA] px-4 py-3 text-sm font-medium text-[#1C1917]">
+                      {error}
+                    </p>
+                  )}
 
-                <GoldButton type="submit" disabled={busy} className="w-full cursor-pointer">
-                  {busy ? "Signing in..." : "Sign In to Studio Panel"}
-                </GoldButton>
-              </form>
-            )}
+                  <GoldButton type="submit" disabled={busy} className="w-full cursor-pointer">
+                    {busy ? "Signing in..." : "Sign In to Studio Panel"}
+                  </GoldButton>
+                </form>
+              )}
+            </div>
           </div>
 
-          <div className="mt-8 border-t border-[#1C1917]/10 pt-4 text-center">
+          <div className="mt-6 border-t border-[#1C1917]/10 pt-3 text-center">
             {viewMode === "customer" ? (
               <button
                 type="button"
@@ -385,9 +420,9 @@ function AuthContent() {
                   setError("");
                   setNotice("");
                 }}
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center px-3 text-xs font-medium text-[#57534E] underline underline-offset-4 transition-colors hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm px-3 text-xs font-medium text-[#57534E] underline underline-offset-4 transition-colors hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
               >
-                Studio Admin? Sign in with password
+                Studio Admin Login
               </button>
             ) : (
               <button
@@ -397,9 +432,9 @@ function AuthContent() {
                   setError("");
                   setNotice("");
                 }}
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center px-3 text-xs font-medium text-[#57534E] underline underline-offset-4 transition-colors hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm px-3 text-xs font-medium text-[#57534E] underline underline-offset-4 transition-colors hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
               >
-                Back to Google &amp; Email Code sign-in
+                Back to customer sign in
               </button>
             )}
           </div>

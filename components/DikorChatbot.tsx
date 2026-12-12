@@ -242,13 +242,13 @@ export default function DikorChatbot() {
   };
 
   return (
-    <div className="fixed bottom-20 right-4 z-40 md:bottom-6 md:right-6">
+    <div className="pointer-events-none fixed bottom-20 right-4 z-40 print:hidden md:bottom-6 md:right-6">
       {open ? (
         <section
           role="dialog"
           aria-modal="false"
           aria-label="DIKOR Studio Assistant"
-          className="flex h-[min(560px,80vh)] w-[calc(100vw-2rem)] max-w-[390px] flex-col overflow-hidden border border-[#1C1917]/20 bg-[#FAF7F2] shadow-card"
+          className="pointer-events-auto flex h-[min(560px,80vh)] w-[calc(100vw-2rem)] max-w-[390px] flex-col overflow-hidden border border-[#1C1917]/20 bg-[#FAF7F2] shadow-card"
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-[#9E7B34]/40 bg-[#1C1917] px-4 py-3 text-[#FAF7F2]">
@@ -302,7 +302,11 @@ export default function DikorChatbot() {
           </div>
 
           {/* Messages */}
-          <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+          <div
+            ref={scrollRef}
+            data-lenis-prevent
+            className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4"
+          >
             {messages.length === 0 ? (
               <div className="space-y-3">
                 <div className="border border-[#1C1917]/10 bg-white p-3.5 text-[13px] leading-relaxed text-[#1C1917]">
@@ -454,7 +458,7 @@ export default function DikorChatbot() {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open DIKOR Studio Assistant"
-          className="inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center gap-2.5 rounded-full border border-[#9E7B34]/60 bg-[#1C1917] px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF7F2] shadow-card transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2"
+          className="pointer-events-auto inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center gap-2.5 rounded-full border border-[#9E7B34]/60 bg-[#1C1917] px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF7F2] shadow-card transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2"
         >
           <svg
             className="h-5 w-5 shrink-0 text-[#E9CE7A]"

@@ -68,6 +68,9 @@ export default function CookiePolicyPage() {
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-charcoal/15 pt-6 text-xs text-charcoal-muted">
         <span>dikor.in · A Brand of Qanimo</span>
         <div className="flex flex-wrap gap-4">
+          <Link href="/terms-and-conditions" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
+            Terms &amp; Conditions
+          </Link>
           <Link href="/privacy-policy" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
             Privacy Policy
           </Link>

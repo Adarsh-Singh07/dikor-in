@@ -1,0 +1,99 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { SectionHeading } from "@/components/ui";
+import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS } from "@/lib/catalog";
+
+export const metadata: Metadata = {
+  title: "Terms & Conditions",
+  description:
+    "Terms and Conditions for DIKOR (A Brand of Qanimo): custom 3D printed PLA pet miniatures, split payments, photo guidelines, shipping, and 48-hour damage replacement.",
+};
+
+const SECTIONS = [
+  {
+    title: "1. Operator & Scope",
+    body: [
+      "Welcome to dikor.in, operated by DIKOR (A Brand of Qanimo), a handcrafted 3D sculpting and hand-painting studio in Jalandhar, Punjab, India. By creating an order, requesting a quote, or signing in, you agree to these Terms & Conditions alongside our Privacy Policy, Cookie Policy, and Return & Refund Policy.",
+      "Primary studio contact: orders@dikor.in (support alias: dikorgifts@gmail.com) and WhatsApp +91 98780 70123.",
+    ],
+  },
+  {
+    title: "2. Custom Made-to-Order Products & Pricing",
+    body: [
+      "Dogs & Cats Miniatures: Fixed pricing of ₹2,600 for 5-inch and ₹3,300 for 6-inch replicas, 3D printed in PLA, hand-painted in acrylic, and inclusive of a free personalised name plus insured pan-India courier delivery.",
+      "Display Bases & Custom Gifting: Optional standalone Display Base pedestals and bespoke Gifting items are sold separately under Gifting and quoted directly with you on WhatsApp prior to payment.",
+      "Handcrafted Variation: Each miniature is sculpted and painted by hand from your photographs. Minor organic brush and sculpted likeness variations are natural qualities of bespoke studio work.",
+    ],
+  },
+  {
+    title: "3. Reference Photos & WhatsApp Guest Orders",
+    body: [
+      "Signed-In Web Orders: Uploading high-resolution reference photos to your DIKOR account requires signing in via Google or Email OTP. For Dogs & Cats, we request 4 angles (Eye-Level Front, Left Side Profile, Right Side Profile, Tail View) to ensure accurate 360-degree likeness.",
+      "WhatsApp Guest Orders: Customers ordering as guests without signing in submit order details online and share reference photographs directly inside our official WhatsApp chat (+91 98780 70123), keeping website media storage lean.",
+      "Media Retention: Reference photos beyond your 1 primary recognition image are automatically purged 30 days after order creation. Approved 360-degree craft proof videos are removed 7 days after confirmed delivery; please download your proof video before that window expires.",
+    ],
+  },
+  {
+    title: "4. Split Payment & Razorpay Settlement",
+    body: [
+      "Pet miniatures follow a 75% / 25% split payment structure in INR processed via Razorpay: 75% advance reserves your sculpting & PLA print slot, and the remaining 25% balance becomes payable only after you inspect and approve the 360-degree proof video in your dashboard.",
+      "Cash on Delivery is unavailable for custom sculpted work. Payment gateway receipts and verified DIKOR tax invoices remain accessible in your account and order link.",
+    ],
+  },
+  {
+    title: "5. Craft Turnaround, Shipping & 48-Hour Unboxing Cover",
+    body: [
+      `Crafting takes approximately ${DISPATCH_DAYS} days in our Jalandhar studio, followed by 3-9 days of insured courier transit across India (${DELIVERY_WINDOW_TEXT} total estimated turnaround, subject to regional courier conditions).`,
+      "Because custom pieces are sculpted exclusively for your pet, finished orders are non-returnable after video sign-off. However, every shipment includes insured cushioned packaging; if transit damage occurs, share a continuous unedited unboxing video within 48 hours of delivery for a free repair or replacement.",
+    ],
+  },
+  {
+    title: "6. Governing Law & Jurisdiction",
+    body: [
+      "These Terms & Conditions are governed by the laws of India, including the Consumer Protection Act, 2019 and applicable data protection regulations. Any disputes shall be subject to the exclusive jurisdiction of the courts in Jalandhar, Punjab, India.",
+    ],
+  },
+];
+
+export default function TermsPage() {
+  return (
+    <div className="mx-auto max-w-4xl px-5 pb-28 pt-32 md:px-8">
+      <SectionHeading
+        eyebrow="DIKOR · A Brand of Qanimo"
+        title="Terms & Conditions"
+        sub="Clear terms governing custom PLA miniatures, 75% / 25% split payments, guest WhatsApp orders, photo retention, and pan-India insured delivery."
+      />
+
+      <div className="space-y-8 border-t border-charcoal/15 pt-8">
+        {SECTIONS.map((sec) => (
+          <section key={sec.title} className="border-b border-charcoal/10 pb-6 last:border-b-0">
+            <h2 className="font-display text-2xl text-charcoal">{sec.title}</h2>
+            <div className="mt-3 space-y-3 text-sm leading-relaxed text-charcoal-soft">
+              {sec.body.map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-charcoal/15 pt-6 text-xs text-charcoal-muted">
+        <span>Effective for dikor.in · A Brand of Qanimo (Jalandhar, India)</span>
+        <div className="flex flex-wrap gap-4">
+          <Link href="/privacy-policy" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
+            Privacy Policy
+          </Link>
+          <Link href="/cookie-policy" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
+            Cookie Policy
+          </Link>
+          <Link href="/return-refund-policy" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
+            Return &amp; Refund Policy
+          </Link>
+          <Link href="/contact" className="inline-flex min-h-[44px] items-center font-semibold text-rosegold-dark underline">
+            Contact Studio
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

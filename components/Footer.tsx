@@ -5,7 +5,7 @@ import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS } from "@/lib/catalog";
 
 export default function Footer() {
   return (
-    <footer className="bg-charcoal pb-28 text-cream/80">
+    <footer className="bg-charcoal pb-24 text-cream/80 print:hidden">
       <div className="mx-auto max-w-7xl px-5 pt-14 md:px-8">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1.2fr]">
           <div>
@@ -13,27 +13,63 @@ export default function Footer() {
             <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-gold-light">
               DIKOR · A Brand of Qanimo
             </p>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-cream/65">
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-cream/70">
               PLA 3D printed and hand-painted dog and cat miniatures plus custom 3D gifts crafted in Jalandhar.
             </p>
           </div>
           <nav aria-label="Shop">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Shop</p>
             <ul className="mt-3 space-y-1 text-sm">
-              <li><Link href="/order" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Start an order</Link></li>
-              <li><Link href="/gallery" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Gallery &amp; Gifting</Link></li>
-              <li><Link href="/testimonials" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Testimonials</Link></li>
-              <li><Link href="/how-it-works" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Craft process</Link></li>
+              <li>
+                <Link href="/order" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                  Start an order
+                </Link>
+              </li>
+              <li>
+                <Link href="/gallery" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                  Gallery &amp; Gifting
+                </Link>
+              </li>
+              <li>
+                <Link href="/testimonials" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                  Testimonials
+                </Link>
+              </li>
+              <li>
+                <Link href="/how-it-works" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                  Craft process
+                </Link>
+              </li>
             </ul>
           </nav>
           <nav aria-label="Help">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Help</p>
             <ul className="mt-3 space-y-1 text-sm">
-              <li><Link href="/#faq" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Prices &amp; FAQ</Link></li>
-              <li><Link href="/#delivery-estimator" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Delivery estimator</Link></li>
-              <li><Link href="/contact" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Contact us</Link></li>
               <li>
-                <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                <Link href="/#faq" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                  Prices &amp; FAQ
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/#delivery-estimator"
+                  className="inline-flex min-h-[44px] items-center hover:text-gold-light"
+                >
+                  Delivery estimator
+                </Link>
+              </li>
+              <li>
+                <Link href="/contact" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                  Contact us
+                </Link>
+              </li>
+              <li>
+                <a
+                  href={WHATSAPP_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[44px] items-center hover:text-gold-light"
+                >
                   WhatsApp support
                 </a>
               </li>
@@ -42,16 +78,44 @@ export default function Footer() {
           <nav aria-label="Policies">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Policies</p>
             <ul className="mt-3 space-y-1 text-sm">
-              <li><Link href="/privacy-policy" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Privacy Policy</Link></li>
-              <li><Link href="/cookie-policy" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Cookie Policy</Link></li>
-              <li><Link href="/return-refund-policy" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Return &amp; Refund Policy</Link></li>
+              <li>
+                <Link
+                  href="/terms-and-conditions"
+                  className="inline-flex min-h-[44px] items-center hover:text-gold-light"
+                >
+                  Terms &amp; Conditions
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy-policy" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/cookie-policy" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                  Cookie Policy
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/return-refund-policy"
+                  className="inline-flex min-h-[44px] items-center hover:text-gold-light"
+                >
+                  Return &amp; Refund Policy
+                </Link>
+              </li>
             </ul>
           </nav>
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Studio &amp; Contact</p>
             <ul className="mt-3 space-y-1 text-sm">
               <li>
-                <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                <a
+                  href={WHATSAPP_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[44px] items-center hover:text-gold-light"
+                >
                   WhatsApp: +91 98780 70123
                 </a>
               </li>
@@ -61,23 +125,39 @@ export default function Footer() {
                 </a>
               </li>
               <li>
-                <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                <a
+                  href="mailto:dikorgifts@gmail.com"
+                  className="inline-flex min-h-[44px] items-center text-cream/70 hover:text-gold-light"
+                >
+                  Support: dikorgifts@gmail.com
+                </a>
+              </li>
+              <li>
+                <a
+                  href={INSTAGRAM_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[44px] items-center hover:text-gold-light"
+                >
                   Instagram: @dikor_in
                 </a>
               </li>
-              <li className="text-cream/60">Jalandhar, Punjab · Dispatch in {DISPATCH_DAYS} days</li>
+              <li className="pt-1 text-xs text-cream/65">Jalandhar, Punjab · Dispatch in {DISPATCH_DAYS} days</li>
             </ul>
-            <p className="mt-5 text-xs leading-relaxed text-cream/55">
+            <p className="mt-4 text-xs leading-relaxed text-cream/60">
               360° video approved by you before dispatch. Delivery in {DELIVERY_WINDOW_TEXT} across India.
             </p>
           </div>
         </div>
-        <div className="mt-12 flex flex-col justify-between gap-3 border-t border-cream/10 pt-6 text-xs text-cream/50 md:flex-row">
+        <div className="mt-12 flex flex-col justify-between gap-3 border-t border-cream/10 pt-6 text-xs text-cream/55 md:flex-row">
           <span>© {new Date().getFullYear()} DIKOR · A Brand of Qanimo · dikor.in</span>
           <span>Handcrafted in Jalandhar, India</span>
         </div>
       </div>
-      <p aria-hidden className="select-none whitespace-nowrap text-center font-grotesk text-[14vw] font-extrabold uppercase leading-none tracking-[-0.04em] text-cream/10">
+      <p
+        aria-hidden
+        className="select-none whitespace-nowrap text-center font-grotesk text-[14vw] font-extrabold uppercase leading-none tracking-[-0.04em] text-cream/10"
+      >
         DIKOR
       </p>
     </footer>

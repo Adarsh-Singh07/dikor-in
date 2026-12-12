@@ -46,7 +46,7 @@ const SECTIONS = [
   {
     title: "6. Your Rights & Contact",
     body: [
-      "Under applicable Indian data protection laws (including the Digital Personal Data Protection Act), you may request access to, correction of, or early deletion of your personal data and remaining order photos by emailing orders@dikor.in or messaging our studio via the Contact page.",
+      "Under applicable Indian data protection laws (including the Digital Personal Data Protection Act), you may request access to, correction of, or early deletion of your personal data and remaining order photos by emailing orders@dikor.in (or support alias dikorgifts@gmail.com) or messaging our studio via the Contact page.",
     ],
   },
 ];
@@ -76,6 +76,9 @@ export default function PrivacyPolicyPage() {
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-charcoal/15 pt-6 text-xs text-charcoal-muted">
         <span>Effective for dikor.in · A Brand of Qanimo (Jalandhar, India)</span>
         <div className="flex flex-wrap gap-4">
+          <Link href="/terms-and-conditions" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
+            Terms &amp; Conditions
+          </Link>
           <Link href="/cookie-policy" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
             Cookie Policy
           </Link>

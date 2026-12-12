@@ -65,8 +65,8 @@ function baseEmailShell(params: {
     <tr>
       <td style="padding:20px 32px;border-top:1px solid #E5DEC9;font-size:12px;line-height:1.6;color:#57534E;background-color:#FAF7F2;">
         <p style="margin:0 0 4px 0;font-weight:600;color:#1C1917;">DIKOR · A Brand of Qanimo</p>
-        <p style="margin:0 0 4px 0;">Jalandhar Craft Studio, Punjab · dikor.in</p>
-        <p style="margin:0;">WhatsApp Support: +91 98780 70123 · Instagram: @dikor_in</p>
+        <p style="margin:0 0 4px 0;">Jalandhar Craft Studio, Punjab · orders@dikor.in (Support: dikorgifts@gmail.com)</p>
+        <p style="margin:0;">WhatsApp Support: +91 98780 70123 · Instagram: @dikor_in · dikor.in</p>
       </td>
     </tr>
   </table>

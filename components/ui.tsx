@@ -2,37 +2,47 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { STATUS_LABELS, type OrderStatus } from "@/lib/types";
 
-/* ---------- Brand logo: the DIKOR mark ----------
-   Original SVG monogram (public/brand/dikor-mark.svg): a geometric "D" — charcoal
-   stem, rose-gold bowl — standing on a thin gold plinth rule, the pedestal every
-   DIKOR figurine stands on. Solid colours only, no sparkle, no gradient, no emoji.
-   The wordmark is set in Inter Tight ExtraBold to match the monumental hero type. */
+/**
+ * Primary DIKOR Brand Mark: official square PNG emblem featuring the cream
+ * serif D with carved dog & cat negative-space silhouette over a brushed gold
+ * plinth rule on deep espresso ground.
+ */
 export function Logo({ compact = false, dark = false }: { compact?: boolean; dark?: boolean }) {
   return (
-    <Link href="/" className="flex items-center gap-3 group">
+    <Link href="/" className="inline-flex min-h-[44px] items-center gap-3 group">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={dark ? "/brand/dikor-mark-light.svg" : "/brand/dikor-mark.svg"}
+        src="/brand/dikor-mark.png"
         alt="DIKOR"
-        className="h-11 w-11 shrink-0"
+        width={44}
+        height={44}
+        className={`h-11 w-11 shrink-0 rounded-md object-cover ${
+          dark ? "ring-1 ring-[#FAF5EC]/20" : "ring-1 ring-[#1C1917]/15"
+        }`}
         draggable={false}
       />
       {!compact && (
         <span className="leading-tight">
-          <span className={`block font-grotesk text-2xl font-extrabold tracking-[0.08em] ${dark ? "text-cream" : "text-charcoal"}`}>DIKOR</span>
-          <span className={`block text-[10px] uppercase tracking-[0.22em] ${dark ? "text-cream/60" : "text-charcoal-muted"}`}>dikor.in</span>
+          <span
+            className={`block font-grotesk text-xl font-extrabold tracking-[0.08em] sm:text-2xl ${
+              dark ? "text-cream" : "text-charcoal"
+            }`}
+          >
+            DIKOR
+          </span>
+          <span
+            className={`block text-[10px] font-semibold uppercase tracking-[0.22em] ${
+              dark ? "text-gold-light/85" : "text-charcoal-muted"
+            }`}
+          >
+            dikor.in
+          </span>
         </span>
       )}
     </Link>
   );
 }
 
-/* ---------- Buttons: solid colours only, no gradients, no arrows ----------
-   Redesign's solid styling, plus upstream's explicit `disabled` pass-through,
-   44px minimum tap target and focus-visible ring.
-   Round 3: ONE restrained dark CTA everywhere — the mustard-gold pill read as
-   cheap, so gold is now reserved for tiny accents (prices, micro-labels,
-   the D-mark, hairlines). GhostButton stays the outlined secondary. */
 export function GoldButton({
   children,
   className = "",
@@ -43,7 +53,7 @@ export function GoldButton({
     <button
       {...rest}
       disabled={disabled}
-      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-charcoal px-7 py-3.5 text-sm font-semibold uppercase tracking-[0.14em] text-cream transition-colors duration-200 hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rosegold-dark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-sm bg-charcoal px-7 py-3 text-xs font-bold uppercase tracking-[0.14em] text-cream transition-colors duration-150 hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
       {children}
     </button>
@@ -60,18 +70,13 @@ export function GhostButton({
     <button
       {...rest}
       disabled={disabled}
-      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-charcoal/20 bg-white/60 px-7 py-3.5 text-sm font-semibold uppercase tracking-[0.14em] text-charcoal transition-colors duration-200 hover:border-rosegold hover:text-rosegold-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rosegold-dark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-sm border border-charcoal/20 bg-white px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-charcoal transition-colors duration-150 hover:border-charcoal hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
       {children}
     </button>
   );
 }
 
-/* ---------- Section heading: no eyebrow (tell 03), left-aligned (tell 21),
-   plain title, one-line sub max, solid hairline (no gradient).
-   Redesign's signature (title, sub, align = "left"). `eyebrow` is accepted as
-   an optional prop only so older callers that still pass it keep compiling;
-   when present it renders as one plain line, never with decoration. ---------- */
 export function SectionHeading({
   eyebrow,
   title,
@@ -85,52 +90,54 @@ export function SectionHeading({
 }) {
   const a = align === "center" ? "text-center mx-auto" : "text-left";
   return (
-    <div className={`max-w-2xl ${a} mb-12`}>
-      {eyebrow && <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.26em] text-rosegold-dark">{eyebrow}</p>}
-      <h2 className="font-display text-4xl md:text-5xl text-charcoal leading-tight">{title}</h2>
-      {sub && <p className="mt-4 text-charcoal-muted leading-relaxed">{sub}</p>}
-      <div className={`mt-6 h-px w-24 bg-gold ${align === "center" ? "mx-auto" : ""}`} />
+    <div className={`mb-10 max-w-2xl ${a}`}>
+      {eyebrow && (
+        <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.24em] text-gold-dark">
+          {eyebrow}
+        </p>
+      )}
+      <h2 className="font-display text-3xl leading-tight text-charcoal sm:text-4xl md:text-5xl">
+        {title}
+      </h2>
+      {sub && <p className="mt-3 text-sm leading-relaxed text-charcoal-muted sm:text-base">{sub}</p>}
+      <div className={`mt-5 h-px w-20 bg-gold ${align === "center" ? "mx-auto" : ""}`} />
     </div>
   );
 }
 
-/* ---------- Status pill: upstream's full 12-status map (DBOrder statuses),
-   with a fallback class/label so a status the map misses still renders. ---------- */
 const PILL: Record<OrderStatus, string> = {
-  photos_received: "bg-blush text-rosegold-dark border-rosegold/30",
-  advance_pending: "bg-amber-50 text-amber-900 border-amber-300",
-  advance_paid: "bg-emerald-50 text-emerald-900 border-emerald-300",
-  in_production: "bg-amber-50 text-amber-900 border-amber-300",
-  approval_shared: "bg-rosegold/15 text-rosegold-dark border-rosegold/40",
-  changes_requested: "bg-rose-50 text-rose-900 border-rose-300",
-  approved: "bg-green-50 text-green-900 border-green-300",
-  balance_pending: "bg-amber-50 text-amber-900 border-amber-300",
-  balance_paid: "bg-sky-50 text-sky-900 border-sky-300",
-  shipped: "bg-blue-50 text-blue-900 border-blue-300",
-  delivered: "bg-charcoal text-white border-charcoal",
-  cancelled: "bg-red-50 text-red-900 border-red-300",
+  photos_received: "bg-cream text-charcoal border-charcoal/25",
+  advance_pending: "bg-[#F9F3E4] text-[#6D5218] border-[#C9A227]/45",
+  advance_paid: "bg-[#EFF5F0] text-[#1D4E32] border-[#1D4E32]/25",
+  in_production: "bg-[#F9F3E4] text-[#6D5218] border-[#C9A227]/45",
+  approval_shared: "bg-blush text-rosegold-dark border-rosegold/40",
+  changes_requested: "bg-[#FAEEEE] text-[#7D2B33] border-[#7D2B33]/30",
+  approved: "bg-[#EFF5F0] text-[#1D4E32] border-[#1D4E32]/30",
+  balance_pending: "bg-[#F9F3E4] text-[#6D5218] border-[#C9A227]/45",
+  balance_paid: "bg-[#EFF5F0] text-[#1D4E32] border-[#1D4E32]/35",
+  shipped: "bg-cream-dark text-charcoal border-charcoal/30",
+  delivered: "bg-charcoal text-cream border-charcoal",
+  cancelled: "bg-[#FAEEEE] text-[#7D2B33] border-[#7D2B33]/30",
 };
 
 export function StatusPill({ status }: { status: OrderStatus }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-semibold uppercase tracking-wider ${
+      className={`inline-flex items-center gap-1.5 rounded-sm border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] ${
         PILL[status] || "bg-cream text-charcoal border-charcoal/20"
       }`}
     >
-      <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden />
+      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
       {STATUS_LABELS[status] || status}
     </span>
   );
 }
 
-/* ---------- Deprecated DemoBadge removed for production cleanliness (kept as null no-op) ---------- */
 export function StudioBadge() {
   return null;
 }
 export const DemoBadge = StudioBadge;
 
-/* ---------- Form Field with Accessible Label ---------- */
 export function Field({
   label,
   children,
@@ -142,14 +149,14 @@ export function Field({
 }) {
   return (
     <label className="block">
-      <span className="block text-xs font-semibold uppercase tracking-[0.18em] text-charcoal-soft mb-2">
+      <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.18em] text-charcoal-soft">
         {label}
       </span>
       {children}
-      {hint && <span className="block mt-1.5 text-xs text-charcoal-muted">{hint}</span>}
+      {hint && <span className="mt-1.5 block text-xs text-charcoal-muted">{hint}</span>}
     </label>
   );
 }
 
 export const inputCls =
-  "w-full rounded-sm border border-charcoal/15 bg-white/80 px-4 py-3 text-charcoal placeholder:text-charcoal-muted/60 outline-none transition focus:border-rosegold focus:ring-2 focus:ring-rosegold/20";
+  "min-h-[44px] w-full rounded-sm border border-charcoal/20 bg-white px-4 py-2.5 text-sm text-charcoal placeholder:text-charcoal-muted/60 outline-none transition focus:border-charcoal focus:ring-2 focus:ring-gold/30";

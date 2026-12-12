@@ -1,16 +1,115 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Reveal } from "@/components/Reveal";
 import OrderTimeline from "@/components/OrderTimeline";
 import { StatusPill, GoldButton, GhostButton, Field, inputCls } from "@/components/ui";
-import { api } from "@/lib/client";
+import { useAuth, api } from "@/lib/client";
 import { whatsappOrderLink, DELIVERY_WINDOW_TEXT } from "@/lib/catalog";
 import { startRazorpayCheckout, prefetchRazorpayCheckout } from "@/lib/razorpay-client";
 import { inr, advanceAmount, balanceAmount, STATUS_LABELS, type Order, type OrderEvent, type OrderStatus } from "@/lib/types";
 
 type SectionTab = "all" | "overview" | "video" | "photos" | "audit";
+
+interface UploadedSlotPhoto {
+  url: string;
+  key: string;
+}
+
+const MAX_PHOTO_BYTES = 75 * 1024 * 1024;
+const ALLOWED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+const UPLOAD_SLOTS = [
+  { key: "front", label: "1. Eye-Level Front", hint: "Straight-on face portrait" },
+  { key: "leftSide", label: "2. Left Side", hint: "Full left body & ear set" },
+  { key: "rightSide", label: "3. Right Side", hint: "Full right body & markings" },
+  { key: "tail", label: "4. Tail View", hint: "Back angle & tail curl" },
+] as const;
+
+function normalizePhotoMime(file: File): string {
+  const raw = (file.type || "").split(";")[0].trim().toLowerCase();
+  if (raw === "image/jpg") return "image/jpeg";
+  if (raw) return raw;
+  const lower = (file.name || "").toLowerCase();
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".gif")) return "image/gif";
+  return "";
+}
+
+async function uploadReferencePhotoFile(file: File): Promise<UploadedSlotPhoto> {
+  const mime = normalizePhotoMime(file);
+  if (!ALLOWED_PHOTO_TYPES.includes(mime)) {
+    throw new Error("Unsupported format. Please select a JPG, PNG, WebP, or GIF image.");
+  }
+  if (file.size <= 0) {
+    throw new Error("Selected photo file is empty.");
+  }
+  if (file.size > MAX_PHOTO_BYTES) {
+    throw new Error("Photo exceeds the 75 MB maximum file size.");
+  }
+
+  let fallbackUrl = "/api/media/upload";
+  try {
+    const presignRes = await fetch("/api/media/upload-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        filename: file.name || "reference.jpg",
+        contentType: mime,
+        sizeBytes: file.size,
+        folder: "references",
+      }),
+    });
+    const presignData = await presignRes.json().catch(() => ({}));
+    if (typeof presignData.fallbackUrl === "string" && presignData.fallbackUrl) {
+      fallbackUrl = presignData.fallbackUrl;
+    }
+
+    if (presignRes.ok && presignData.uploadUrl) {
+      const finalUrl = presignData.publicUrl || presignData.url || "";
+      const putRes = await fetch(presignData.uploadUrl, {
+        method: presignData.method || "PUT",
+        headers: {
+          "Content-Type": mime,
+          ...(presignData.headers || {}),
+        },
+        body: file,
+      });
+
+      if (putRes.ok && finalUrl) {
+        return {
+          url: finalUrl,
+          key: typeof presignData.key === "string" ? presignData.key : "",
+        };
+      }
+    }
+  } catch {
+    // Fall back to multipart upload below
+  }
+
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("folder", "references");
+  const fallbackRes = await fetch(fallbackUrl, {
+    method: "POST",
+    body: fd,
+  });
+  const fallbackData = await fallbackRes.json().catch(() => ({}));
+  if (!fallbackRes.ok) {
+    throw new Error(fallbackData.error || `Photo upload failed (${fallbackRes.status}).`);
+  }
+  const uploadedUrl = fallbackData.publicUrl || fallbackData.url || "";
+  if (!uploadedUrl) {
+    throw new Error("Upload finished without returning a photo URL.");
+  }
+  return {
+    url: uploadedUrl,
+    key: typeof fallbackData.key === "string" ? fallbackData.key : "",
+  };
+}
 
 function Card({ children, className = "", id }: { children: React.ReactNode; className?: string; id?: string }) {
   return (
@@ -87,6 +186,7 @@ async function triggerFileDownload(url: string, filename: string) {
 }
 
 export default function OrderDetail({ id, backHref }: { id: string; backHref: string }) {
+  const { me } = useAuth();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -97,6 +197,23 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
   const [busy, setBusy] = useState(false);
   const [activeTab, setActiveTab] = useState<SectionTab>("all");
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+
+  // Post-login 4-angle reference photo uploader state
+  const [slotPhotos, setSlotPhotos] = useState<(UploadedSlotPhoto | null)[]>([null, null, null, null]);
+  const [slotUploading, setSlotUploading] = useState<Record<number, boolean>>({});
+  const [savingPhotos, setSavingPhotos] = useState(false);
+  const slotInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  const syncOrderState = (nextOrder: Order) => {
+    setOrder(nextOrder);
+    const existingPhotos = Array.isArray(nextOrder.photos) ? nextOrder.photos : [];
+    const existingKeys = Array.isArray(nextOrder.photoKeys) ? nextOrder.photoKeys : [];
+    setSlotPhotos(
+      [0, 1, 2, 3].map((idx) =>
+        existingPhotos[idx] ? { url: existingPhotos[idx], key: existingKeys[idx] || "" } : null
+      )
+    );
+  };
 
   useEffect(() => {
     prefetchRazorpayCheckout();
@@ -114,7 +231,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
         }
         const qs = urlToken ? `?token=${encodeURIComponent(urlToken)}` : "";
         const d = await api(`/api/orders/${id}${qs}`);
-        if (live) setOrder(d.order);
+        if (live) syncOrderState(d.order);
       } catch (e) {
         if (live) setError(e instanceof Error ? e.message : "Could not load order");
       } finally {
@@ -133,7 +250,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
     setError("");
     try {
       const d = await fn();
-      setOrder(d.order);
+      syncOrderState(d.order);
       if (doneMsg) setNotice(doneMsg);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Action failed");
@@ -164,10 +281,10 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
 
       if (result.status === "success") {
         if (result.order) {
-          setOrder(result.order);
+          syncOrderState(result.order);
         } else {
           const refreshed = await api(`/api/orders/${id}${tokenQs}`);
-          setOrder(refreshed.order);
+          syncOrderState(refreshed.order);
         }
         setNotice(`Payment verified (${result.razorpay_payment_id}). Your order is updated.`);
       } else {
@@ -189,6 +306,48 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
     }
   };
 
+  const handleSlotFileChange = async (slotIndex: number, file: File | null) => {
+    if (!file) return;
+    setSlotUploading((prev) => ({ ...prev, [slotIndex]: true }));
+    setError("");
+    setNotice("");
+    try {
+      const uploaded = await uploadReferencePhotoFile(file);
+      setSlotPhotos((prev) => prev.map((item, idx) => (idx === slotIndex ? uploaded : item)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not upload reference photo.");
+    } finally {
+      setSlotUploading((prev) => ({ ...prev, [slotIndex]: false }));
+    }
+  };
+
+  const handleSaveUploadedPhotos = async () => {
+    if (!order) return;
+    const ready = slotPhotos.filter((item): item is UploadedSlotPhoto => Boolean(item && item.url));
+    if (ready.length === 0) {
+      setError("Upload at least one reference photo before saving.");
+      return;
+    }
+    const photos = ready.map((item) => item.url);
+    const photoKeys = ready.map((item) => item.key).filter(Boolean);
+
+    setSavingPhotos(true);
+    setError("");
+    setNotice("");
+    try {
+      const d = await api(`/api/orders/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ photos, photoKeys }),
+      });
+      syncOrderState(d.order);
+      setNotice(`Saved ${photos.length} reference photo(s) to Order #${order.id}.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save uploaded photos.");
+    } finally {
+      setSavingPhotos(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="mx-auto max-w-5xl px-5 pb-28 pt-40 text-center text-charcoal-muted">
@@ -202,7 +361,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
         <p className="text-charcoal-muted">{error}</p>
         <Link
           href={backHref}
-          className="mt-4 inline-flex min-h-[44px] items-center font-semibold text-rosegold-dark underline"
+          className="mt-4 inline-flex min-h-[44px] items-center font-semibold text-rosegold-dark underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
         >
           Go back
         </Link>
@@ -251,11 +410,17 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
       order.status
     );
 
+  const photoCount = order.photos?.length || 0;
+  const anySlotUploading = Object.values(slotUploading).some(Boolean);
+  const readySlotCount = slotPhotos.filter(Boolean).length;
+  const canUploadMissingPhotos =
+    me !== null && photoCount < 4 && !order.photosPurgedAt && order.status !== "cancelled";
+
   const sectionTabs: { key: SectionTab; label: string }[] = [
     { key: "all", label: "All Sections" },
     { key: "overview", label: "Overview & Payment" },
     { key: "video", label: "360° Proof Video" },
-    { key: "photos", label: `Reference Photos (${order.photos?.length || 0})` },
+    { key: "photos", label: `Reference Photos (${photoCount})` },
     { key: "audit", label: `Audit Log (${order.events?.length || 0})` },
   ];
 
@@ -267,7 +432,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href={backHref}
-            className="inline-flex min-h-[44px] items-center text-sm font-medium text-charcoal-muted hover:text-rosegold-dark"
+            className="inline-flex min-h-[44px] items-center rounded-sm text-sm font-medium text-charcoal-muted hover:text-rosegold-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
           >
             Back to orders
           </Link>
@@ -276,7 +441,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
               <Link
                 href={invoiceHref}
                 target="_blank"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gold-dark bg-white px-5 py-2 text-xs font-bold uppercase tracking-wider text-charcoal transition-colors hover:bg-cream-dark"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-gold-dark bg-white px-5 py-2 text-xs font-bold uppercase tracking-wider text-charcoal transition-colors hover:bg-cream-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
               >
                 Tax Invoice
               </Link>
@@ -285,7 +450,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
               href={waUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-emerald-700/30 bg-emerald-50 px-5 py-2 text-xs font-bold uppercase tracking-wider text-emerald-900 transition-colors hover:bg-emerald-100"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-5 py-2 text-xs font-bold uppercase tracking-wider text-[#1D4E32] transition-colors hover:bg-[#E1ECE3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
             >
               {waLabel}
             </a>
@@ -293,11 +458,11 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
         </div>
 
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-[0.24em] text-gold-dark">
               {order.category} · #{order.id}
             </p>
-            <h1 className="mt-1 font-display text-3xl font-bold text-charcoal md:text-5xl">
+            <h1 className="mt-1 break-words font-display text-3xl font-bold text-charcoal md:text-5xl">
               {order.title}
             </h1>
             <p className="mt-1.5 text-xs text-charcoal-muted">
@@ -311,13 +476,13 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
       {notice && (
         <div
           role="status"
-          className="mt-5 flex items-center justify-between gap-4 rounded-sm border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+          className="mt-5 flex items-center justify-between gap-4 rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-4 py-3 text-sm font-medium text-[#1D4E32]"
         >
           <span>{notice}</span>
           <button
             type="button"
             onClick={() => setNotice("")}
-            className="min-h-[44px] px-2 text-xs font-semibold uppercase tracking-wider text-emerald-800 underline"
+            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs font-semibold uppercase tracking-wider text-[#1D4E32] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Dismiss
           </button>
@@ -327,13 +492,13 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
       {error && (
         <div
           role="alert"
-          className="mt-5 flex items-center justify-between gap-4 rounded-sm border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+          className="mt-5 flex items-center justify-between gap-4 rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-3 text-sm font-medium text-[#7D2B33]"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setError("")}
-            className="min-h-[44px] px-2 text-xs font-semibold uppercase tracking-wider text-red-800 underline"
+            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs font-semibold uppercase tracking-wider text-[#7D2B33] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Dismiss
           </button>
@@ -342,7 +507,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
 
       {/* Guest claim notification banner */}
       {!order.userId && (
-        <div className="mt-6 flex flex-col items-start justify-between gap-3 rounded-sm border border-charcoal/15 bg-cream-dark/70 p-4 text-xs sm:flex-row sm:items-center">
+        <div className="mt-6 flex flex-col items-start justify-between gap-3 rounded-sm border border-charcoal/15 bg-[#FAF7F2] p-4 text-xs sm:flex-row sm:items-center">
           <div>
             <p className="font-bold text-charcoal">Viewing via Guest Tracking Link</p>
             <p className="text-charcoal-muted">
@@ -351,7 +516,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
           </div>
           <Link
             href={`/auth?next=${encodeURIComponent(`/dashboard/orders/${order.id}${tokenQs}`)}`}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full bg-charcoal px-5 py-2 text-xs font-bold uppercase tracking-wider text-cream"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-sm bg-[#1C1917] px-5 py-2 text-xs font-bold uppercase tracking-wider text-[#FAF5EC] transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
           >
             Save to Account
           </Link>
@@ -369,10 +534,10 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
               role="tab"
               aria-selected={active}
               onClick={() => setActiveTab(t.key)}
-              className={`inline-flex min-h-[44px] items-center rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+              className={`inline-flex min-h-[44px] items-center rounded-sm border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 ${
                 active
-                  ? "border-charcoal bg-charcoal text-cream"
-                  : "border-charcoal/15 bg-white text-charcoal-soft hover:border-rosegold"
+                  ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
+                  : "border-charcoal/15 bg-white text-charcoal-soft hover:border-rosegold-dark hover:text-charcoal"
               }`}
             >
               {t.label}
@@ -382,7 +547,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           {/* Split Pricing & Payments */}
           {showOverview && (
             <Reveal>
@@ -390,40 +555,40 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                 <CardTitle>Split Payment Breakdown</CardTitle>
                 {order.totalPrice ? (
                   <div className="grid gap-4 sm:grid-cols-3">
-                    <div className="rounded-sm bg-cream p-5">
+                    <div className="rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-5">
                       <p className="text-xs font-bold uppercase tracking-[0.18em] text-charcoal-muted">Total Price</p>
                       <p className="mt-1 font-display text-3xl text-charcoal">{inr(order.totalPrice)}</p>
-                      <p className="mt-1 text-xs font-semibold text-emerald-800">Insured Pan-India Delivery</p>
+                      <p className="mt-1 text-xs font-semibold text-[#1D4E32]">Insured Pan-India Delivery</p>
                     </div>
-                    <div className="rounded-sm bg-cream p-5">
+                    <div className="rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-5">
                       <p className="text-xs font-bold uppercase tracking-[0.18em] text-charcoal-muted">
                         {order.advancePct || 75}% Advance
                       </p>
                       <p className="mt-1 font-display text-3xl text-charcoal">{inr(adv)}</p>
                       <p className="mt-1 text-xs font-semibold">
                         {order.advancePaid ? (
-                          <span className="text-emerald-800">Paid</span>
+                          <span className="text-[#1D4E32]">Paid</span>
                         ) : (
-                          "Due to begin PLA print"
+                          <span className="text-[#6D5218]">Due to begin PLA print</span>
                         )}
                       </p>
                     </div>
-                    <div className="rounded-sm bg-cream p-5">
+                    <div className="rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-5">
                       <p className="text-xs font-bold uppercase tracking-[0.18em] text-charcoal-muted">
                         {100 - (order.advancePct || 75)}% Balance
                       </p>
                       <p className="mt-1 font-display text-3xl text-charcoal">{inr(bal)}</p>
                       <p className="mt-1 text-xs font-semibold">
                         {order.balancePaid ? (
-                          <span className="text-emerald-800">Paid</span>
+                          <span className="text-[#1D4E32]">Paid</span>
                         ) : (
-                          "Due only after video approval"
+                          <span className="text-charcoal-soft">Due only after video approval</span>
                         )}
                       </p>
                     </div>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-start justify-between gap-3 rounded-sm bg-cream-dark px-5 py-4 sm:flex-row sm:items-center">
+                  <div className="flex flex-col items-start justify-between gap-3 rounded-sm border border-charcoal/10 bg-[#FAF7F2] px-5 py-4 sm:flex-row sm:items-center">
                     <p className="text-sm text-charcoal-soft">
                       Our studio is confirming your custom Gifting quote on WhatsApp.
                     </p>
@@ -431,7 +596,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                       href={waUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-emerald-700 px-5 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-emerald-800"
+                      className="inline-flex min-h-[44px] shrink-0 items-center rounded-sm bg-[#1D4E32] px-5 py-2 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#163C26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
                     >
                       Get Quote on WhatsApp
                     </a>
@@ -493,7 +658,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                             "proof-video"
                           )
                         }
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-charcoal/20 bg-cream px-5 py-2 text-xs font-bold uppercase tracking-wider text-charcoal transition-colors hover:border-charcoal"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-5 py-2 text-xs font-bold uppercase tracking-wider text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {downloadingKey === "proof-video" ? "Preparing Download..." : "Download Video"}
                       </button>
@@ -501,7 +666,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                         href={order.approvalVideoUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-charcoal/20 bg-white px-4 py-2 text-xs font-semibold text-charcoal-soft hover:border-charcoal"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-xs font-semibold text-charcoal-soft transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
                       >
                         Open Link
                       </a>
@@ -510,12 +675,12 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                 </div>
 
                 {/* Explicit 7-day post-delivery retention notice */}
-                <div className="mb-4 rounded-sm border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-950">
+                <div className="mb-4 rounded-sm border border-[#C9A227]/45 bg-[#F9F3E4] px-4 py-3 text-xs font-medium text-[#6D5218]">
                   This proof video will be automatically removed 7 days after delivery. Please download it beforehand if needed.
                 </div>
 
                 {order.proofVideoDeletedAt ? (
-                  <div className="rounded-sm border border-charcoal/15 bg-cream-dark p-6 text-center">
+                  <div className="rounded-sm border border-charcoal/15 bg-[#FAF7F2] p-6 text-center">
                     <p className="text-sm font-semibold text-charcoal">
                       360° proof video removed after 7-day post-delivery window
                     </p>
@@ -528,10 +693,10 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                     src={order.approvalVideoUrl}
                     controls
                     playsInline
-                    className="aspect-video w-full rounded-sm bg-charcoal"
+                    className="aspect-video w-full rounded-sm bg-[#1C1917]"
                   />
                 ) : (
-                  <div className="grid aspect-video w-full place-items-center rounded-sm bg-cream-dark">
+                  <div className="grid aspect-video w-full place-items-center rounded-sm border border-charcoal/10 bg-[#FAF7F2]">
                     <div className="p-6 text-center">
                       <p className="text-sm font-semibold text-charcoal">Approval video not shared yet</p>
                       <p className="mt-1 text-xs text-charcoal-muted">
@@ -542,7 +707,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                 )}
 
                 {order.studioNotes && (
-                  <p className="mt-4 rounded-sm bg-cream/70 p-3.5 text-xs text-charcoal-soft">
+                  <p className="mt-4 rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-3.5 text-xs text-charcoal-soft">
                     <strong>Studio Note:</strong> {order.studioNotes}
                   </p>
                 )}
@@ -569,13 +734,13 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                           href={waUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-emerald-700/30 bg-emerald-50 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-emerald-900 hover:bg-emerald-100"
+                          className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1D4E32] transition-colors hover:bg-[#E1ECE3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
                         >
                           Ask Tweak on WhatsApp
                         </a>
                       </div>
                     ) : (
-                      <div className="space-y-3 rounded-sm bg-cream p-5">
+                      <div className="space-y-3 rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-5">
                         <Field label="What should our artists tweak?">
                           <textarea
                             className={`${inputCls} min-h-24`}
@@ -625,7 +790,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                 <CardTitle>Reference Photos &amp; Craft Specs</CardTitle>
 
                 {order.photosPurgedAt && (
-                  <div className="mb-4 rounded-sm border border-charcoal/15 bg-cream-dark px-4 py-3 text-xs text-charcoal-soft">
+                  <div className="mb-4 rounded-sm border border-[#C9A227]/45 bg-[#F9F3E4] px-4 py-3 text-xs font-medium text-[#6D5218]">
                     30-day media retention cleanup ran on {formatDateTime(order.photosPurgedAt)}. Extra angle photos were removed while keeping your main recognition photo and invoice intact.
                   </div>
                 )}
@@ -633,14 +798,16 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                 {order.photos && order.photos.length > 0 ? (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     {order.photos.map((p, i) => (
-                      <div key={i} className="overflow-hidden rounded-sm border border-charcoal/15 bg-cream/40">
+                      <div key={i} className="overflow-hidden rounded-sm border border-charcoal/15 bg-[#FAF7F2]">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={p}
                           alt={getSlotLabel(i, order.photos.length)}
-                          className="aspect-square w-full object-cover"
+                          width={600}
+                          height={600}
+                          className="aspect-square w-full bg-[#F3ECE1] object-contain"
                         />
-                        <div className="flex items-center justify-between gap-2 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-charcoal/10 bg-white p-3">
                           <span className="text-xs font-semibold text-charcoal">
                             {getSlotLabel(i, order.photos.length)}
                           </span>
@@ -650,7 +817,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                             onClick={() =>
                               handleDownload(p, `${order.id}-photo-${i + 1}.jpg`, `photo-${i}`)
                             }
-                            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-full border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal"
+                            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {downloadingKey === `photo-${i}` ? "Saving..." : "Download Photo"}
                           </button>
@@ -659,13 +826,162 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                     ))}
                   </div>
                 ) : (
-                  <p className="rounded-sm bg-cream p-4 text-xs text-charcoal-muted">
-                    Photos shared directly on WhatsApp chat.
+                  <p className="rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-4 text-xs text-charcoal-muted">
+                    {canUploadMissingPhotos
+                      ? "No reference photos saved yet. Upload up to 4 angles below or share on WhatsApp chat."
+                      : "Photos shared directly on WhatsApp chat."}
                   </p>
                 )}
 
+                {/* Post-Login 4-Angle Reference Photo Uploader */}
+                {canUploadMissingPhotos && (
+                  <div className="mt-6 rounded-sm border border-[#C9A227]/45 bg-[#FAF7F2] p-4 sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-charcoal/10 pb-3">
+                      <div>
+                        <h3 className="font-display text-xl font-bold text-charcoal">
+                          {photoCount === 0
+                            ? "Upload 4 Reference Photos"
+                            : `Complete 4 Reference Angles (${photoCount}/4 saved)`}
+                        </h3>
+                        <p className="mt-1 text-xs text-charcoal-muted">
+                          Add clear angles (JPG, PNG, WebP, or GIF up to 75 MB each) so our studio can sculpt every marking accurately.
+                        </p>
+                      </div>
+                      <span className="rounded-sm border border-[#C9A227]/45 bg-[#F9F3E4] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#6D5218]">
+                        {readySlotCount}/4 Ready
+                      </span>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      {UPLOAD_SLOTS.map((slot, idx) => {
+                        const current = slotPhotos[idx];
+                        const isUploading = Boolean(slotUploading[idx]);
+                        const inputId = `ref-upload-${order.id}-${slot.key}`;
+                        return (
+                          <div
+                            key={slot.key}
+                            className="flex flex-col justify-between rounded-sm border border-charcoal/15 bg-white p-3.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="text-xs font-bold text-charcoal">{slot.label}</p>
+                                <p className="text-[11px] text-charcoal-muted">{slot.hint}</p>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded-sm border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                  current
+                                    ? "border-[#1D4E32]/25 bg-[#EFF5F0] text-[#1D4E32]"
+                                    : "border-[#C9A227]/45 bg-[#F9F3E4] text-[#6D5218]"
+                                }`}
+                              >
+                                {current ? "Added" : "Optional"}
+                              </span>
+                            </div>
+
+                            <div className="mt-3">
+                              {current ? (
+                                <div className="space-y-2">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={current.url}
+                                    alt={slot.label}
+                                    width={400}
+                                    height={400}
+                                    className="aspect-square w-full rounded-sm border border-charcoal/10 bg-[#F3ECE1] object-contain"
+                                  />
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={isUploading || savingPhotos}
+                                      onClick={() => slotInputRefs.current[idx]?.click()}
+                                      className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-charcoal/20 bg-white px-3 text-xs font-bold text-charcoal transition-colors hover:border-charcoal hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      {isUploading ? "Uploading..." : "Replace"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isUploading || savingPhotos}
+                                      onClick={() =>
+                                        setSlotPhotos((prev) =>
+                                          prev.map((item, i) => (i === idx ? null : item))
+                                        )
+                                      }
+                                      className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-3 text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isUploading || savingPhotos}
+                                  onClick={() => slotInputRefs.current[idx]?.click()}
+                                  className="flex min-h-[112px] w-full flex-col items-center justify-center rounded-sm border border-dashed border-[#9E7B34]/60 bg-[#FAF7F2] p-4 text-center transition-colors hover:border-charcoal hover:bg-[#F3ECE1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  <span className="text-xs font-bold uppercase tracking-wider text-charcoal">
+                                    {isUploading ? "Uploading Photo..." : `Upload ${slot.label}`}
+                                  </span>
+                                  <span className="mt-1 text-[11px] text-charcoal-muted">
+                                    Up to 75 MB (JPG, PNG, WebP)
+                                  </span>
+                                </button>
+                              )}
+
+                              <label htmlFor={inputId} className="sr-only">
+                                Choose file for {slot.label}
+                              </label>
+                              <input
+                                id={inputId}
+                                ref={(el) => {
+                                  slotInputRefs.current[idx] = el;
+                                }}
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp,image/gif"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0] || null;
+                                  e.target.value = "";
+                                  handleSlotFileChange(idx, f);
+                                }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-charcoal/10 pt-4">
+                      <p className="text-xs text-charcoal-muted">
+                        Photos upload directly to studio storage before saving to your order.
+                      </p>
+                      <GoldButton
+                        type="button"
+                        disabled={savingPhotos || anySlotUploading || readySlotCount === 0}
+                        onClick={handleSaveUploadedPhotos}
+                      >
+                        {savingPhotos ? "Saving Photos..." : "Save Uploaded Photos"}
+                      </GoldButton>
+                    </div>
+                  </div>
+                )}
+
+                {me === null && photoCount < 4 && !order.photosPurgedAt && (
+                  <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-sm border border-charcoal/15 bg-[#FAF7F2] p-4 text-xs sm:flex-row sm:items-center">
+                    <p className="text-charcoal-soft">
+                      Want to upload remaining reference photos directly to this order? Sign in with your account first.
+                    </p>
+                    <Link
+                      href={`/auth?next=${encodeURIComponent(`/dashboard/orders/${order.id}${tokenQs}`)}`}
+                      className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
+                    >
+                      Sign In to Upload
+                    </Link>
+                  </div>
+                )}
+
                 {(order.tagText || order.subjectName) && (
-                  <div className="mt-5 rounded-sm border border-gold/40 bg-cream-dark/50 p-4 text-xs">
+                  <div className="mt-5 rounded-sm border border-gold/40 bg-[#FAF7F2] p-4 text-xs">
                     <span className="block text-[11px] font-semibold uppercase tracking-wider text-charcoal-muted">
                       Free Personalised Name Included
                     </span>
@@ -692,7 +1008,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                     .map((t) => (
                       <span
                         key={t as string}
-                        className="rounded-full bg-cream-dark px-3.5 py-1.5 font-medium text-charcoal-soft"
+                        className="rounded-sm border border-charcoal/10 bg-[#FAF7F2] px-3.5 py-1.5 font-medium text-charcoal-soft"
                       >
                         {t}
                       </span>
@@ -708,7 +1024,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
               <Card className="border border-gold/40">
                 <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                   <div>
-                    <span className="inline-block rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+                    <span className="inline-block rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#1D4E32]">
                       {order.status === "delivered" ? "Delivered & Verified" : "Express Transit In Progress"}
                     </span>
                     <h3 className="mt-2 font-display text-2xl font-bold text-charcoal">
@@ -730,7 +1046,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                     <Link
                       href={invoiceHref}
                       target="_blank"
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-charcoal px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-cream transition-colors hover:bg-black"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-sm bg-[#1C1917] px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-[#FAF5EC] transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
                     >
                       View &amp; Print Tax Invoice
                     </Link>
@@ -753,7 +1069,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                       <li key={idx} className="flex flex-col gap-1.5 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-full bg-cream-dark px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-charcoal">
+                            <span className="rounded-sm border border-charcoal/15 bg-[#FAF7F2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-charcoal">
                               {STATUS_LABELS[ev.status as OrderStatus] || ev.status}
                             </span>
                             <span className="text-xs font-semibold text-charcoal-soft">
@@ -801,7 +1117,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                   href={waUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full border border-emerald-700/30 bg-emerald-50 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-emerald-900 transition-colors hover:bg-emerald-100"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1D4E32] transition-colors hover:bg-[#E1ECE3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
                 >
                   {waLabel}
                 </a>

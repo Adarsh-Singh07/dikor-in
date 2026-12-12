@@ -126,9 +126,9 @@ async function main() {
       ["usr_cust_001", "Aarav Test Buyer", custEmail, "", hashPassword(custPass)]
     );
 
-    // Deactivate legacy product rows while keeping canonical active catalog
+    // Remove legacy inactive product rows so live catalog shows only canonical categories
     await pool.query(
-      `UPDATE products SET active = false WHERE id NOT IN ('prod_dogs', 'prod_cats', 'prod_gifting', 'prod_base')`
+      `DELETE FROM products WHERE id NOT IN ('prod_dogs', 'prod_cats', 'prod_gifting', 'prod_base')`
     );
 
     const sizesDogs = JSON.stringify([

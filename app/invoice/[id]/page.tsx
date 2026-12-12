@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import BrandLogo, { DikorSeal } from "@/components/BrandLogo";
 import { GoldButton, GhostButton } from "@/components/ui";
@@ -16,8 +17,10 @@ interface OrderData {
   subjectName?: string;
   tagText?: string;
   size: string;
+  material?: string;
   city: string;
   totalPrice: number;
+  advancePct?: number;
   advanceAmount: number;
   balanceAmount: number;
   advancePaid: boolean;
@@ -35,223 +38,377 @@ export default function InvoicePage() {
 
   const [order, setOrder] = useState<OrderData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
+    let active = true;
     async function fetchOrder() {
       try {
         const token = new URLSearchParams(window.location.search).get("token") || "";
         const qs = token ? `?token=${encodeURIComponent(token)}` : "";
         const res = await fetch(`/api/orders/${orderId}${qs}`);
-        const data = await res.json();
-        if (data.order) {
+        const data = await res.json().catch(() => ({}));
+        if (!active) return;
+        if (res.ok && data.order) {
           setOrder(data.order);
+        } else {
+          setLoadError(data.error || "Could not load invoice for this order.");
         }
       } catch (err) {
         console.error("Failed to load order for invoice:", err);
+        if (active) setLoadError("Unable to reach server to load this invoice.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
-    if (orderId) fetchOrder();
+    if (orderId) void fetchOrder();
+    return () => {
+      active = false;
+    };
   }, [orderId]);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-cream flex items-center justify-center">
-        <p className="text-sm font-semibold text-charcoal">Generating Branded DIKOR Invoice...</p>
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF5EC] px-4">
+        <p className="text-sm font-semibold text-[#1C1917]">Preparing DIKOR Tax Invoice...</p>
       </div>
     );
   }
 
   if (!order) {
     return (
-      <div className="min-h-screen bg-cream flex flex-col items-center justify-center p-4">
-        <h2 className="font-display text-2xl text-charcoal">Invoice Not Found</h2>
-        <GhostButton className="mt-4" onClick={() => router.push("/")}>Return to DIKOR</GhostButton>
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF5EC] px-4 text-center">
+        <h1 className="font-display text-2xl text-[#1C1917]">Invoice Not Available</h1>
+        <p className="mt-2 max-w-md text-sm text-[#57534E]">
+          {loadError || "We could not locate a matching tax invoice for this order ID."}
+        </p>
+        <div className="mt-5 flex flex-wrap justify-center gap-3">
+          <GhostButton onClick={() => router.push("/")}>Return to DIKOR</GhostButton>
+          <Link
+            href="/auth"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm bg-[#1C1917] px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF5EC] hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+          >
+            Sign In
+          </Link>
+        </div>
       </div>
     );
   }
 
-  const invoiceNumber = `INV-${new Date(order.createdAt).getFullYear()}-${order.id.replace(/\D/g, "").slice(-4) || "1001"}`;
+  const createdDate = new Date(order.createdAt);
+  const year = Number.isNaN(createdDate.getTime()) ? new Date().getFullYear() : createdDate.getFullYear();
+  const numericTail = order.id.replace(/\D/g, "").slice(-4);
+  const fallbackTail = order.id.replace(/[^a-zA-Z0-9]/g, "").slice(-4).toUpperCase() || "1001";
+  const invoiceNumber = `INV-${year}-${numericTail || fallbackTail}`;
+
   const issueDate = new Date(order.updatedAt || order.createdAt).toLocaleDateString("en-IN", {
     day: "numeric",
     month: "long",
     year: "numeric",
   });
 
-  const advPaidAmt = order.advancePaid ? order.advanceAmount : 0;
-  const balPaidAmt = order.balancePaid ? order.balanceAmount : 0;
-  const balanceDue = Math.max(0, (order.totalPrice || 0) - advPaidAmt - balPaidAmt);
-  const statusBadge =
+  const advPct = order.advancePct || 75;
+  const balPct = 100 - advPct;
+  const total = order.totalPrice || 0;
+  const advTotal = order.advanceAmount || (total ? Math.round((total * advPct) / 100) : 0);
+  const balTotal = order.balanceAmount || (total ? Math.max(0, total - advTotal) : 0);
+  const advPaidAmt = order.advancePaid ? advTotal : 0;
+  const balPaidAmt = order.balancePaid ? balTotal : 0;
+  const balanceDue = Math.max(0, total - advPaidAmt - balPaidAmt);
+
+  const statusLabel =
     order.advancePaid && order.balancePaid
-      ? "Paid in Full · Tax Invoice"
+      ? "PAID IN FULL"
       : order.advancePaid
-        ? "75% Advance Paid · Tax Invoice"
-        : "Order Invoice";
+        ? "75% ADVANCE PAID"
+        : "PENDING ADVANCE";
+
+  const statusToneCls =
+    order.advancePaid && order.balancePaid
+      ? "border-[#1D4E32]/35 bg-[#EFF5F0] text-[#1D4E32]"
+      : order.advancePaid
+        ? "border-[#9E7B34]/50 bg-[#F9F3E4] text-[#6D5218]"
+        : "border-[#1C1917]/25 bg-[#FAF5EC] text-[#1C1917]";
+
+  const personalisedText = order.tagText || order.subjectName;
+  const materialLabel = order.material || "PLA 3D Print + Hand-Painted Acrylic Finish";
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] py-8 px-4 print:p-0 print:bg-white text-charcoal">
+    <div className="min-h-screen bg-[#FAF5EC] px-4 py-8 pt-24 text-[#1C1917] print:bg-white print:p-0 sm:pt-28">
+      <style>{`
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 12mm;
+          }
+          body {
+            background: #ffffff !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+        }
+      `}</style>
+
       {/* Action Bar (hidden when printing) */}
-      <div className="max-w-3xl mx-auto mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <div className="mx-auto mb-6 flex max-w-4xl flex-wrap items-center justify-between gap-3 print:hidden">
         <button
           type="button"
           onClick={() => router.back()}
-          className="inline-flex min-h-[44px] items-center px-3 text-xs font-semibold uppercase tracking-wider text-charcoal-muted hover:text-charcoal"
+          className="inline-flex min-h-[44px] cursor-pointer items-center rounded-sm border border-[#1C1917]/15 bg-white px-4 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
         >
           Back to Order
         </button>
         <div className="flex flex-wrap gap-3">
-          <GhostButton onClick={() => window.print()} className="py-2 px-5 text-xs">
+          <GhostButton onClick={() => window.print()} className="px-5 py-2.5 text-xs">
             Print Invoice
           </GhostButton>
-          <GoldButton onClick={() => window.print()} className="py-2 px-5 text-xs">
+          <GoldButton onClick={() => window.print()} className="px-5 py-2.5 text-xs">
             Download PDF
           </GoldButton>
         </div>
       </div>
 
-      {/* Printable Invoice Sheet */}
-      <div className="max-w-3xl mx-auto bg-white border border-charcoal/20 p-6 sm:p-12 print:border-none print:p-0 relative overflow-hidden">
-        {/* Subtle Watermark Seal */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.03] pointer-events-none">
-          <DikorSeal size={480} />
+      {/* Printable A4 Tax Invoice Sheet */}
+      <article className="relative mx-auto max-w-4xl overflow-hidden rounded-sm border border-[#1C1917]/20 bg-white p-6 shadow-sm print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none sm:p-10 md:p-12">
+        {/* Subtle Emblem Watermark */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.03]"
+        >
+          <DikorSeal size={420} theme="print" />
         </div>
 
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row justify-between items-start border-b-2 border-gold/40 pb-8 gap-6">
-          <div>
-            <BrandLogo size="lg" theme="print" variant="full" href="" />
-            <div className="mt-4 text-xs text-charcoal-soft space-y-0.5">
-              <p className="font-semibold text-charcoal">DIKOR · A Brand of Qanimo</p>
-              <p>Custom 3D Keepsakes &amp; Hand-Painted Miniatures</p>
-              <p>Crafted by Rajat Saini &amp; Sheetal</p>
-              <p>Studio: Jalandhar, Punjab, India · PIN 144001</p>
-              <p>Email: Dikorgifts@gmail.com · WhatsApp: +91 98780 70123</p>
-            </div>
-          </div>
-
-          <div className="sm:text-right space-y-1">
-            <span className="inline-block px-3 py-1 border border-charcoal/20 bg-cream text-xs font-bold uppercase tracking-wider text-charcoal mb-2">
-              {statusBadge}
-            </span>
-            <h1 className="font-display text-2xl font-bold text-charcoal">TAX INVOICE</h1>
-            <p className="text-xs text-charcoal-soft">Invoice No: <strong className="text-charcoal">{invoiceNumber}</strong></p>
-            <p className="text-xs text-charcoal-soft">Order ID: <strong>#{order.id}</strong></p>
-            <p className="text-xs text-charcoal-soft">Date: <strong>{issueDate}</strong></p>
-          </div>
-        </div>
-
-        {/* Bill To & Ship To */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 my-8 text-xs leading-relaxed">
-          <div className="p-4 bg-cream/50 border border-charcoal/15">
-            <h4 className="font-semibold text-charcoal uppercase tracking-wider text-[11px] mb-2">
-              Billed To
-            </h4>
-            <p className="font-bold text-sm text-charcoal">{order.customerName}</p>
-            {order.customerPhone && <p className="text-charcoal-soft">Phone: {order.customerPhone}</p>}
-            {order.customerEmail && <p className="text-charcoal-soft">Email: {order.customerEmail}</p>}
-            <p className="text-charcoal-soft">Destination: {order.city || "Pan-India"}</p>
-          </div>
-
-          <div className="p-4 bg-cream/50 border border-charcoal/15">
-            <h4 className="font-semibold text-charcoal uppercase tracking-wider text-[11px] mb-2">
-              Shipping &amp; Packaging Details
-            </h4>
-            <p className="font-bold text-sm text-charcoal">Insured Pan-India Express Delivery (11-17 days)</p>
-            <p className="text-charcoal-soft">Carrier: {order.courierPartner || "BlueDart Express"}</p>
-            <p className="text-charcoal-soft">
-              Tracking AWB: {order.trackingNumber ? <strong>{order.trackingNumber}</strong> : "Assigned at dispatch"}
-            </p>
-            <p className="text-charcoal-soft">Packaging: Insured cushioned protective packaging</p>
-          </div>
-        </div>
-
-        {/* Itemized Table */}
-        <div className="my-8 overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs min-w-[540px]">
-            <thead>
-              <tr className="border-b-2 border-charcoal/80 text-charcoal font-semibold uppercase tracking-wider text-[11px]">
-                <th className="py-3 px-2">Item Description</th>
-                <th className="py-3 px-2">Scale / Size</th>
-                <th className="py-3 px-2">Free Personalised Name</th>
-                <th className="py-3 px-2 text-right">Amount (INR)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-charcoal/10">
-              <tr>
-                <td className="py-4 px-2">
-                  <p className="font-bold text-sm text-charcoal">{order.title}</p>
-                  <p className="text-[11px] text-charcoal-muted">
-                    PLA 3D Print + Hand-Painted Finish in acrylic, sealed with protective studio coat. Base sold separately under Gifting.
-                  </p>
-                </td>
-                <td className="py-4 px-2 font-medium">{order.size}</td>
-                <td className="py-4 px-2 italic text-charcoal-soft">
-                  {order.tagText || order.subjectName ? `"${order.tagText || order.subjectName}" (Included free)` : "Included free"}
-                </td>
-                <td className="py-4 px-2 text-right font-bold text-sm">
-                  {order.totalPrice ? `₹${order.totalPrice.toLocaleString("en-IN")}` : "Quoted on WhatsApp"}
-                </td>
-              </tr>
-              <tr>
-                <td className="py-3 px-2 font-medium">Insured Pan-India Courier &amp; Cushioned Packaging</td>
-                <td className="py-3 px-2">11-17 days</td>
-                <td className="py-3 px-2">Complimentary</td>
-                <td className="py-3 px-2 text-right font-bold text-emerald-700">FREE (₹0.00)</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Payment Breakdown */}
-        <div className="flex flex-col sm:flex-row justify-between items-start gap-8 pt-4 border-t border-charcoal/15">
-          <div className="max-w-xs text-[11px] text-charcoal-soft space-y-1">
-            <p className="font-semibold text-charcoal uppercase tracking-wider text-[10px]">Payment Terms &amp; Craft Guarantee</p>
-            <p>1. Split payment model: 75% advance reservation deposit + 25% balance after 360-degree craft video approval.</p>
-            <p>2. Crafted in PLA and hand-painted to order from client reference photos. 48-hour unboxing damage replacement covered.</p>
-          </div>
-
-          <div className="w-full sm:w-72 bg-cream/50 p-4 border border-charcoal/15 space-y-2 text-xs">
-            <div className="flex justify-between text-charcoal">
-              <span>Gross Total:</span>
-              <span className="font-semibold">₹{(order.totalPrice || 0).toLocaleString("en-IN")}</span>
-            </div>
-            <div className="flex justify-between text-emerald-800">
-              <span>75% Advance {order.advancePaid ? "Paid" : "Pending"}:</span>
-              <span className="font-semibold">{order.advancePaid ? `-₹${advPaidAmt.toLocaleString("en-IN")}` : `₹${(order.advanceAmount || 0).toLocaleString("en-IN")}`}</span>
-            </div>
-            <div className="flex justify-between text-emerald-800">
-              <span>25% Balance {order.balancePaid ? "Paid" : "Pending"}:</span>
-              <span className="font-semibold">{order.balancePaid ? `-₹${balPaidAmt.toLocaleString("en-IN")}` : `₹${(order.balanceAmount || 0).toLocaleString("en-IN")}`}</span>
-            </div>
-            <hr className="border-charcoal/15 my-2" />
-            <div className="flex justify-between text-base font-bold text-charcoal">
-              <span>Balance Due:</span>
-              <span className={balanceDue === 0 ? "text-emerald-700" : "text-charcoal"}>
-                {balanceDue === 0 ? "₹0.00 (PAID)" : `₹${balanceDue.toLocaleString("en-IN")}`}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Signatures & Seal */}
-        <div className="mt-12 pt-8 border-t border-charcoal/15 flex flex-col sm:flex-row justify-between items-end gap-6 text-xs text-charcoal-soft">
-          <div className="flex items-center gap-3">
-            <DikorSeal size={48} theme="print" />
+        <div className="relative z-10">
+          {/* Header Ledger */}
+          <header className="flex flex-col justify-between gap-6 border-b-2 border-[#9E7B34]/60 pb-7 sm:flex-row sm:items-start print:flex-row">
             <div>
-              <p className="font-bold text-charcoal">DIKOR · A Brand of Qanimo</p>
-              <p className="text-[10px] text-charcoal-muted">Verified Authentic PLA 3D Hand-Painted Keepsake</p>
+              <BrandLogo variant="invoice" href="" theme="print" />
+              <div className="mt-4 space-y-0.5 text-xs leading-relaxed text-[#57534E]">
+                <p className="font-bold text-[#1C1917]">DIKOR · A Brand of Qanimo</p>
+                <p>Jalandhar, Punjab, India · PIN 144001</p>
+                <p>
+                  Primary Email: <span className="font-medium text-[#1C1917]">orders@dikor.in</span> · Support:{" "}
+                  <span className="font-medium text-[#1C1917]">dikorgifts@gmail.com</span>
+                </p>
+                <p>
+                  WhatsApp: <span className="font-medium text-[#1C1917]">+91 98780 70123</span> ·{" "}
+                  <span className="font-medium text-[#1C1917]">dikor.in</span>
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="text-right">
-            <div className="font-display text-lg text-charcoal font-bold mb-1">
-              Rajat Saini &amp; Sheetal
+            <div className="sm:text-right print:text-right">
+              <span
+                className={`inline-block rounded-sm border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] ${statusToneCls}`}
+              >
+                {statusLabel}
+              </span>
+              <h1 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#1C1917]">
+                TAX INVOICE
+              </h1>
+              <dl className="mt-2.5 space-y-1 text-xs tabular-nums text-[#57534E]">
+                <div className="flex justify-between gap-4 sm:justify-end print:justify-end">
+                  <dt>Invoice No:</dt>
+                  <dd className="font-bold text-[#1C1917]">{invoiceNumber}</dd>
+                </div>
+                <div className="flex justify-between gap-4 sm:justify-end print:justify-end">
+                  <dt>Order ID:</dt>
+                  <dd className="font-bold text-[#1C1917]">#{order.id}</dd>
+                </div>
+                <div className="flex justify-between gap-4 sm:justify-end print:justify-end">
+                  <dt>Issue Date:</dt>
+                  <dd className="font-semibold text-[#1C1917]">{issueDate}</dd>
+                </div>
+                <div className="flex justify-between gap-4 sm:justify-end print:justify-end">
+                  <dt>Payment Split Mode:</dt>
+                  <dd className="font-semibold text-[#1C1917]">
+                    {advPct}% / {balPct}%
+                  </dd>
+                </div>
+              </dl>
             </div>
-            <p className="text-[10px] uppercase tracking-widest text-charcoal-muted">Authorized Signatory · DIKOR (Qanimo)</p>
-          </div>
+          </header>
+
+          {/* 2-Column Bill To & Dispatch Cards */}
+          <section className="my-7 grid grid-cols-1 gap-5 text-xs leading-relaxed sm:grid-cols-2 print:grid-cols-2">
+            <div className="rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC]/70 p-4">
+              <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#7C6510]">
+                Bill To
+              </h2>
+              <p className="text-sm font-bold text-[#1C1917]">{order.customerName}</p>
+              {order.customerPhone && (
+                <p className="mt-0.5 text-[#57534E]">
+                  Phone: <span className="font-medium text-[#1C1917]">{order.customerPhone}</span>
+                </p>
+              )}
+              {order.customerEmail && (
+                <p className="text-[#57534E]">
+                  Email: <span className="font-medium text-[#1C1917]">{order.customerEmail}</span>
+                </p>
+              )}
+              <p className="text-[#57534E]">
+                Destination: <span className="font-medium text-[#1C1917]">{order.city || "Pan-India"}</span>
+              </p>
+            </div>
+
+            <div className="rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC]/70 p-4">
+              <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#7C6510]">
+                Dispatch &amp; Transit
+              </h2>
+              <p className="text-sm font-bold text-[#1C1917]">11-17d Insured Delivery</p>
+              <p className="mt-0.5 text-[#57534E]">
+                Courier Partner:{" "}
+                <span className="font-medium text-[#1C1917]">{order.courierPartner || "BlueDart Express"}</span>
+              </p>
+              <p className="text-[#57534E]">
+                Tracking AWB:{" "}
+                <span className="font-semibold text-[#1C1917]">
+                  {order.trackingNumber || "Assigned at studio dispatch"}
+                </span>
+              </p>
+              <p className="text-[#57534E]">Packaging: Insured cushioned protective packaging</p>
+            </div>
+          </section>
+
+          {/* Itemized Table */}
+          <section className="my-7 overflow-x-auto print:overflow-visible">
+            <table className="w-full min-w-[560px] border-collapse text-left text-xs print:min-w-0">
+              <thead>
+                <tr className="border-y-2 border-[#1C1917] bg-[#FAF5EC] text-[11px] font-bold uppercase tracking-[0.12em] text-[#1C1917]">
+                  <th className="px-3 py-3">Item &amp; Craft Specification</th>
+                  <th className="px-3 py-3">Scale</th>
+                  <th className="px-3 py-3">Personalised Name</th>
+                  <th className="px-3 py-3 text-right">Subtotal (INR)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1C1917]/10">
+                <tr>
+                  <td className="px-3 py-4 align-top">
+                    <p className="text-sm font-bold text-[#1C1917]">{order.title}</p>
+                    <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#96555F]">
+                      Category: {order.category}
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[#57534E]">
+                      Material &amp; Finish: {materialLabel}. Display Base sold separately under Gifting.
+                    </p>
+                  </td>
+                  <td className="px-3 py-4 align-top font-semibold text-[#1C1917]">{order.size}</td>
+                  <td className="px-3 py-4 align-top text-[#1C1917]">
+                    {personalisedText ? (
+                      <>
+                        <span className="font-semibold">&ldquo;{personalisedText}&rdquo;</span>
+                        <span className="block text-[11px] text-[#57534E]">Included free</span>
+                      </>
+                    ) : (
+                      <span className="text-[#57534E]">Included free</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-4 text-right align-top text-sm font-bold tabular-nums text-[#1C1917]">
+                    {total ? `₹${total.toLocaleString("en-IN")}` : "Quoted on WhatsApp"}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="px-3 py-3.5 align-top">
+                    <p className="font-semibold text-[#1C1917]">
+                      Free Pan-India Insured Delivery &amp; Cushioned Packaging
+                    </p>
+                    <p className="text-[11px] text-[#57534E]">
+                      11-17d Insured Delivery from Jalandhar studio (PIN 144001)
+                    </p>
+                  </td>
+                  <td className="px-3 py-3.5 align-top text-[#57534E]">11-17 days</td>
+                  <td className="px-3 py-3.5 align-top text-[#57534E]">Complimentary</td>
+                  <td className="px-3 py-3.5 text-right align-top font-bold tabular-nums text-[#1D4E32]">
+                    FREE (₹0.00)
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          {/* Financial Summary & Payment Terms */}
+          <section className="grid grid-cols-1 items-start gap-6 border-t border-[#1C1917]/15 pt-6 sm:grid-cols-[1fr_290px] print:grid-cols-[1fr_290px]">
+            <div className="space-y-2 text-[11px] leading-relaxed text-[#57534E]">
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1C1917]">
+                Payment Terms &amp; 48h Transit Cover
+              </h3>
+              <p>
+                1. Split Payment ({advPct}% / {balPct}%): {advPct}% advance reserves your sculpting &amp; PLA print slot; {balPct}% balance is settled after 360-degree craft proof video approval.
+              </p>
+              <p>
+                2. Custom made-to-order pieces are covered by our 48-hour unboxing transit damage replacement guarantee when shared with an unedited unboxing video via WhatsApp (+91 98780 70123) or orders@dikor.in.
+              </p>
+              <p>
+                3. Full policy terms:{" "}
+                <Link
+                  href="/terms-and-conditions"
+                  className="font-semibold text-[#96555F] underline underline-offset-2 print:no-underline"
+                >
+                  dikor.in/terms-and-conditions
+                </Link>
+              </p>
+            </div>
+
+            <div className="rounded-sm border border-[#1C1917]/20 bg-[#FAF5EC] p-4 text-xs tabular-nums">
+              <h3 className="mb-3 border-b border-[#1C1917]/10 pb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#1C1917]">
+                Financial Summary
+              </h3>
+              <div className="space-y-2">
+                <div className="flex justify-between text-[#1C1917]">
+                  <span>Gross Total</span>
+                  <span className="font-semibold">₹{total.toLocaleString("en-IN")}</span>
+                </div>
+                <div className="flex justify-between text-[#1D4E32]">
+                  <span>
+                    {advPct}% Advance ({order.advancePaid ? "Paid" : "Pending"})
+                  </span>
+                  <span className="font-semibold">
+                    {order.advancePaid
+                      ? `-₹${advPaidAmt.toLocaleString("en-IN")}`
+                      : `₹${advTotal.toLocaleString("en-IN")}`}
+                  </span>
+                </div>
+                <div className="flex justify-between text-[#1D4E32]">
+                  <span>
+                    {balPct}% Balance ({order.balancePaid ? "Paid" : "Pending"})
+                  </span>
+                  <span className="font-semibold">
+                    {order.balancePaid
+                      ? `-₹${balPaidAmt.toLocaleString("en-IN")}`
+                      : `₹${balTotal.toLocaleString("en-IN")}`}
+                  </span>
+                </div>
+                <div className="flex justify-between border-t border-[#1C1917]/20 pt-2.5 text-sm font-bold text-[#1C1917]">
+                  <span>Balance Due</span>
+                  <span className={balanceDue === 0 ? "text-[#1D4E32]" : "text-[#1C1917]"}>
+                    {balanceDue === 0 ? "₹0.00 (PAID)" : `₹${balanceDue.toLocaleString("en-IN")}`}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Executive Signatory Footer */}
+          <footer className="mt-10 flex flex-col items-start justify-between gap-6 border-t border-[#1C1917]/15 pt-6 text-xs sm:flex-row sm:items-end print:flex-row print:items-end">
+            <div className="flex items-center gap-3">
+              <DikorSeal size={44} theme="print" />
+              <div>
+                <p className="font-bold text-[#1C1917]">DIKOR · A Brand of Qanimo</p>
+                <p className="text-[11px] text-[#57534E]">
+                  Handcrafted PLA 3D Miniatures &amp; Custom Gifting · Jalandhar, India
+                </p>
+              </div>
+            </div>
+
+            <div className="sm:text-right print:text-right">
+              <p className="font-display text-lg font-bold text-[#1C1917]">Rajat Saini &amp; Sheetal</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#57534E]">
+                Authorised Signatory · DIKOR · A Brand of Qanimo
+              </p>
+            </div>
+          </footer>
         </div>
-      </div>
+      </article>
     </div>
   );
 }

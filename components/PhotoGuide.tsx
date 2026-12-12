@@ -39,22 +39,27 @@ export default function PhotoGuide() {
         <h2 className="mt-2 font-display text-4xl text-charcoal md:text-5xl">
           Four angles that guarantee an exact likeness.
         </h2>
-        <p className="mt-3 text-charcoal-muted">
+        <p className="mt-3 text-[#57534E]">
           Phone photos in soft daylight work best. Upload these 4 required angles below (plus optional close-ups for collars or paws) so our Jalandhar sculptors match every side.
         </p>
       </div>
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {PHOTO_GUIDE.map((g) => (
           <div key={g.t} className="flex flex-col border border-charcoal/10 bg-white p-4">
-            <div className="relative aspect-[4/3] overflow-hidden bg-cream-dark">
+            <div className="relative overflow-hidden border border-charcoal/10 bg-[#F3ECE1] p-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={g.img} alt={g.alt} className="h-full w-full object-cover" loading="lazy" />
-              <span className="absolute left-2.5 top-2.5 bg-charcoal/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-cream">
+              <img
+                src={g.img}
+                alt={g.alt}
+                className="aspect-[4/3] w-full object-contain"
+                loading="lazy"
+              />
+              <span className="absolute left-2.5 top-2.5 rounded-sm bg-charcoal/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-cream">
                 {g.angle}
               </span>
             </div>
             <h3 className="mt-4 font-display text-2xl text-charcoal">{g.t}</h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-charcoal-muted">{g.d}</p>
+            <p className="mt-1.5 text-sm leading-relaxed text-[#57534E]">{g.d}</p>
           </div>
         ))}
       </div>

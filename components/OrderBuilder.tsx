@@ -17,6 +17,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useAuth, api } from "@/lib/client";
+import { supabase } from "@/lib/supabase";
 import { prefetchRazorpayCheckout, startRazorpayCheckout } from "@/lib/razorpay-client";
 import RazorpayCheckoutButton from "@/components/RazorpayCheckoutButton";
 import { GoldButton, GhostButton, Field, inputCls } from "@/components/ui";
@@ -48,6 +49,157 @@ export interface BuilderSummary {
 }
 
 const MAX_UPLOAD_BYTES = 75 * 1024 * 1024; // 75 MB
+const BUILDER_FLAGS_KEY = "dikor_order_builder_flags_v1";
+
+function GoogleGlyph() {
+  return (
+    <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.09A11.99 11.99 0 0 0 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.29V6.62H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.38l4-3.09Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A11.99 11.99 0 0 0 1.28 6.62l4 3.09C6.23 6.87 8.88 4.76 12 4.76Z"
+      />
+    </svg>
+  );
+}
+
+function InlineAuthPanel({
+  idPrefix,
+  otpEmail,
+  onChangeOtpEmail,
+  otpCode,
+  onChangeOtpCode,
+  otpSent,
+  onResetOtp,
+  otpBusy,
+  googleBusy,
+  otpMessage,
+  otpError,
+  verifyLabel,
+  onGoogleSignIn,
+  onRequestOtp,
+  onVerifyOtp,
+}: {
+  idPrefix: string;
+  otpEmail: string;
+  onChangeOtpEmail: (value: string) => void;
+  otpCode: string;
+  onChangeOtpCode: (value: string) => void;
+  otpSent: boolean;
+  onResetOtp: () => void;
+  otpBusy: boolean;
+  googleBusy: boolean;
+  otpMessage: string;
+  otpError: string;
+  verifyLabel: string;
+  onGoogleSignIn: () => void;
+  onRequestOtp: () => void;
+  onVerifyOtp: () => void;
+}) {
+  return (
+    <div className="space-y-3">
+      {otpError && (
+        <p role="alert" className="border-l-2 border-red-700 bg-red-50 px-3 py-2 text-xs text-red-900">
+          {otpError}
+        </p>
+      )}
+      {otpMessage && (
+        <p role="status" className="border-l-2 border-emerald-700 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+          {otpMessage}
+        </p>
+      )}
+
+      <button
+        type="button"
+        disabled={googleBusy || otpBusy}
+        onClick={onGoogleSignIn}
+        className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-sm border border-[#1C1917]/20 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] hover:bg-[#FAF5EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <GoogleGlyph />
+        <span>{googleBusy ? "Connecting to Google..." : "Continue with Google"}</span>
+      </button>
+
+      <div className="flex items-center gap-3">
+        <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
+        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#57534E]">
+          or email OTP
+        </span>
+        <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
+      </div>
+
+      {!otpSent ? (
+        <div className="flex flex-col gap-2.5">
+          <label htmlFor={`${idPrefix}-otp-email`} className="sr-only">
+            Email address for 6-digit verification code
+          </label>
+          <input
+            id={`${idPrefix}-otp-email`}
+            type="email"
+            autoComplete="email"
+            value={otpEmail}
+            onChange={(e) => onChangeOtpEmail(e.target.value)}
+            placeholder="Enter email for 6-digit OTP"
+            className="min-h-[44px] w-full min-w-0 rounded-sm border border-[#1C1917]/20 bg-white px-3.5 text-sm text-[#1C1917] placeholder:text-[#57534E]/75 focus:border-[#1C1917] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+          />
+          <button
+            type="button"
+            disabled={otpBusy || googleBusy}
+            onClick={onRequestOtp}
+            className="min-h-[44px] w-full cursor-pointer rounded-sm bg-[#1C1917] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#FAF5EC] transition hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {otpBusy ? "Sending..." : "Send Email OTP"}
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2.5">
+          <label htmlFor={`${idPrefix}-otp-code`} className="sr-only">
+            6-digit email verification code
+          </label>
+          <input
+            id={`${idPrefix}-otp-code`}
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={otpCode}
+            onChange={(e) => onChangeOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            placeholder="Enter 6-digit OTP"
+            className="min-h-[44px] w-full min-w-0 rounded-sm border border-[#1C1917]/20 bg-white px-3.5 text-sm tracking-widest text-[#1C1917] placeholder:text-[#57534E]/75 focus:border-[#1C1917] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={otpBusy || googleBusy}
+              onClick={onVerifyOtp}
+              className="min-h-[44px] flex-1 cursor-pointer rounded-sm bg-[#1C1917] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#FAF5EC] transition hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {otpBusy ? "Verifying..." : verifyLabel}
+            </button>
+            <button
+              type="button"
+              disabled={otpBusy || googleBusy}
+              onClick={onResetOtp}
+              className="min-h-[44px] cursor-pointer px-3 text-xs font-semibold text-[#57534E] underline hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+            >
+              Change email
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 const REQUIRED_SLOTS: {
   key: RequiredAngleKey;
@@ -202,6 +354,10 @@ async function uploadPhotoToStorage(file: File): Promise<DraftPhotoItem> {
       }),
     });
 
+    if (presignRes.status === 401) {
+      throw new Error("Please sign in to upload photos online.");
+    }
+
     if (presignRes.ok) {
       const presign = (await presignRes.json()) as {
         uploadUrl?: string;
@@ -237,7 +393,10 @@ async function uploadPhotoToStorage(file: File): Promise<DraftPhotoItem> {
         }
       }
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("sign in")) {
+      throw err;
+    }
     // Fall back to direct multipart upload below
   }
 
@@ -251,6 +410,10 @@ async function uploadPhotoToStorage(file: File): Promise<DraftPhotoItem> {
       method: "POST",
       body: form,
     });
+
+    if (uploadRes.status === 401) {
+      throw new Error("Please sign in to upload photos online.");
+    }
 
     if (uploadRes.ok) {
       const uploaded = (await uploadRes.json()) as {
@@ -270,7 +433,10 @@ async function uploadPhotoToStorage(file: File): Promise<DraftPhotoItem> {
         };
       }
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("sign in")) {
+      throw err;
+    }
     // Fall back to IndexedDB local draft storage below
   }
 
@@ -323,12 +489,12 @@ function AngleSlotCard({
       <div className="mt-3">
         {item ? (
           <div className="space-y-2.5">
-            <div className="aspect-[4/3] w-full overflow-hidden border border-charcoal/10 bg-white">
+            <div className="aspect-[4/3] w-full overflow-hidden rounded-sm border border-[#1C1917]/10 bg-[#F3ECE1] p-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={item.url}
                 alt={title}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-contain"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -336,7 +502,7 @@ function AngleSlotCard({
                 type="button"
                 disabled={uploading}
                 onClick={() => inputRef.current?.click()}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-charcoal/20 bg-white px-3 text-xs font-semibold text-charcoal transition hover:border-charcoal disabled:opacity-50"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-sm border border-[#1C1917]/20 bg-white px-3 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden />
                 Replace
@@ -345,7 +511,7 @@ function AngleSlotCard({
                 type="button"
                 disabled={uploading}
                 onClick={onRemove}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 transition hover:border-red-500 disabled:opacity-50"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-sm border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 transition hover:border-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden />
                 Remove
@@ -357,7 +523,7 @@ function AngleSlotCard({
             type="button"
             disabled={uploading}
             onClick={() => inputRef.current?.click()}
-            className="flex min-h-[124px] w-full flex-col items-center justify-center border-2 border-dashed border-gold/55 bg-white/80 p-4 text-center transition hover:border-rosegold disabled:opacity-60"
+            className="flex min-h-[124px] w-full cursor-pointer flex-col items-center justify-center rounded-sm border-2 border-dashed border-[#9E7B34]/60 bg-white/85 p-4 text-center transition hover:border-[#B76E79] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Camera className="h-6 w-6 text-charcoal-muted" aria-hidden />
             <span className="mt-2 text-xs font-bold uppercase tracking-wider text-charcoal">
@@ -401,6 +567,10 @@ export default function OrderBuilder({
   const [sizeId, setSizeId] = useState("dog-5");
   const [photos, setPhotos] = useState<DraftPhotos>(() => createEmptyDraftPhotos());
   const [uploadingSlots, setUploadingSlots] = useState<Record<string, boolean>>({});
+  const [skipPhotosForNow, setSkipPhotosForNow] = useState(false);
+  const [whatsappGuestMode, setWhatsappGuestMode] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsError, setTermsError] = useState("");
   const [name, setName] = useState("");
   const [tagText, setTagText] = useState("");
   const [ownerName, setOwnerName] = useState(me?.name || "");
@@ -414,11 +584,12 @@ export default function OrderBuilder({
   const [error, setError] = useState("");
   const [orderConfirmed, setOrderConfirmed] = useState<{ id: string; trackingToken: string } | null>(null);
 
-  // Inline Email OTP state for Step 5 guest continuity
+  // Inline Email OTP + Google sign-in state for Step 3 & Step 5
   const [otpEmail, setOtpEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otpBusy, setOtpBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [otpMessage, setOtpMessage] = useState("");
   const [otpError, setOtpError] = useState("");
 
@@ -435,6 +606,18 @@ export default function OrderBuilder({
       const draft = await loadDraft();
       if (cancelled) return;
 
+      let restoredFlags: {
+        skipPhotosForNow?: boolean;
+        whatsappGuestMode?: boolean;
+        acceptedTerms?: boolean;
+      } | null = null;
+      try {
+        const rawFlags = window.localStorage.getItem(BUILDER_FLAGS_KEY);
+        if (rawFlags) restoredFlags = JSON.parse(rawFlags);
+      } catch {
+        restoredFlags = null;
+      }
+
       if (draft && (isResume || !urlCat)) {
         setCategory(draft.category);
         setSizeId(draft.sizeId);
@@ -447,9 +630,15 @@ export default function OrderBuilder({
         setCity(draft.city);
         setPincode(draft.pincode);
         setNotes(draft.notes);
-        setStep(isResume ? 5 : draft.step);
+        setStep(draft.step >= 1 && draft.step <= 5 ? draft.step : isResume ? 3 : 1);
         setOtpEmail(draft.ownerEmail || "");
+        if (restoredFlags) {
+          setSkipPhotosForNow(Boolean(restoredFlags.skipPhotosForNow));
+          setWhatsappGuestMode(Boolean(restoredFlags.whatsappGuestMode));
+          setAcceptedTerms(Boolean(restoredFlags.acceptedTerms));
+        }
         if (
+          isResume ||
           draft.name ||
           draft.photos.front ||
           draft.photos.leftSide ||
@@ -473,12 +662,22 @@ export default function OrderBuilder({
     };
   }, []);
 
-  // Pre-fill ownerEmail and ownerName cleanly from authenticated user
+  // Pre-fill ownerEmail/ownerName and reconcile guest flags once signed in
   useEffect(() => {
     if (!me) return;
     setOwnerName((prev) => prev || me.name || "");
     setOwnerEmail((prev) => prev || me.email || "");
-  }, [me]);
+    if (whatsappGuestMode) {
+      setWhatsappGuestMode(false);
+      if (
+        (category === "Dogs" || category === "Cats") &&
+        step >= 4 &&
+        !(photos.front && photos.leftSide && photos.rightSide && photos.tail)
+      ) {
+        setSkipPhotosForNow(true);
+      }
+    }
+  }, [me, whatsappGuestMode, category, step, photos]);
 
   // Keep OTP email aligned with ownerEmail until edited
   useEffect(() => {
@@ -490,6 +689,14 @@ export default function OrderBuilder({
   // Persist draft automatically
   const persistCurrentDraft = useCallback(async () => {
     if (!hydrated || orderConfirmed) return;
+    try {
+      window.localStorage.setItem(
+        BUILDER_FLAGS_KEY,
+        JSON.stringify({ skipPhotosForNow, whatsappGuestMode, acceptedTerms })
+      );
+    } catch {
+      // ignore storage errors
+    }
     await saveDraft({
       category,
       sizeId,
@@ -507,6 +714,9 @@ export default function OrderBuilder({
   }, [
     hydrated,
     orderConfirmed,
+    skipPhotosForNow,
+    whatsappGuestMode,
+    acceptedTerms,
     category,
     sizeId,
     photos,
@@ -592,7 +802,9 @@ export default function OrderBuilder({
       const item = await uploadPhotoToStorage(file);
       setPhotos((prev) => ({ ...prev, [slotKey]: item }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not upload photo");
+      const msg = err instanceof Error ? err.message : "Could not upload photo";
+      setError(msg);
+      if (msg.toLowerCase().includes("sign in")) refresh();
     } finally {
       setUploadingSlots((prev) => ({ ...prev, [slotKey]: false }));
     }
@@ -616,7 +828,9 @@ export default function OrderBuilder({
         extras: [...prev.extras, ...uploaded].slice(0, 4),
       }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not upload extra photos");
+      const msg = err instanceof Error ? err.message : "Could not upload extra photos";
+      setError(msg);
+      if (msg.toLowerCase().includes("sign in")) refresh();
     } finally {
       setUploadingSlots((prev) => ({ ...prev, extras: false }));
     }
@@ -624,9 +838,18 @@ export default function OrderBuilder({
 
   const handleResetDraft = async () => {
     await clearDraft();
+    try {
+      window.localStorage.removeItem(BUILDER_FLAGS_KEY);
+    } catch {
+      // ignore
+    }
     setCategory("Dogs");
     setSizeId("dog-5");
     setPhotos(createEmptyDraftPhotos());
+    setSkipPhotosForNow(false);
+    setWhatsappGuestMode(false);
+    setAcceptedTerms(false);
+    setTermsError("");
     setName("");
     setTagText("");
     setOwnerPhone("");
@@ -640,6 +863,12 @@ export default function OrderBuilder({
 
   const waSummary = () => {
     const locationLine = [city.trim(), pincode.trim()].filter(Boolean).join(" - ");
+    const photoLine =
+      allOrderedPhotos.length > 0
+        ? `- Photos uploaded online: ${allOrderedPhotos.length}`
+        : skipPhotosForNow
+          ? "- Photos: Uploading in order dashboard after advance"
+          : "- Photos: Sharing 4 pet photos directly in this WhatsApp chat";
     const lines = [
       "Hi DIKOR! I would like to place an order:",
       `- Category: ${category}`,
@@ -653,7 +882,7 @@ export default function OrderBuilder({
       tagText ? `- Free personalised name: ${tagText}` : null,
       locationLine ? `- Delivery city & PIN: ${locationLine}` : null,
       notes ? `- Notes: ${notes}` : null,
-      `- Photos ready: ${allOrderedPhotos.length || "4"} angle photos`,
+      photoLine,
     ].filter(Boolean);
     return lines.join("\n");
   };
@@ -674,6 +903,7 @@ export default function OrderBuilder({
     if (n === 2) return isPetCategory ? Boolean(sizeId) : true;
     if (n === 3) {
       if (!isPetCategory) return true;
+      if (whatsappGuestMode || skipPhotosForNow) return true;
       return Boolean(photos.front && photos.leftSide && photos.rightSide && photos.tail);
     }
     if (n === 4) {
@@ -684,6 +914,35 @@ export default function OrderBuilder({
       );
     }
     return true;
+  };
+
+  const handleGoogleSignIn = async () => {
+    setOtpError("");
+    setOtpMessage("");
+    setError("");
+    await persistCurrentDraft();
+
+    const targetNext = "/order?resume=1#order-builder";
+    if (!supabase) {
+      router.push(`/auth?next=${encodeURIComponent(targetNext)}`);
+      return;
+    }
+
+    setGoogleBusy(true);
+    try {
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(targetNext)}`;
+      const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo },
+      });
+      if (oauthErr) {
+        setOtpError(oauthErr.message || "Could not start Google sign-in.");
+        setGoogleBusy(false);
+      }
+    } catch (err) {
+      setOtpError(err instanceof Error ? err.message : "Could not start Google sign-in.");
+      setGoogleBusy(false);
+    }
   };
 
   const handleRequestInlineOtp = async () => {
@@ -728,7 +987,11 @@ export default function OrderBuilder({
           name: ownerName.trim() || undefined,
         }),
       });
-      setOtpMessage("Signed in! You can now complete payment below.");
+      setOtpMessage(
+        step === 3
+          ? "Signed in! Photo upload slots are now unlocked."
+          : "Signed in! You can now complete payment below."
+      );
       setOtpSent(false);
       setOtpCode("");
       refresh();
@@ -741,6 +1004,14 @@ export default function OrderBuilder({
 
   const handleCreateOrder = async (payMethod: "razorpay" | "whatsapp") => {
     setError("");
+    setTermsError("");
+
+    if (!acceptedTerms) {
+      const msg = "Please accept the DIKOR Terms & Conditions and Return & Refund Policy before placing your order.";
+      setTermsError(msg);
+      setError(msg);
+      return;
+    }
     if (!ownerName.trim()) {
       setError("Please provide your full name.");
       setStep(4);
@@ -751,7 +1022,7 @@ export default function OrderBuilder({
       setStep(4);
       return;
     }
-    if (isPetCategory && missingRequiredSlots.length > 0) {
+    if (isPetCategory && !skipPhotosForNow && !whatsappGuestMode && missingRequiredSlots.length > 0) {
       setError(`Please upload all 4 required pet angles: ${missingRequiredSlots.join(", ")}.`);
       setStep(3);
       return;
@@ -790,6 +1061,11 @@ export default function OrderBuilder({
 
       setOrderConfirmed(res.order);
       await clearDraft();
+      try {
+        window.localStorage.removeItem(BUILDER_FLAGS_KEY);
+      } catch {
+        // ignore
+      }
       setRestoredFromDraft(false);
 
       if (payMethod === "razorpay" && split) {
@@ -815,7 +1091,11 @@ export default function OrderBuilder({
           setError(payResult.message);
         }
       } else {
-        const waMsg = `Hi DIKOR Studio! Order #${res.order.id} (${category} · ${sizeLabel}).\nPersonalised name: ${tagText || name || "None"}\nCustomer: ${ownerName}\nPhone: ${ownerPhone}\nTracking: ${window.location.origin}/dashboard/orders/${res.order.id}?token=${res.order.trackingToken}`;
+        const photoShareLine =
+          allOrderedPhotos.length === 0
+            ? "\nPhotos: Sharing 4 pet photos here in WhatsApp chat."
+            : "";
+        const waMsg = `Hi DIKOR Studio! Order #${res.order.id} (${category} · ${sizeLabel}).\nPersonalised name: ${tagText || name || "None"}\nCustomer: ${ownerName}\nPhone: ${ownerPhone}${photoShareLine}\nTracking: ${window.location.origin}/dashboard/orders/${res.order.id}?token=${res.order.trackingToken}`;
         window.open(whatsappOrderLink(waMsg), "_blank", "noopener,noreferrer");
       }
     } catch (err: unknown) {
@@ -827,23 +1107,25 @@ export default function OrderBuilder({
 
   if (orderConfirmed) {
     return (
-      <div className="border border-charcoal/15 bg-white p-6 text-center sm:p-8 md:p-12">
-        <span className="inline-block border border-emerald-700/30 bg-emerald-50 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-emerald-800">
+      <div className="rounded-sm border border-[#1C1917]/15 bg-white p-6 text-center sm:p-8 md:p-12">
+        <span className="inline-block rounded-sm border border-emerald-700/30 bg-emerald-50 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-emerald-800">
           Order Reserved
         </span>
-        <h3 className="mt-3 font-display text-3xl text-charcoal sm:text-4xl">
+        <h3 className="mt-3 font-display text-3xl text-[#1C1917] sm:text-4xl">
           Order #{orderConfirmed.id} Created
         </h3>
-        <p className="mx-auto mt-3 max-w-md text-sm text-charcoal-muted">
+        <p className="mx-auto mt-3 max-w-md text-sm text-[#57534E]">
           {me
             ? price
-              ? "Your custom PLA keepsake is logged. Pay the 75% advance to reserve your sculpting slot."
+              ? allOrderedPhotos.length === 0 && isPetCategory
+                ? "Your custom PLA keepsake is logged. Pay the 75% advance to reserve your sculpting slot, then upload your 4 pet photos on your order page."
+                : "Your custom PLA keepsake is logged. Pay the 75% advance to reserve your sculpting slot."
               : "Your Gifting request is logged. Confirm your custom design and price with our studio on WhatsApp."
-            : "Your custom keepsake is logged. Sign in with the same email to track every stage."}
+            : "Your custom keepsake is logged. Send your 4 pet photos on WhatsApp below or sign in with the same email to track every stage."}
         </p>
 
         {error && (
-          <p className="mx-auto mt-4 max-w-md border-l-2 border-charcoal bg-cream-dark px-4 py-3 text-sm text-charcoal">
+          <p role="alert" className="mx-auto mt-4 max-w-md border-l-2 border-[#1C1917] bg-[#F3ECE1] px-4 py-3 text-sm text-[#1C1917]">
             {error}
           </p>
         )}
@@ -883,9 +1165,9 @@ export default function OrderBuilder({
               />
               <Link
                 href={`/dashboard/orders/${orderConfirmed.id}?token=${orderConfirmed.trackingToken}`}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-charcoal/20 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-charcoal hover:border-charcoal"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm border border-[#1C1917]/20 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
               >
-                View Order
+                {allOrderedPhotos.length === 0 && isPetCategory ? "View Order & Upload Photos" : "View Order"}
               </Link>
             </>
           )}
@@ -898,14 +1180,16 @@ export default function OrderBuilder({
           )}
           <a
             href={whatsappOrderLink(
-              `Hi DIKOR! Order #${orderConfirmed.id} is placed (${category} · ${sizeLabel}).`
+              `Hi DIKOR! Order #${orderConfirmed.id} is placed (${category} · ${sizeLabel}).${
+                allOrderedPhotos.length === 0 ? " Sharing 4 pet photos here." : ""
+              }`
             )}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-charcoal/20 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-charcoal hover:border-charcoal"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#1C1917]/20 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
           >
             <MessageCircle className="h-4 w-4" aria-hidden />
-            Chat on WhatsApp
+            {allOrderedPhotos.length === 0 ? "Send Photos on WhatsApp" : "Chat on WhatsApp"}
           </a>
         </div>
       </div>
@@ -915,18 +1199,20 @@ export default function OrderBuilder({
   return (
     <div
       id="order-builder"
-      className={`border border-charcoal/15 bg-white ${compact ? "p-5" : "p-5 sm:p-6 md:p-10"}`}
+      className={`rounded-sm border border-[#1C1917]/15 bg-white ${compact ? "p-5" : "p-5 sm:p-6 md:p-10"}`}
     >
       {/* Restored draft banner */}
       {restoredFromDraft && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border border-gold/40 bg-cream px-4 py-3 text-xs">
-          <p className="font-medium text-charcoal">
-            Your saved draft and uploaded photos were restored.
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#9E7B34]/40 bg-[#FAF5EC] px-4 py-3 text-xs">
+          <p className="font-medium text-[#1C1917]">
+            {allOrderedPhotos.length > 0
+              ? "Your saved draft and uploaded photos were restored."
+              : "Your saved order draft was restored."}
           </p>
           <button
             type="button"
             onClick={handleResetDraft}
-            className="min-h-[44px] px-2 font-bold uppercase tracking-wider text-rosegold-dark underline"
+            className="min-h-[44px] cursor-pointer px-2 font-bold uppercase tracking-wider text-[#96555F] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
           >
             Start fresh
           </button>
@@ -947,12 +1233,12 @@ export default function OrderBuilder({
                 onClick={() => {
                   if (n < step) setStep(n);
                 }}
-                className={`flex min-h-[44px] w-full items-center justify-center gap-1.5 border px-1.5 py-2 transition sm:px-2.5 ${
+                className={`flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-sm border px-1.5 py-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] sm:px-2.5 ${
                   done
-                    ? "border-gold bg-gold/15 text-charcoal cursor-pointer"
+                    ? "cursor-pointer border-[#9E7B34] bg-[#9E7B34]/15 text-[#1C1917]"
                     : cur
-                      ? "border-charcoal bg-charcoal text-cream"
-                      : "border-charcoal/15 bg-cream/50 text-charcoal-muted cursor-default"
+                      ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
+                      : "cursor-not-allowed border-[#1C1917]/15 bg-[#FAF5EC]/50 text-[#57534E]"
                 }`}
               >
                 {done ? (
@@ -987,17 +1273,17 @@ export default function OrderBuilder({
                 key={c.key}
                 type="button"
                 onClick={() => handleCategorySelect(c.key)}
-                className={`flex min-h-[88px] w-full items-center gap-4 border-2 p-3 text-left transition ${
+                className={`flex min-h-[88px] w-full cursor-pointer items-center gap-4 rounded-sm border-2 p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
                   category === c.key
-                    ? "border-charcoal bg-cream"
-                    : "border-charcoal/10 bg-cream/40 hover:border-charcoal/40"
+                    ? "border-[#1C1917] bg-[#FAF5EC]"
+                    : "border-[#1C1917]/10 bg-[#FAF5EC]/40 hover:border-[#1C1917]/40"
                 }`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={c.image}
                   alt={c.key}
-                  className="h-16 w-16 shrink-0 object-cover sm:h-20 sm:w-20"
+                  className="h-16 w-16 shrink-0 rounded-sm bg-[#F3ECE1] object-contain p-1 sm:h-20 sm:w-20"
                   loading="lazy"
                 />
                 <span className="min-w-0 flex-1">
@@ -1046,10 +1332,10 @@ export default function OrderBuilder({
                       setSizeId(s.id);
                       pushConfig(category, s.label, inr(s.price));
                     }}
-                    className={`flex h-full min-h-[168px] flex-col justify-between border-2 p-5 text-left transition ${
+                    className={`flex h-full min-h-[168px] cursor-pointer flex-col justify-between rounded-sm border-2 p-5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
                       sizeId === s.id
-                        ? "border-charcoal bg-cream"
-                        : "border-charcoal/10 bg-cream/40 hover:border-charcoal/40"
+                        ? "border-[#1C1917] bg-[#FAF5EC]"
+                        : "border-[#1C1917]/10 bg-[#FAF5EC]/40 hover:border-[#1C1917]/40"
                     }`}
                   >
                     <div>
@@ -1078,7 +1364,7 @@ export default function OrderBuilder({
                   href={whatsappOrderLink(waDisplayBaseSummary())}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-charcoal/25 bg-white px-5 py-2 text-xs font-bold uppercase tracking-wider text-charcoal hover:border-charcoal"
+                  className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-sm border border-[#1C1917]/25 bg-white px-5 py-2 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
                 >
                   <MessageCircle className="h-4 w-4" aria-hidden />
                   Quote Display Base on WhatsApp
@@ -1108,108 +1394,252 @@ export default function OrderBuilder({
         </div>
       )}
 
-      {/* STEP 3: 4 Mandatory Craft Angles + Optional Extras */}
+      {/* STEP 3: Authenticated Upload vs Guest WhatsApp Flow */}
       {step === 3 && (
         <div>
-          <h3 className="font-display text-2xl text-charcoal sm:text-3xl">
-            {isPetCategory ? "Upload 4 required craft angles" : "Share inspiration or sketches (optional)"}
+          <h3 className="font-display text-2xl text-[#1C1917] sm:text-3xl">
+            {isPetCategory ? "Share your 4 craft angles" : "Reference inspiration or sketches (optional)"}
           </h3>
-          <p className="mt-1 text-sm text-charcoal-muted">
+          <p className="mt-1 text-sm text-[#57534E]">
             {isPetCategory
               ? "All 4 angles help our Jalandhar sculptors match ear set, coat patches, stance, and tail carriage."
-              : "Upload reference photos or sketches if you have them, or continue directly to your gift note."}
+              : "Signed-in accounts can upload sketches online, or continue as a WhatsApp guest and share photos directly in chat."}
           </p>
 
-          {isPetCategory && (
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              {REQUIRED_SLOTS.map((slot) => (
-                <AngleSlotCard
-                  key={slot.key}
-                  title={slot.title}
-                  subtitle={slot.subtitle}
-                  badge={slot.badge}
-                  item={photos[slot.key]}
-                  uploading={Boolean(uploadingSlots[slot.key])}
-                  onSelectFile={(file) => handleSlotUpload(slot.key, file)}
-                  onRemove={() => setPhotos((prev) => ({ ...prev, [slot.key]: null }))}
-                />
-              ))}
+          {loading ? (
+            <div className="mt-5 rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC] p-6 text-sm text-[#57534E]">
+              Checking sign-in status...
             </div>
-          )}
-
-          {/* Optional Additional Angles */}
-          <div className="mt-5 border border-charcoal/15 bg-cream/30 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-bold text-charcoal">
-                  {isPetCategory ? "Optional Additional Angles" : "Reference Photos"}
-                </p>
-                <p className="text-xs text-charcoal-muted">
-                  Collar details, paw pads, top-down markings, or gift sketches (up to 4 extra photos, 75 MB max each).
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={Boolean(uploadingSlots.extras) || photos.extras.length >= 4}
-                onClick={() => extraInputRef.current?.click()}
-                className="inline-flex min-h-[44px] items-center gap-2 border border-charcoal/25 bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-charcoal transition hover:border-charcoal disabled:opacity-50"
-              >
-                <Plus className="h-4 w-4" aria-hidden />
-                {uploadingSlots.extras ? "Uploading..." : "Add extra photos"}
-              </button>
-              <input
-                ref={extraInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                className="hidden"
-                onChange={(e) => {
-                  void handleExtraUpload(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-            </div>
-
-            {photos.extras.length > 0 && (
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {photos.extras.map((extra, idx) => (
-                  <div key={extra.id} className="relative border border-charcoal/15 bg-white p-1.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={extra.url}
-                      alt={`Extra angle ${idx + 1}`}
-                      className="aspect-square w-full object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPhotos((prev) => ({
-                          ...prev,
-                          extras: prev.extras.filter((x) => x.id !== extra.id),
-                        }))
-                      }
-                      aria-label={`Remove extra photo ${idx + 1}`}
-                      className="mt-1.5 flex min-h-[44px] w-full items-center justify-center border border-red-200 text-xs font-semibold text-red-700 hover:border-red-500"
-                    >
-                      Remove
-                    </button>
+          ) : me !== null ? (
+            <>
+              {isPetCategory && (
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#9E7B34]/40 bg-[#FAF5EC] p-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-[#1C1917]">
+                      {skipPhotosForNow
+                        ? "Photos skipped for now (upload after ordering)"
+                        : "Signed in: upload 4 photos now, or pay first and upload later"}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#57534E]">
+                      {skipPhotosForNow
+                        ? "Complete your order and 75% advance now, then upload your 4 pet photos inside your order page (/dashboard/orders/[id])."
+                        : "Prefer to reserve your sculpting slot first? Toggle this option to upload photos after checkout."}
+                    </p>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  <button
+                    type="button"
+                    aria-pressed={skipPhotosForNow}
+                    onClick={() => {
+                      setSkipPhotosForNow((prev) => !prev);
+                      setError("");
+                    }}
+                    className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center rounded-sm border px-4 py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
+                      skipPhotosForNow
+                        ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
+                        : "border-[#1C1917]/25 bg-white text-[#1C1917] hover:border-[#1C1917]"
+                    }`}
+                  >
+                    Skip photos for now &amp; upload after order
+                  </button>
+                </div>
+              )}
 
-          {isPetCategory && missingRequiredSlots.length > 0 && (
-            <p className="mt-3 text-xs font-medium text-rosegold-dark">
-              Still needed before next step: {missingRequiredSlots.join(", ")}.
-            </p>
+              {isPetCategory && skipPhotosForNow ? (
+                <div className="mt-4 rounded-sm border border-[#1C1917]/15 bg-white p-5">
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#9E7B34]" aria-hidden />
+                    <div>
+                      <p className="text-sm font-semibold text-[#1C1917]">
+                        Post-order photo upload enabled
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                        You can finish your order details, accept our policies, and pay the 75% advance now. Once confirmed, upload all 4 pet angles from your order page whenever your photos are ready.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setSkipPhotosForNow(false)}
+                        className="mt-3 inline-flex min-h-[44px] cursor-pointer items-center rounded-sm border border-[#1C1917]/20 bg-[#FAF5EC] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#1C1917] hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+                      >
+                        Upload 4 photos right now instead
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {isPetCategory && (
+                    <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                      {REQUIRED_SLOTS.map((slot) => (
+                        <AngleSlotCard
+                          key={slot.key}
+                          title={slot.title}
+                          subtitle={slot.subtitle}
+                          badge={slot.badge}
+                          item={photos[slot.key]}
+                          uploading={Boolean(uploadingSlots[slot.key])}
+                          onSelectFile={(file) => handleSlotUpload(slot.key, file)}
+                          onRemove={() => setPhotos((prev) => ({ ...prev, [slot.key]: null }))}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Optional Additional Angles */}
+                  <div className="mt-5 rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC]/50 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-bold text-[#1C1917]">
+                          {isPetCategory ? "Optional Additional Angles" : "Reference Photos"}
+                        </p>
+                        <p className="text-xs text-[#57534E]">
+                          Collar details, paw pads, top-down markings, or gift sketches (up to 4 extra photos, 75 MB max each).
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={Boolean(uploadingSlots.extras) || photos.extras.length >= 4}
+                        onClick={() => extraInputRef.current?.click()}
+                        className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-sm border border-[#1C1917]/25 bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Plus className="h-4 w-4" aria-hidden />
+                        {uploadingSlots.extras ? "Uploading..." : "Add extra photos"}
+                      </button>
+                      <input
+                        ref={extraInputRef}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => {
+                          void handleExtraUpload(e.target.files);
+                          e.target.value = "";
+                        }}
+                      />
+                    </div>
+
+                    {photos.extras.length > 0 && (
+                      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        {photos.extras.map((extra, idx) => (
+                          <div key={extra.id} className="relative rounded-sm border border-[#1C1917]/15 bg-white p-1.5">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={extra.url}
+                              alt={`Extra angle ${idx + 1}`}
+                              className="aspect-square w-full bg-[#F3ECE1] object-contain p-1"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPhotos((prev) => ({
+                                  ...prev,
+                                  extras: prev.extras.filter((x) => x.id !== extra.id),
+                                }))
+                              }
+                              aria-label={`Remove extra photo ${idx + 1}`}
+                              className="mt-1.5 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-sm border border-red-200 text-xs font-semibold text-red-700 hover:border-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {isPetCategory && missingRequiredSlots.length > 0 && (
+                    <p className="mt-3 text-xs font-medium text-[#96555F]">
+                      Still needed before next step: {missingRequiredSlots.join(", ")}. Or toggle &quot;Skip photos for now &amp; upload after order&quot; above.
+                    </p>
+                  )}
+                </>
+              )}
+            </>
+          ) : (
+            <div className="mt-5 grid gap-4 lg:grid-cols-2">
+              {/* Option 1: Sign In to Upload Photos Online */}
+              <div className="flex min-w-0 flex-col justify-between rounded-sm border-2 border-[#1C1917] bg-[#FAF5EC] p-5">
+                <div>
+                  <span className="inline-block rounded-sm border border-[#9E7B34]/50 bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#7C6510]">
+                    Option 1 · Online Upload
+                  </span>
+                  <h4 className="mt-2.5 font-display text-xl text-[#1C1917]">
+                    Upload Photos Online (Sign In)
+                  </h4>
+                  <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                    Sign in via Email OTP right here or Continue with Google to unlock the 4 craft angle uploaders without losing your selected category or scale.
+                  </p>
+                </div>
+
+                <div className="mt-4 border-t border-[#1C1917]/10 pt-4">
+                  <InlineAuthPanel
+                    idPrefix="step3"
+                    otpEmail={otpEmail}
+                    onChangeOtpEmail={setOtpEmail}
+                    otpCode={otpCode}
+                    onChangeOtpCode={setOtpCode}
+                    otpSent={otpSent}
+                    onResetOtp={() => {
+                      setOtpSent(false);
+                      setOtpCode("");
+                      setOtpError("");
+                    }}
+                    otpBusy={otpBusy}
+                    googleBusy={googleBusy}
+                    otpMessage={otpMessage}
+                    otpError={otpError}
+                    verifyLabel="Verify & Unlock Uploader"
+                    onGoogleSignIn={() => void handleGoogleSignIn()}
+                    onRequestOtp={() => void handleRequestInlineOtp()}
+                    onVerifyOtp={() => void handleVerifyInlineOtp()}
+                  />
+                </div>
+              </div>
+
+              {/* Option 2: WhatsApp Guest (No Login Needed) */}
+              <div className="flex min-w-0 flex-col justify-between rounded-sm border border-[#1C1917]/20 bg-white p-5">
+                <div>
+                  <span className="inline-block rounded-sm border border-[#B76E79]/40 bg-[#F7E8E4] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#96555F]">
+                    Option 2 · No Login Needed
+                  </span>
+                  <h4 className="mt-2.5 font-display text-xl text-[#1C1917]">
+                    Continue as WhatsApp Guest
+                  </h4>
+                  <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                    Skip website login and online photo uploads. Fill in your delivery details now and send your 4 pet photos directly in our WhatsApp chat (+91 98780 70123) right after submitting.
+                  </p>
+                  {whatsappGuestMode && (
+                    <p className="mt-3 rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-3 py-2 text-xs font-semibold text-[#1D4E32]">
+                      WhatsApp Guest mode is selected. You can proceed directly to Step 4.
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWhatsappGuestMode(true);
+                      setSkipPhotosForNow(false);
+                      setError("");
+                      setStep(4);
+                    }}
+                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#1C1917] bg-white px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:bg-[#FAF5EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2"
+                  >
+                    <MessageCircle className="h-4 w-4 text-[#96555F]" aria-hidden />
+                    Continue as WhatsApp Guest (No Login Needed)
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
 
           <div className="mt-6 flex justify-between gap-3">
             <GhostButton onClick={() => setStep(2)}>Back</GhostButton>
-            <GoldButton disabled={!canContinue(3)} onClick={() => setStep(4)}>
-              {isAnyUploading ? "Uploading..." : "Continue"}
-            </GoldButton>
+            {(me !== null || !isPetCategory || whatsappGuestMode) && (
+              <GoldButton disabled={!canContinue(3)} onClick={() => setStep(4)}>
+                {isAnyUploading ? "Uploading..." : "Continue"}
+              </GoldButton>
+            )}
           </div>
         </div>
       )}
@@ -1217,7 +1647,17 @@ export default function OrderBuilder({
       {/* STEP 4: Details & PIN-code Arrival Estimator */}
       {step === 4 && (
         <div className="space-y-5">
-          <h3 className="font-display text-2xl text-charcoal sm:text-3xl">Keepsake &amp; delivery details</h3>
+          <h3 className="font-display text-2xl text-[#1C1917] sm:text-3xl">Keepsake &amp; delivery details</h3>
+          {whatsappGuestMode && !me && (
+            <div className="rounded-sm border border-[#B76E79]/40 bg-[#F7E8E4] px-4 py-3 text-xs text-[#1C1917]">
+              <strong>WhatsApp Guest Mode:</strong> Complete your details below, then share your 4 pet photos directly in our WhatsApp chat after submitting.
+            </div>
+          )}
+          {skipPhotosForNow && me && isPetCategory && (
+            <div className="rounded-sm border border-[#9E7B34]/40 bg-[#FAF5EC] px-4 py-3 text-xs text-[#1C1917]">
+              <strong>Upload Photos After Order:</strong> Reserve your sculpting slot now and upload your 4 pet photos inside your order page after checkout.
+            </div>
+          )}
           <Field label={category === "Gifting" ? "Gift / Occasion Name *" : "Pet Name *"}>
             <input
               className={inputCls}
@@ -1318,7 +1758,7 @@ export default function OrderBuilder({
               href={whatsappOrderLink(waDisplayBaseSummary())}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-rosegold-dark underline"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 font-semibold text-[#96555F] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
             >
               <MessageCircle className="h-3.5 w-3.5" aria-hidden />
               Ask for Display Base quote on WhatsApp
@@ -1334,77 +1774,143 @@ export default function OrderBuilder({
         </div>
       )}
 
-      {/* STEP 5: Review, Guest Continuity & Fast Razorpay Checkout */}
+      {/* STEP 5: Review, Terms Acceptance, Guest Continuity & Fast Razorpay Checkout */}
       {step === 5 && (
         <div>
-          <h3 className="font-display text-2xl text-charcoal sm:text-3xl">Review &amp; confirm</h3>
-          <div className="mt-5 space-y-3 border border-charcoal/15 bg-cream/60 p-5 text-sm">
+          <h3 className="font-display text-2xl text-[#1C1917] sm:text-3xl">Review &amp; confirm</h3>
+          <div className="mt-5 space-y-3 rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC]/70 p-5 text-sm">
             <p className="flex justify-between gap-4">
-              <span className="text-charcoal-muted">Item</span>
-              <span className="text-right font-semibold text-charcoal">
+              <span className="text-[#57534E]">Item</span>
+              <span className="text-right font-semibold text-[#1C1917]">
                 {category} · {sizeLabel}
               </span>
             </p>
             <p className="flex justify-between gap-4">
-              <span className="text-charcoal-muted">Craft finish</span>
-              <span className="text-right font-medium text-charcoal">
+              <span className="text-[#57534E]">Craft finish</span>
+              <span className="text-right font-medium text-[#1C1917]">
                 PLA 3D print + hand-painted
               </span>
             </p>
             <p className="flex justify-between gap-4">
-              <span className="text-charcoal-muted">Subject</span>
-              <span className="text-right font-semibold text-charcoal">
+              <span className="text-[#57534E]">Subject</span>
+              <span className="text-right font-semibold text-[#1C1917]">
                 {name}
                 {tagText ? ` · Name: "${tagText}"` : " · Free name included"}
               </span>
             </p>
             <p className="flex justify-between gap-4">
-              <span className="text-charcoal-muted">Photos</span>
-              <span className="font-semibold text-charcoal">{allOrderedPhotos.length} uploaded</span>
+              <span className="text-[#57534E]">Photos</span>
+              <span className="text-right font-semibold text-[#1C1917]">
+                {allOrderedPhotos.length > 0
+                  ? `${allOrderedPhotos.length} uploaded`
+                  : skipPhotosForNow
+                    ? "Upload after order in dashboard"
+                    : whatsappGuestMode
+                      ? "Share 4 photos in WhatsApp chat"
+                      : "0 uploaded"}
+              </span>
             </p>
             <p className="flex justify-between gap-4">
-              <span className="text-charcoal-muted">Expected delivery</span>
-              <span className="text-right font-semibold text-charcoal">
+              <span className="text-[#57534E]">Expected delivery</span>
+              <span className="text-right font-semibold text-[#1C1917]">
                 {deliveryEta
                   ? `${deliveryEta.totalMinDays}-${deliveryEta.totalMaxDays} days (${deliveryEta.deliveryWindowLabel})`
                   : DELIVERY_WINDOW_TEXT}
               </span>
             </p>
-            <div className="border-t border-charcoal/10 pt-3">
+            <div className="border-t border-[#1C1917]/10 pt-3">
               {price ? (
                 <>
                   <p className="flex justify-between text-base">
-                    <span className="font-semibold text-charcoal">Total</span>
-                    <span className="font-display text-2xl text-charcoal">{inr(price)}</span>
+                    <span className="font-semibold text-[#1C1917]">Total</span>
+                    <span className="font-display text-2xl text-[#1C1917]">{inr(price)}</span>
                   </p>
                   {loading ? (
-                    <p className="mt-1 text-xs text-charcoal-muted">Checking account status...</p>
+                    <p className="mt-1 text-xs text-[#57534E]">Checking account status...</p>
                   ) : me && split ? (
                     <>
-                      <p className="mt-2 bg-gold/15 px-3 py-2 text-xs font-semibold text-gold-dark">
+                      <p className="mt-2 rounded-sm bg-[#9E7B34]/15 px-3 py-2 text-xs font-semibold text-[#6D5218]">
                         Pay {inr(split.advance)} now (75% advance), {inr(split.balance)} after 360° video approval
                       </p>
-                      <p className="mt-2 text-xs text-charcoal-muted">
+                      <p className="mt-2 text-xs text-[#57534E]">
                         Free personalised name, insured cushioned packaging, and 360° video sign-off included. * Base sold separately under Gifting.
                       </p>
                     </>
                   ) : (
-                    <p className="mt-2 bg-cream-dark px-3 py-2 text-xs font-semibold text-charcoal-soft">
-                      Sign in via Email OTP or Google to pay online via Razorpay, or send on WhatsApp.
+                    <p className="mt-2 rounded-sm bg-[#F3ECE1] px-3 py-2 text-xs font-semibold text-[#1C1917]">
+                      Sign in via Email OTP or Google to pay online via Razorpay, or send on WhatsApp as a guest.
                     </p>
                   )}
                 </>
               ) : (
-                <p className="text-sm text-charcoal-muted">
+                <p className="text-sm text-[#57534E]">
                   Custom Gifting &amp; Display Base prices are confirmed directly with you on WhatsApp with zero payment until you confirm your design.
                 </p>
               )}
             </div>
           </div>
 
+          {/* Mandatory T&C & Return/Refund Policy Acceptance */}
+          <div className="mt-5">
+            <label
+              htmlFor="dikor-accept-terms"
+              className={`flex min-h-[44px] cursor-pointer items-start gap-3 rounded-sm border p-3.5 text-xs leading-relaxed transition ${
+                termsError
+                  ? "border-red-600 bg-red-50/70 text-[#1C1917]"
+                  : acceptedTerms
+                    ? "border-[#1C1917] bg-[#FAF5EC] text-[#1C1917]"
+                    : "border-[#1C1917]/20 bg-white text-[#1C1917] hover:border-[#1C1917]/50"
+              }`}
+            >
+              <input
+                id="dikor-accept-terms"
+                type="checkbox"
+                checked={acceptedTerms}
+                aria-invalid={Boolean(termsError)}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setAcceptedTerms(checked);
+                  if (checked) {
+                    setTermsError("");
+                    if (error.includes("Terms & Conditions")) setError("");
+                  }
+                }}
+                className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2"
+              />
+              <span>
+                I accept the DIKOR{" "}
+                <Link
+                  href="/terms-and-conditions"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="font-semibold text-[#96555F] underline underline-offset-2 hover:text-[#1C1917]"
+                >
+                  Terms &amp; Conditions
+                </Link>{" "}
+                and{" "}
+                <Link
+                  href="/return-refund-policy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  className="font-semibold text-[#96555F] underline underline-offset-2 hover:text-[#1C1917]"
+                >
+                  Return &amp; Refund Policy
+                </Link>
+                , and confirm Display Bases are sold separately under Gifting.
+              </span>
+            </label>
+            {termsError && (
+              <p role="alert" className="mt-2 text-xs font-semibold text-red-700">
+                {termsError}
+              </p>
+            )}
+          </div>
+
           {price ? (
             loading ? (
-              <p className="mt-5 text-sm text-charcoal-muted">Checking account status...</p>
+              <p className="mt-5 text-sm text-[#57534E]">Checking account status...</p>
             ) : me ? (
               <div className="mt-6 space-y-3">
                 <div className="flex flex-col gap-3 sm:flex-row">
@@ -1415,7 +1921,7 @@ export default function OrderBuilder({
                     type="button"
                     disabled={busy}
                     onClick={() => handleCreateOrder("whatsapp")}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-charcoal/25 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-charcoal hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rosegold-dark"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#1C1917]/25 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <MessageCircle className="h-4 w-4" aria-hidden />
                     Order via WhatsApp
@@ -1423,103 +1929,53 @@ export default function OrderBuilder({
                 </div>
               </div>
             ) : (
-              <div className="mt-6 border border-charcoal/15 bg-cream p-5">
+              <div className="mt-6 rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC] p-5">
                 <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-gold-dark" aria-hidden />
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#9E7B34]" aria-hidden />
                   <div>
-                    <p className="text-sm font-semibold text-charcoal">
+                    <p className="text-sm font-semibold text-[#1C1917]">
                       Quick sign-in to pay 75% advance ({inr(split!.advance)})
                     </p>
-                    <p className="mt-1 text-xs text-charcoal-muted">
-                      Your 4 photos and order details are saved automatically. Verify via Email OTP right here or use Google Sign-In and return directly to this checkout step.
+                    <p className="mt-1 text-xs text-[#57534E]">
+                      Your order details and photos are saved automatically. Verify via Email OTP or Google right here, or submit as a WhatsApp guest below.
                     </p>
                   </div>
                 </div>
 
-                {/* Inline Email OTP flow */}
-                <div className="mt-4 border-t border-charcoal/10 pt-4">
-                  {otpError && (
-                    <p className="mb-3 border-l-2 border-red-700 bg-red-50 px-3 py-2 text-xs text-red-800">
-                      {otpError}
-                    </p>
-                  )}
-                  {otpMessage && (
-                    <p className="mb-3 border-l-2 border-emerald-700 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-                      {otpMessage}
-                    </p>
-                  )}
-
-                  {!otpSent ? (
-                    <div className="flex flex-col gap-2.5 sm:flex-row">
-                      <input
-                        type="email"
-                        value={otpEmail}
-                        onChange={(e) => setOtpEmail(e.target.value)}
-                        placeholder="Enter email for 6-digit OTP"
-                        className="min-h-[44px] flex-1 border border-charcoal/20 bg-white px-3.5 text-sm text-charcoal placeholder:text-charcoal-muted/60 focus:border-charcoal focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        disabled={otpBusy}
-                        onClick={handleRequestInlineOtp}
-                        className="min-h-[44px] shrink-0 rounded-full bg-charcoal px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-cream transition hover:bg-black disabled:opacity-50"
-                      >
-                        {otpBusy ? "Sending..." : "Send Email OTP"}
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-2.5 sm:flex-row">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={6}
-                        value={otpCode}
-                        onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                        placeholder="Enter 6-digit OTP"
-                        className="min-h-[44px] flex-1 border border-charcoal/20 bg-white px-3.5 text-sm tracking-widest text-charcoal placeholder:text-charcoal-muted/60 focus:border-charcoal focus:outline-none"
-                      />
-                      <button
-                        type="button"
-                        disabled={otpBusy}
-                        onClick={handleVerifyInlineOtp}
-                        className="min-h-[44px] shrink-0 rounded-full bg-charcoal px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-cream transition hover:bg-black disabled:opacity-50"
-                      >
-                        {otpBusy ? "Verifying..." : "Verify & Pay"}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={otpBusy}
-                        onClick={() => {
-                          setOtpSent(false);
-                          setOtpCode("");
-                          setOtpError("");
-                        }}
-                        className="min-h-[44px] px-3 text-xs font-semibold text-charcoal-muted underline"
-                      >
-                        Change email
-                      </button>
-                    </div>
-                  )}
+                {/* Inline Email OTP + Google flow */}
+                <div className="mt-4 border-t border-[#1C1917]/10 pt-4">
+                  <InlineAuthPanel
+                    idPrefix="step5"
+                    otpEmail={otpEmail}
+                    onChangeOtpEmail={setOtpEmail}
+                    otpCode={otpCode}
+                    onChangeOtpCode={setOtpCode}
+                    otpSent={otpSent}
+                    onResetOtp={() => {
+                      setOtpSent(false);
+                      setOtpCode("");
+                      setOtpError("");
+                    }}
+                    otpBusy={otpBusy}
+                    googleBusy={googleBusy}
+                    otpMessage={otpMessage}
+                    otpError={otpError}
+                    verifyLabel="Verify & Pay"
+                    onGoogleSignIn={() => void handleGoogleSignIn()}
+                    onRequestOtp={() => void handleRequestInlineOtp()}
+                    onVerifyOtp={() => void handleVerifyInlineOtp()}
+                  />
                 </div>
 
-                <div className="mt-4 flex flex-col gap-3 border-t border-charcoal/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                  <Link
-                    href={`/auth?next=${encodeURIComponent("/order?resume=1#order-builder")}`}
-                    onClick={() => {
-                      void persistCurrentDraft();
-                    }}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-charcoal px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-cream transition hover:bg-black"
-                  >
-                    Sign in via Email OTP or Google to Pay
-                  </Link>
+                <div className="mt-4 border-t border-[#1C1917]/10 pt-4">
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => handleCreateOrder("whatsapp")}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-charcoal/25 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-charcoal hover:border-charcoal"
+                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#1C1917]/25 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <MessageCircle className="h-4 w-4" aria-hidden />
-                    Send on WhatsApp as Guest
+                    {busy ? "Submitting guest order..." : "Send on WhatsApp as Guest"}
                   </button>
                 </div>
               </div>
@@ -1530,7 +1986,7 @@ export default function OrderBuilder({
                 type="button"
                 disabled={busy}
                 onClick={() => handleCreateOrder("whatsapp")}
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-charcoal px-7 py-3.5 text-sm font-semibold uppercase tracking-[0.14em] text-cream transition hover:bg-black disabled:opacity-50"
+                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-[#1C1917] px-7 py-3.5 text-sm font-semibold uppercase tracking-[0.14em] text-[#FAF5EC] transition hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden />
                 {busy ? "Creating quote request..." : "Save & Confirm on WhatsApp"}
@@ -1539,7 +1995,16 @@ export default function OrderBuilder({
                 href={whatsappOrderLink(waSummary())}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-[44px] w-full items-center justify-center text-xs font-semibold text-rosegold-dark underline"
+                onClick={(e) => {
+                  if (!acceptedTerms) {
+                    e.preventDefault();
+                    const msg =
+                      "Please accept the DIKOR Terms & Conditions and Return & Refund Policy before placing your order.";
+                    setTermsError(msg);
+                    setError(msg);
+                  }
+                }}
+                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center text-xs font-semibold text-[#96555F] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
               >
                 Or open WhatsApp directly with pre-filled summary
               </a>
@@ -1550,7 +2015,7 @@ export default function OrderBuilder({
             <button
               type="button"
               onClick={() => setStep(4)}
-              className="min-h-[44px] px-4 text-sm text-charcoal-muted underline"
+              className="min-h-[44px] cursor-pointer px-4 text-sm text-[#57534E] underline hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
             >
               Edit details
             </button>

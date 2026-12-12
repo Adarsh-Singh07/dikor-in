@@ -554,14 +554,14 @@ export default function AdminDashboardView({
             const waUrl = buildAdminWhatsAppUrl(o);
             const isDeleting = confirmDeleteOrderId === o.id;
             return (
-              <div key={o.id} className="rounded-sm border border-charcoal/15 bg-white p-5 space-y-4">
+              <div key={o.id} className="min-w-0 space-y-4 rounded-sm border border-charcoal/15 bg-white p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-gold-dark">
                       #{o.id} · {o.category} · via {o.source || "web"}
                     </p>
-                    <h3 className="mt-0.5 font-display text-xl font-bold text-charcoal">{o.title}</h3>
-                    <p className="text-xs text-charcoal-muted">
+                    <h3 className="mt-0.5 break-words font-display text-xl font-bold text-charcoal">{o.title}</h3>
+                    <p className="break-words text-xs text-charcoal-muted">
                       {o.customerName} ({o.customerPhone || o.customerEmail || "Guest"})
                     </p>
                   </div>
@@ -569,25 +569,25 @@ export default function AdminDashboardView({
                 </div>
 
                 {reason && (
-                  <p className="rounded-sm border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
+                  <p className="rounded-sm border border-[#C9A227]/45 bg-[#F9F3E4] px-3 py-2 text-xs font-semibold text-[#6D5218]">
                     Action: {reason}
                   </p>
                 )}
 
-                <div className="grid grid-cols-3 gap-2 rounded-sm bg-cream p-3 text-xs">
-                  <div>
+                <div className="grid grid-cols-3 gap-2 rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-3 text-xs">
+                  <div className="min-w-0">
                     <span className="block text-[10px] uppercase text-charcoal-muted">Total</span>
-                    <strong>{o.totalPrice ? inr(o.totalPrice) : "Quote"}</strong>
+                    <strong className="break-words">{o.totalPrice ? inr(o.totalPrice) : "Quote"}</strong>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="block text-[10px] uppercase text-charcoal-muted">Advance</span>
-                    <strong className={o.advancePaid ? "text-emerald-800" : "text-red-800"}>
+                    <strong className={o.advancePaid ? "text-[#1D4E32]" : "text-[#7D2B33]"}>
                       {o.advancePaid ? "Paid" : "Due"}
                     </strong>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="block text-[10px] uppercase text-charcoal-muted">Balance</span>
-                    <strong className={o.balancePaid ? "text-emerald-800" : "text-charcoal"}>
+                    <strong className={o.balancePaid ? "text-[#1D4E32]" : "text-charcoal"}>
                       {o.balancePaid ? "Paid" : "Due"}
                     </strong>
                   </div>
@@ -598,27 +598,27 @@ export default function AdminDashboardView({
                     href={waUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-sm bg-[#1D4E32] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#163C26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                   >
                     WhatsApp
                   </a>
                   <button
                     type="button"
                     onClick={() => openEmailModal(o)}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                   >
                     Email
                   </button>
                   <Link
                     href={`/invoice/${o.id}`}
                     target="_blank"
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gold-dark px-4 py-2 text-xs font-bold text-charcoal hover:bg-cream"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-gold-dark px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                   >
                     Invoice
                   </Link>
                   <Link
                     href={`/admin/orders/${o.id}`}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-charcoal px-4 py-2 text-xs font-bold text-cream hover:bg-black"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-sm bg-[#1C1917] px-4 py-2 text-xs font-bold text-[#FAF5EC] transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                   >
                     Manage
                   </Link>
@@ -626,7 +626,7 @@ export default function AdminDashboardView({
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteOrderId(o.id)}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-red-300 bg-red-50 px-4 py-2 text-xs font-bold text-red-800 hover:bg-red-100"
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-2 text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                     >
                       Delete
                     </button>
@@ -636,14 +636,14 @@ export default function AdminDashboardView({
                         type="button"
                         disabled={busy}
                         onClick={() => handleDeleteOrder(o.id)}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-red-700 px-4 py-2 text-xs font-bold text-white"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-sm bg-[#7D2B33] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#622026] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         Confirm Delete
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteOrderId(null)}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-charcoal/20 px-4 py-2 text-xs font-bold text-charcoal"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
                       >
                         Cancel
                       </button>
@@ -658,7 +658,7 @@ export default function AdminDashboardView({
         {/* Desktop Table (lg+) */}
         <div className="hidden overflow-x-auto rounded-sm border border-charcoal/15 bg-white lg:block">
           <table className="w-full min-w-[960px] text-left text-xs">
-            <thead className="border-b border-charcoal/10 bg-cream-dark/50 text-[11px] uppercase tracking-wider text-charcoal-muted">
+            <thead className="border-b border-charcoal/10 bg-[#FAF7F2] text-[11px] uppercase tracking-wider text-charcoal-muted">
               <tr>
                 <th className="px-4 py-3.5">Order &amp; Subject</th>
                 <th className="px-4 py-3.5">Client &amp; Source</th>
@@ -674,14 +674,14 @@ export default function AdminDashboardView({
                 const waUrl = buildAdminWhatsAppUrl(o);
                 const isDeleting = confirmDeleteOrderId === o.id;
                 return (
-                  <tr key={o.id} className="hover:bg-cream/40">
+                  <tr key={o.id} className="hover:bg-[#FAF7F2]/60">
                     <td className="px-4 py-4">
                       <p className="text-sm font-bold text-charcoal">{o.title}</p>
                       <p className="text-[11px] text-charcoal-muted">
                         #{o.id} · {o.size} · {new Date(o.createdAt).toLocaleDateString("en-IN")}
                       </p>
                       {reason && (
-                        <p className="mt-1 inline-block rounded-sm bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 border border-amber-200">
+                        <p className="mt-1 inline-block rounded-sm border border-[#C9A227]/45 bg-[#F9F3E4] px-2 py-0.5 text-[11px] font-semibold text-[#6D5218]">
                           {reason}
                         </p>
                       )}
@@ -691,7 +691,7 @@ export default function AdminDashboardView({
                       <p className="text-[11px] text-charcoal-muted">
                         {o.customerPhone || o.customerEmail || "Guest"}
                       </p>
-                      <span className="mt-1 inline-block rounded-full border border-charcoal/15 bg-cream px-2 py-0.5 text-[10px] uppercase tracking-wider text-charcoal-soft">
+                      <span className="mt-1 inline-block rounded-sm border border-charcoal/15 bg-[#FAF7F2] px-2 py-0.5 text-[10px] uppercase tracking-wider text-charcoal-soft">
                         via {o.source || "web"}
                       </span>
                     </td>
@@ -702,15 +702,15 @@ export default function AdminDashboardView({
                       <p className="text-[11px] text-charcoal-muted">
                         Adv:{" "}
                         {o.advancePaid ? (
-                          <span className="font-bold text-emerald-800">Paid ({inr(o.advanceAmount)})</span>
+                          <span className="font-bold text-[#1D4E32]">Paid ({inr(o.advanceAmount)})</span>
                         ) : (
-                          <span className="font-semibold text-red-800">Due ({inr(o.advanceAmount)})</span>
+                          <span className="font-semibold text-[#7D2B33]">Due ({inr(o.advanceAmount)})</span>
                         )}
                       </p>
                       <p className="text-[11px] text-charcoal-muted">
                         Bal:{" "}
                         {o.balancePaid ? (
-                          <span className="font-bold text-emerald-800">Paid ({inr(o.balanceAmount)})</span>
+                          <span className="font-bold text-[#1D4E32]">Paid ({inr(o.balanceAmount)})</span>
                         ) : (
                           <span>Due ({inr(o.balanceAmount)})</span>
                         )}
@@ -726,7 +726,7 @@ export default function AdminDashboardView({
                             type="button"
                             disabled={busy}
                             onClick={() => handleUpdateStatus(o.id, "advance_paid")}
-                            className="min-h-[44px] rounded-sm bg-emerald-100 px-3 py-1.5 text-[11px] font-bold text-emerald-900 hover:bg-emerald-200"
+                            className="min-h-[44px] rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-3 py-1.5 text-[11px] font-bold text-[#1D4E32] transition-colors hover:bg-[#E1ECE3] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Mark Adv Paid
                           </button>
@@ -736,7 +736,7 @@ export default function AdminDashboardView({
                             type="button"
                             disabled={busy}
                             onClick={() => handleUpdateStatus(o.id, "in_production")}
-                            className="min-h-[44px] rounded-sm bg-amber-100 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-200"
+                            className="min-h-[44px] rounded-sm border border-[#C9A227]/45 bg-[#F9F3E4] px-3 py-1.5 text-[11px] font-bold text-[#6D5218] transition-colors hover:bg-[#F1E6CC] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Start PLA Print
                           </button>
@@ -746,7 +746,7 @@ export default function AdminDashboardView({
                             type="button"
                             disabled={busy}
                             onClick={() => handleUpdateStatus(o.id, "approved")}
-                            className="min-h-[44px] rounded-sm bg-green-100 px-3 py-1.5 text-[11px] font-bold text-green-900 hover:bg-green-200"
+                            className="min-h-[44px] rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-3 py-1.5 text-[11px] font-bold text-[#1D4E32] transition-colors hover:bg-[#E1ECE3] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Mark Approved
                           </button>
@@ -756,7 +756,7 @@ export default function AdminDashboardView({
                             type="button"
                             disabled={busy}
                             onClick={() => handleUpdateStatus(o.id, "balance_paid")}
-                            className="min-h-[44px] rounded-sm bg-cream-dark px-3 py-1.5 text-[11px] font-bold text-gold-dark hover:bg-gold/30"
+                            className="min-h-[44px] rounded-sm border border-[#C9A227]/45 bg-[#FAF7F2] px-3 py-1.5 text-[11px] font-bold text-gold-dark transition-colors hover:bg-[#F9F3E4] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Mark Balance Paid
                           </button>
@@ -766,7 +766,7 @@ export default function AdminDashboardView({
                             type="button"
                             disabled={busy}
                             onClick={() => handleUpdateStatus(o.id, "shipped")}
-                            className="min-h-[44px] rounded-sm bg-sky-100 px-3 py-1.5 text-[11px] font-bold text-sky-900 hover:bg-sky-200"
+                            className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-3 py-1.5 text-[11px] font-bold text-charcoal transition-colors hover:bg-cream-dark disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Mark Shipped
                           </button>
@@ -776,7 +776,7 @@ export default function AdminDashboardView({
                             type="button"
                             disabled={busy}
                             onClick={() => handleUpdateStatus(o.id, "delivered")}
-                            className="min-h-[44px] rounded-sm bg-charcoal px-3 py-1.5 text-[11px] font-bold text-cream hover:bg-black"
+                            className="min-h-[44px] rounded-sm bg-[#1C1917] px-3 py-1.5 text-[11px] font-bold text-[#FAF5EC] transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Mark Delivered
                           </button>
@@ -789,27 +789,27 @@ export default function AdminDashboardView({
                           href={waUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex min-h-[44px] items-center rounded-full bg-emerald-700 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-800"
+                          className="inline-flex min-h-[44px] items-center rounded-sm bg-[#1D4E32] px-3.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-[#163C26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                         >
                           WhatsApp
                         </a>
                         <button
                           type="button"
                           onClick={() => openEmailModal(o)}
-                          className="inline-flex min-h-[44px] items-center rounded-full border border-charcoal/20 bg-white px-3.5 py-1.5 text-[11px] font-bold text-charcoal hover:border-charcoal"
+                          className="inline-flex min-h-[44px] items-center rounded-sm border border-charcoal/20 bg-white px-3.5 py-1.5 text-[11px] font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                         >
                           Email
                         </button>
                         <Link
                           href={`/invoice/${o.id}`}
                           target="_blank"
-                          className="inline-flex min-h-[44px] items-center rounded-full border border-gold-dark px-3.5 py-1.5 text-[11px] font-bold text-charcoal hover:bg-cream"
+                          className="inline-flex min-h-[44px] items-center rounded-sm border border-gold-dark px-3.5 py-1.5 text-[11px] font-bold text-charcoal transition-colors hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                         >
                           Invoice
                         </Link>
                         <Link
                           href={`/admin/orders/${o.id}`}
-                          className="inline-flex min-h-[44px] items-center rounded-full bg-charcoal px-3.5 py-1.5 text-[11px] font-bold text-cream hover:bg-black"
+                          className="inline-flex min-h-[44px] items-center rounded-sm bg-[#1C1917] px-3.5 py-1.5 text-[11px] font-bold text-[#FAF5EC] transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                         >
                           Manage
                         </Link>
@@ -817,7 +817,7 @@ export default function AdminDashboardView({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteOrderId(o.id)}
-                            className="inline-flex min-h-[44px] items-center rounded-full border border-red-300 bg-red-50 px-3.5 py-1.5 text-[11px] font-bold text-red-800 hover:bg-red-100"
+                            className="inline-flex min-h-[44px] items-center rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-3.5 py-1.5 text-[11px] font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                           >
                             Delete
                           </button>
@@ -827,14 +827,14 @@ export default function AdminDashboardView({
                               type="button"
                               disabled={busy}
                               onClick={() => handleDeleteOrder(o.id)}
-                              className="inline-flex min-h-[44px] items-center rounded-full bg-red-700 px-3.5 py-1.5 text-[11px] font-bold text-white"
+                              className="inline-flex min-h-[44px] items-center rounded-sm bg-[#7D2B33] px-3.5 py-1.5 text-[11px] font-bold text-white transition-colors hover:bg-[#622026] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               Confirm
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteOrderId(null)}
-                              className="inline-flex min-h-[44px] items-center rounded-full border border-charcoal/20 px-3 py-1.5 text-[11px] font-bold text-charcoal"
+                              className="inline-flex min-h-[44px] items-center rounded-sm border border-charcoal/20 bg-white px-3 py-1.5 text-[11px] font-bold text-charcoal hover:border-charcoal"
                             >
                               Cancel
                             </button>
@@ -889,10 +889,10 @@ export default function AdminDashboardView({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(t.key)}
-                className={`inline-flex min-h-[44px] items-center rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+                className={`inline-flex min-h-[44px] items-center rounded-sm border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 ${
                   active
-                    ? "border-charcoal bg-charcoal text-cream"
-                    : "border-charcoal/15 bg-white text-charcoal-soft hover:border-rosegold"
+                    ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
+                    : "border-charcoal/15 bg-white text-charcoal-soft hover:border-rosegold-dark hover:text-charcoal"
                 }`}
               >
                 {t.label}
@@ -905,13 +905,13 @@ export default function AdminDashboardView({
       {notice && (
         <div
           role="status"
-          className="flex items-center justify-between gap-4 rounded-sm border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900"
+          className="flex items-center justify-between gap-4 rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-4 py-3 text-sm font-semibold text-[#1D4E32]"
         >
           <span>{notice}</span>
           <button
             type="button"
             onClick={() => setNotice("")}
-            className="min-h-[44px] px-2 text-xs uppercase tracking-wider underline"
+            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs uppercase tracking-wider text-[#1D4E32] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Dismiss
           </button>
@@ -921,13 +921,13 @@ export default function AdminDashboardView({
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-4 rounded-sm border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900"
+          className="flex items-center justify-between gap-4 rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-3 text-sm font-semibold text-[#7D2B33]"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setError("")}
-            className="min-h-[44px] px-2 text-xs uppercase tracking-wider underline"
+            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs uppercase tracking-wider text-[#7D2B33] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Dismiss
           </button>
@@ -936,24 +936,24 @@ export default function AdminDashboardView({
 
       {/* KPI Stats Strip */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <div className="rounded-sm border border-charcoal/10 bg-white p-5">
+        <div className="rounded-sm border border-charcoal/10 bg-white p-4 sm:p-5">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-charcoal-muted">Needs Action</p>
-          <p className="mt-1 font-display text-3xl font-bold text-rosegold-dark">{needsActionOrders.length}</p>
+          <p className="mt-1 font-display text-2xl font-bold text-rosegold-dark sm:text-3xl">{needsActionOrders.length}</p>
           <p className="mt-1 text-[11px] text-charcoal-muted">Unpaid, review, revisions, ready to ship</p>
         </div>
-        <div className="rounded-sm border border-charcoal/10 bg-white p-5">
+        <div className="rounded-sm border border-charcoal/10 bg-white p-4 sm:p-5">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-charcoal-muted">Advance Collected</p>
-          <p className="mt-1 font-display text-3xl font-bold text-gold-dark">{inr(advanceCollected)}</p>
+          <p className="mt-1 font-display text-2xl font-bold text-gold-dark sm:text-3xl">{inr(advanceCollected)}</p>
           <p className="mt-1 text-[11px] text-charcoal-muted">Gross pipeline: {inr(totalRevenue)}</p>
         </div>
-        <div className="rounded-sm border border-charcoal/10 bg-white p-5">
+        <div className="rounded-sm border border-charcoal/10 bg-white p-4 sm:p-5">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-charcoal-muted">In PLA Studio</p>
-          <p className="mt-1 font-display text-3xl font-bold text-amber-800">{inProductionCount}</p>
+          <p className="mt-1 font-display text-2xl font-bold text-[#6D5218] sm:text-3xl">{inProductionCount}</p>
           <p className="mt-1 text-[11px] text-charcoal-muted">8-day crafting queue</p>
         </div>
-        <div className="rounded-sm border border-charcoal/10 bg-white p-5">
+        <div className="rounded-sm border border-charcoal/10 bg-white p-4 sm:p-5">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-charcoal-muted">Retention Queue</p>
-          <p className="mt-1 font-display text-3xl font-bold text-charcoal">
+          <p className="mt-1 font-display text-2xl font-bold text-charcoal sm:text-3xl">
             {expiredVideos.length + purgeablePhotos.length}
           </p>
           <p className="mt-1 text-[11px] text-charcoal-muted">
@@ -988,7 +988,7 @@ export default function AdminDashboardView({
               placeholder="Search order ID, pet name, customer, email, phone, or city..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="min-h-[44px] w-full rounded-sm border border-charcoal/20 px-4 py-2 text-xs text-charcoal focus:border-rosegold focus:outline-none sm:max-w-md"
+              className="min-h-[44px] w-full rounded-sm border border-charcoal/20 px-4 py-2 text-xs text-charcoal focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-gold/30 sm:max-w-md"
             />
             <div className="flex flex-wrap items-center gap-1.5">
               {[
@@ -1008,10 +1008,10 @@ export default function AdminDashboardView({
                   key={st}
                   type="button"
                   onClick={() => setStatusFilter(st)}
-                  className={`min-h-[44px] rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors ${
+                  className={`min-h-[44px] rounded-sm border px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark ${
                     statusFilter === st
-                      ? "bg-charcoal text-cream"
-                      : "bg-cream text-charcoal-soft hover:bg-cream-dark"
+                      ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
+                      : "border-charcoal/15 bg-[#FAF7F2] text-charcoal-soft hover:border-charcoal/40 hover:text-charcoal"
                   }`}
                 >
                   {st === "all" ? "All" : STATUS_LABELS[st as OrderStatus] || st}
@@ -1041,35 +1041,35 @@ export default function AdminDashboardView({
             <button
               type="button"
               onClick={() => applyManualPreset("Dogs", "5in")}
-              className="min-h-[44px] rounded-full border border-charcoal/20 bg-cream px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+              className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
             >
               Dog 5-inch (₹2,600)
             </button>
             <button
               type="button"
               onClick={() => applyManualPreset("Dogs", "6in")}
-              className="min-h-[44px] rounded-full border border-charcoal/20 bg-cream px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+              className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
             >
               Dog 6-inch (₹3,300)
             </button>
             <button
               type="button"
               onClick={() => applyManualPreset("Cats", "5in")}
-              className="min-h-[44px] rounded-full border border-charcoal/20 bg-cream px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+              className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
             >
               Cat 5-inch (₹2,600)
             </button>
             <button
               type="button"
               onClick={() => applyManualPreset("Cats", "6in")}
-              className="min-h-[44px] rounded-full border border-charcoal/20 bg-cream px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+              className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
             >
               Cat 6-inch (₹3,300)
             </button>
             <button
               type="button"
               onClick={() => applyManualPreset("Gifting")}
-              className="min-h-[44px] rounded-full border border-charcoal/20 bg-cream px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+              className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
             >
               Custom Gifting / Base
             </button>
@@ -1214,15 +1214,16 @@ export default function AdminDashboardView({
           </form>
 
           {createdOrderLink && (
-            <div className="mt-6 rounded-sm border border-gold/40 bg-cream-dark/60 p-5">
-              <p className="text-xs font-bold text-charcoal">
+            <div className="mt-6 rounded-sm border border-[#C9A227]/45 bg-[#FAF7F2] p-5">
+              <label htmlFor="manual-created-order-link" className="block text-xs font-bold text-charcoal">
                 Order #{createdOrderMeta?.id} Customer Tracking &amp; Payment Link:
-              </p>
+              </label>
               <input
+                id="manual-created-order-link"
                 type="text"
                 readOnly
                 value={createdOrderLink}
-                className="mt-2 min-h-[44px] w-full rounded-sm border border-charcoal/20 bg-white px-3 py-2 font-mono text-xs select-all"
+                className="mt-2 min-h-[44px] w-full rounded-sm border border-charcoal/20 bg-white px-3 py-2 text-xs text-charcoal select-all focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-gold/30"
               />
               <div className="mt-3 flex flex-wrap gap-2.5">
                 <a
@@ -1235,7 +1236,7 @@ export default function AdminDashboardView({
                   })()}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-[44px] items-center rounded-full bg-emerald-700 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                  className="inline-flex min-h-[44px] items-center rounded-sm bg-[#1D4E32] px-5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#163C26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                 >
                   Send on WhatsApp
                 </a>
@@ -1245,7 +1246,7 @@ export default function AdminDashboardView({
                     navigator.clipboard.writeText(createdOrderLink);
                     setCopiedLink(true);
                   }}
-                  className="inline-flex min-h-[44px] items-center rounded-full border border-charcoal/20 bg-white px-5 py-2 text-xs font-semibold text-charcoal hover:bg-cream"
+                  className="inline-flex min-h-[44px] items-center rounded-sm border border-charcoal/20 bg-white px-5 py-2 text-xs font-semibold text-charcoal transition-colors hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                 >
                   {copiedLink ? "Link Copied" : "Copy Link"}
                 </button>
@@ -1384,6 +1385,7 @@ export default function AdminDashboardView({
                       <input
                         type="text"
                         value={sz.label}
+                        aria-label={`New size option ${idx + 1} label`}
                         onChange={(e) =>
                           setNewProdSizes((prev) =>
                             prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
@@ -1395,6 +1397,7 @@ export default function AdminDashboardView({
                       <input
                         type="number"
                         value={sz.price ?? ""}
+                        aria-label={`New size option ${idx + 1} price in INR`}
                         onChange={(e) =>
                           setNewProdSizes((prev) =>
                             prev.map((item, i) =>
@@ -1404,13 +1407,13 @@ export default function AdminDashboardView({
                             )
                           )
                         }
-                        placeholder="Price INR (blank = WhatsApp)"
+                        placeholder="Price (INR)"
                         className={`${inputCls} min-h-[44px] text-xs`}
                       />
                       <button
                         type="button"
                         onClick={() => setNewProdSizes((prev) => prev.filter((_, i) => i !== idx))}
-                        className="min-h-[44px] rounded-sm border border-red-300 bg-red-50 px-3 text-xs font-bold text-red-800"
+                        className="min-h-[44px] rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-3 text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF]"
                       >
                         Remove Size
                       </button>
@@ -1447,10 +1450,10 @@ export default function AdminDashboardView({
                       <button
                         type="button"
                         onClick={() => updateDraft(p.id, { isActive: !draft.isActive })}
-                        className={`min-h-[44px] rounded-full border px-4 py-1.5 text-xs font-bold ${
+                        className={`min-h-[44px] rounded-sm border px-4 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark ${
                           draft.isActive
-                            ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                            : "border-charcoal/20 bg-white text-charcoal-muted"
+                            ? "border-[#1D4E32]/25 bg-[#EFF5F0] text-[#1D4E32] hover:bg-[#E1ECE3]"
+                            : "border-charcoal/20 bg-white text-charcoal-muted hover:border-charcoal"
                         }`}
                       >
                         {draft.isActive ? "Active (Click to Pause)" : "Inactive (Click to Activate)"}
@@ -1544,17 +1547,20 @@ export default function AdminDashboardView({
                           <input
                             type="text"
                             value={sz.label}
+                            placeholder="Size label"
+                            aria-label={`${draft.title || p.title} size ${idx + 1} label`}
                             onChange={(e) => {
                               const next = [...(draft.sizes || [])];
                               next[idx] = { ...sz, label: e.target.value };
                               updateDraft(p.id, { sizes: next });
                             }}
-                            className="col-span-6 min-h-[44px] rounded-sm border border-charcoal/20 bg-white px-2.5 py-1.5 text-xs"
+                            className="col-span-12 min-h-[44px] rounded-sm border border-charcoal/20 bg-white px-2.5 py-1.5 text-xs text-charcoal focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-gold/30 sm:col-span-6"
                           />
                           <input
                             type="number"
                             value={sz.price ?? ""}
-                            placeholder="WhatsApp"
+                            placeholder="Price (INR)"
+                            aria-label={`${draft.title || p.title} ${sz.label || `size ${idx + 1}`} price in INR`}
                             onChange={(e) => {
                               const next = [...(draft.sizes || [])];
                               next[idx] = {
@@ -1563,7 +1569,7 @@ export default function AdminDashboardView({
                               };
                               updateDraft(p.id, { sizes: next });
                             }}
-                            className="col-span-4 min-h-[44px] rounded-sm border border-charcoal/20 bg-white px-2.5 py-1.5 text-xs font-bold"
+                            className="col-span-8 min-h-[44px] rounded-sm border border-charcoal/20 bg-white px-2.5 py-1.5 text-xs font-bold text-charcoal focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-gold/30 sm:col-span-4"
                           />
                           <button
                             type="button"
@@ -1571,7 +1577,7 @@ export default function AdminDashboardView({
                               const next = (draft.sizes || []).filter((_, i) => i !== idx);
                               updateDraft(p.id, { sizes: next });
                             }}
-                            className="col-span-2 min-h-[44px] rounded-sm border border-red-200 bg-red-50 text-xs font-bold text-red-800"
+                            className="col-span-4 min-h-[44px] rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark sm:col-span-2"
                             aria-label={`Remove ${sz.label}`}
                           >
                             Del
@@ -1594,24 +1600,24 @@ export default function AdminDashboardView({
                         <button
                           type="button"
                           onClick={() => setConfirmArchiveProductId(p.id)}
-                          className="min-h-[44px] rounded-full border border-red-300 bg-red-50 px-4 py-2 text-xs font-bold text-red-800 hover:bg-red-100"
+                          className="min-h-[44px] rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-2 text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                         >
                           Archive Product
                         </button>
                       ) : (
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
                             disabled={busy}
                             onClick={() => handleArchiveProduct(p.id)}
-                            className="min-h-[44px] rounded-full bg-red-700 px-4 py-2 text-xs font-bold text-white"
+                            className="min-h-[44px] rounded-sm bg-[#7D2B33] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#622026] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             Confirm Archive
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmArchiveProductId(null)}
-                            className="min-h-[44px] rounded-full border border-charcoal/20 px-4 py-2 text-xs font-bold text-charcoal"
+                            className="min-h-[44px] rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
                           >
                             Cancel
                           </button>
@@ -1652,19 +1658,19 @@ export default function AdminDashboardView({
                       ? Math.min(100, Math.round((slot.info.usedBytes / slot.info.limitBytes) * 100))
                       : 0;
                   return (
-                    <div key={slot.label} className="rounded-sm border border-charcoal/15 bg-cream/50 p-4">
+                    <div key={slot.label} className="rounded-sm border border-charcoal/15 bg-[#FAF7F2] p-4">
                       <div className="flex items-center justify-between text-xs font-bold text-charcoal">
                         <span>{slot.label}</span>
                         <span
                           className={
-                            slot.info.configured ? "text-emerald-800" : "text-charcoal-muted"
+                            slot.info.configured ? "text-[#1D4E32]" : "text-charcoal-muted"
                           }
                         >
                           {slot.info.configured ? (slot.info.available ? "Configured & Available" : "Quota Full") : "Not Configured"}
                         </span>
                       </div>
-                      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-charcoal/10">
-                        <div className="h-full bg-charcoal" style={{ width: `${pct}%` }} />
+                      <div className="mt-2 h-2 w-full overflow-hidden rounded-sm bg-charcoal/10">
+                        <div className="h-full bg-[#1C1917]" style={{ width: `${pct}%` }} />
                       </div>
                       <div className="mt-2 flex justify-between text-xs text-charcoal-muted">
                         <span>
@@ -1677,7 +1683,7 @@ export default function AdminDashboardView({
                 })}
               </div>
             ) : (
-              <p className="mt-4 rounded-sm bg-cream p-4 text-xs text-charcoal-muted">
+              <p className="mt-4 rounded-sm bg-[#FAF7F2] p-4 text-xs text-charcoal-muted">
                 Live storage usage metrics unavailable in offline cache mode.
               </p>
             )}
@@ -1704,7 +1710,7 @@ export default function AdminDashboardView({
             </div>
 
             {expiredVideos.length === 0 ? (
-              <p className="mt-4 rounded-sm bg-cream p-4 text-xs text-charcoal-muted">
+              <p className="mt-4 rounded-sm bg-[#FAF7F2] p-4 text-xs text-charcoal-muted">
                 No expired proof videos waiting for cleanup right now.
               </p>
             ) : (
@@ -1721,7 +1727,7 @@ export default function AdminDashboardView({
                     </div>
                     <Link
                       href={`/admin/orders/${o.id}`}
-                      className="inline-flex min-h-[44px] items-center rounded-full border border-charcoal/20 px-4 py-2 font-bold text-charcoal"
+                      className="inline-flex min-h-[44px] items-center rounded-sm border border-charcoal/20 bg-white px-4 py-2 font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                     >
                       Inspect Order
                     </Link>
@@ -1741,7 +1747,7 @@ export default function AdminDashboardView({
             </p>
 
             {purgeablePhotos.length === 0 ? (
-              <p className="mt-4 rounded-sm bg-cream p-4 text-xs text-charcoal-muted">
+              <p className="mt-4 rounded-sm bg-[#FAF7F2] p-4 text-xs text-charcoal-muted">
                 No orders older than 30 days currently hold extra reference photos.
               </p>
             ) : (
@@ -1764,7 +1770,7 @@ export default function AdminDashboardView({
                           <button
                             type="button"
                             onClick={() => setConfirmPurgeOrderId(o.id)}
-                            className="min-h-[44px] rounded-full border border-rosegold bg-blush px-4 py-2 font-bold text-rosegold-dark hover:bg-rosegold hover:text-white"
+                            className="min-h-[44px] rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-2 font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                           >
                             Notify &amp; Purge Extra Photos
                           </button>
@@ -1774,14 +1780,14 @@ export default function AdminDashboardView({
                               type="button"
                               disabled={busy}
                               onClick={() => handlePurgeOrderPhotos(o.id)}
-                              className="min-h-[44px] rounded-full bg-red-700 px-4 py-2 font-bold text-white"
+                              className="min-h-[44px] rounded-sm bg-[#7D2B33] px-4 py-2 font-bold text-white transition-colors hover:bg-[#622026] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               Confirm Purge (Keep Main Photo)
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmPurgeOrderId(null)}
-                              className="min-h-[44px] rounded-full border border-charcoal/20 px-4 py-2 font-bold text-charcoal"
+                              className="min-h-[44px] rounded-sm border border-charcoal/20 bg-white px-4 py-2 font-bold text-charcoal hover:border-charcoal"
                             >
                               Cancel
                             </button>
@@ -1819,14 +1825,14 @@ export default function AdminDashboardView({
               <button
                 type="button"
                 onClick={() => setEmailModalOrder(null)}
-                className="min-h-[44px] rounded-sm px-3 text-xs font-bold uppercase tracking-wider text-charcoal-muted hover:text-charcoal"
+                className="min-h-[44px] rounded-sm px-3 text-xs font-bold uppercase tracking-wider text-charcoal-muted hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
               >
                 Close
               </button>
             </div>
 
             {emailModalError && (
-              <p className="mt-4 rounded-sm border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-900">
+              <p className="mt-4 rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-3 py-2 text-xs font-semibold text-[#7D2B33]">
                 {emailModalError}
               </p>
             )}

@@ -122,13 +122,13 @@ export default function CustomerDashboardView({
   const firstName = (customerName || "Friend").split(" ")[0];
 
   return (
-    <div className="mx-auto max-w-7xl px-5 pb-28 pt-32 md:px-8">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-charcoal/10 pb-6">
-        <div>
+    <div className="mx-auto max-w-7xl px-4 pb-24 pt-28 sm:px-6 md:px-8 md:pb-28 md:pt-32">
+      <div className="mb-8 flex flex-col justify-between gap-4 border-b border-charcoal/10 pb-6 sm:flex-row sm:items-end">
+        <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rosegold-dark">
             My DIKOR Studio
           </p>
-          <h1 className="mt-2 font-display text-4xl text-charcoal md:text-5xl">
+          <h1 className="mt-2 font-display text-3xl text-charcoal sm:text-4xl md:text-5xl">
             Hello, {firstName}.
           </h1>
           <p className="mt-2 text-sm text-charcoal-muted">
@@ -137,7 +137,7 @@ export default function CustomerDashboardView({
         </div>
         <Link
           href="/order#order-builder"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-charcoal px-7 py-3 text-sm font-bold uppercase tracking-[0.14em] text-cream transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rosegold-dark focus-visible:ring-offset-2"
+          className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-sm bg-[#1C1917] px-7 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF5EC] transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 sm:w-auto"
         >
           + New Order
         </Link>
@@ -146,13 +146,13 @@ export default function CustomerDashboardView({
       {notice && (
         <div
           role="status"
-          className="mb-6 flex items-center justify-between gap-4 rounded-sm border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+          className="mb-6 flex items-center justify-between gap-4 rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-4 py-3 text-sm font-medium text-[#1D4E32]"
         >
           <span>{notice}</span>
           <button
             type="button"
             onClick={() => setNotice("")}
-            className="min-h-[44px] px-2 text-xs font-semibold uppercase tracking-wider text-emerald-800 underline"
+            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs font-semibold uppercase tracking-wider text-[#1D4E32] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Dismiss
           </button>
@@ -162,13 +162,13 @@ export default function CustomerDashboardView({
       {error && (
         <div
           role="alert"
-          className="mb-6 flex items-center justify-between gap-4 rounded-sm border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-900"
+          className="mb-6 flex items-center justify-between gap-4 rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-3 text-sm font-medium text-[#7D2B33]"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setError("")}
-            className="min-h-[44px] px-2 text-xs font-semibold uppercase tracking-wider text-red-800 underline"
+            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs font-semibold uppercase tracking-wider text-[#7D2B33] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Dismiss
           </button>
@@ -176,14 +176,14 @@ export default function CustomerDashboardView({
       )}
 
       {orders.length === 0 ? (
-        <div className="rounded-sm border border-dashed border-gold/50 bg-white/80 p-10 text-center md:p-14">
+        <div className="rounded-sm border border-dashed border-[#C9A227]/55 bg-[#FAF7F2] p-8 text-center sm:p-12 md:p-14">
           <h2 className="font-display text-3xl text-charcoal">No keepsakes yet</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-charcoal-muted">
             Upload 4 clear reference photos and our Jalandhar studio will craft your custom PLA miniature.
           </p>
           <Link
             href="/order#order-builder"
-            className="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-full bg-charcoal px-8 py-3 text-sm font-bold uppercase tracking-[0.14em] text-cream transition-colors hover:bg-black"
+            className="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-sm bg-[#1C1917] px-8 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF5EC] transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
           >
             Start Your First Keepsake
           </Link>
@@ -202,16 +202,18 @@ export default function CustomerDashboardView({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setTab(t.key)}
-                    className={`inline-flex min-h-[44px] items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+                    className={`inline-flex min-h-[44px] items-center gap-2 rounded-sm border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 ${
                       active
-                        ? "border-charcoal bg-charcoal text-cream"
-                        : "border-charcoal/15 bg-white text-charcoal-soft hover:border-rosegold hover:text-charcoal"
+                        ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
+                        : "border-charcoal/15 bg-white text-charcoal-soft hover:border-rosegold-dark hover:text-charcoal"
                     }`}
                   >
                     <span>{t.label}</span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] ${
-                        active ? "bg-cream/20 text-cream" : "bg-cream-dark text-charcoal"
+                      className={`rounded-sm px-2 py-0.5 text-[11px] ${
+                        active
+                          ? "bg-[#FAF5EC]/15 text-[#FAF5EC]"
+                          : "border border-charcoal/10 bg-[#FAF7F2] text-charcoal"
                       }`}
                     >
                       {t.count}
@@ -231,13 +233,13 @@ export default function CustomerDashboardView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search by order ID, pet name, or city..."
-                className="min-h-[44px] w-full rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-sm text-charcoal placeholder:text-charcoal-muted/70 focus:border-rosegold focus:outline-none focus:ring-2 focus:ring-rosegold/20"
+                className="min-h-[44px] w-full rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-sm text-charcoal placeholder:text-charcoal-muted/70 focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-gold/30"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  className="min-h-[44px] shrink-0 rounded-sm border border-charcoal/20 bg-white px-3 text-xs font-semibold text-charcoal-soft hover:bg-cream"
+                  className="min-h-[44px] shrink-0 rounded-sm border border-charcoal/20 bg-white px-3 text-xs font-semibold text-charcoal-soft hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                 >
                   Clear
                 </button>
@@ -285,6 +287,14 @@ export default function CustomerDashboardView({
                       : 0
                   : 0;
 
+                const actionCue = needsVideoReview
+                  ? "Next step: inspect and approve your 360° craft video"
+                  : needsBal
+                    ? "Next step: clear final 25% balance for insured dispatch"
+                    : needsAdv
+                      ? "Next step: pay 75% advance to begin studio sculpting"
+                      : null;
+
                 const origin = typeof window !== "undefined" ? window.location.origin : "https://dikor.in";
                 const orderTrackUrl = `${origin}/dashboard/orders/${o.id}?token=${o.trackingToken}`;
                 const waSupportUrl = whatsappOrderLink(
@@ -294,20 +304,23 @@ export default function CustomerDashboardView({
                 return (
                   <article
                     key={o.id}
-                    className="flex flex-col justify-between rounded-sm border border-charcoal/15 bg-white p-6 transition-colors hover:border-rosegold/50"
+                    className="flex min-w-0 flex-col justify-between rounded-sm border border-charcoal/15 bg-white p-5 transition-colors hover:border-rosegold-dark/50 sm:p-6"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold-dark">
                             {o.category} · #{o.id}
                           </p>
-                          <h2 className="mt-1 font-display text-2xl leading-snug text-charcoal">
-                            <Link href={`/dashboard/orders/${o.id}`} className="hover:text-rosegold-dark">
+                          <h2 className="mt-1 break-words font-display text-2xl leading-snug text-charcoal">
+                            <Link
+                              href={`/dashboard/orders/${o.id}`}
+                              className="rounded-sm hover:text-rosegold-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
+                            >
                               {o.title}
                             </Link>
                           </h2>
-                          <p className="mt-1 text-xs text-charcoal-muted">
+                          <p className="mt-1 break-words text-xs text-charcoal-muted">
                             {o.size} · {o.city || "Pan India"} ·{" "}
                             {new Date(o.createdAt).toLocaleDateString("en-IN", {
                               day: "numeric",
@@ -330,15 +343,21 @@ export default function CustomerDashboardView({
                         )}
                       </div>
 
+                      {actionCue && (
+                        <div className="mt-4 rounded-sm border border-[#C9A227]/45 bg-[#F9F3E4] px-3.5 py-2.5 text-xs font-semibold text-[#6D5218]">
+                          {actionCue}
+                        </div>
+                      )}
+
                       {/* Visual Split-Payment Progress */}
                       {o.totalPrice > 0 ? (
-                        <div className="mt-5 rounded-sm border border-charcoal/10 bg-cream/60 p-4">
+                        <div className="mt-4 rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-4">
                           <div className="flex items-center justify-between text-xs font-semibold text-charcoal">
                             <span>Split Payment Progress</span>
                             <span>{paidPct}% Cleared</span>
                           </div>
                           <div
-                            className="mt-2 h-2 w-full overflow-hidden rounded-full bg-charcoal/10"
+                            className="mt-2 h-2 w-full overflow-hidden rounded-sm bg-charcoal/10"
                             role="progressbar"
                             aria-valuenow={paidPct}
                             aria-valuemin={0}
@@ -346,16 +365,16 @@ export default function CustomerDashboardView({
                             aria-label="Payment progress"
                           >
                             <div
-                              className="h-full bg-emerald-700 transition-all duration-300"
+                              className="h-full bg-[#1D4E32] transition-all duration-300"
                               style={{ width: `${paidPct}%` }}
                             />
                           </div>
-                          <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+                          <div className="mt-2.5 grid grid-cols-2 gap-3 text-xs">
                             <div className="text-charcoal-soft">
                               <span className="block text-[11px] uppercase tracking-wider text-charcoal-muted">
                                 75% Advance
                               </span>
-                              <span className={o.advancePaid ? "font-bold text-emerald-800" : "font-semibold text-charcoal"}>
+                              <span className={o.advancePaid ? "font-bold text-[#1D4E32]" : "font-semibold text-[#6D5218]"}>
                                 {inr(adv)} ({o.advancePaid ? "Paid" : "Pending"})
                               </span>
                             </div>
@@ -363,14 +382,14 @@ export default function CustomerDashboardView({
                               <span className="block text-[11px] uppercase tracking-wider text-charcoal-muted">
                                 25% Balance
                               </span>
-                              <span className={o.balancePaid ? "font-bold text-emerald-800" : "font-semibold text-charcoal"}>
+                              <span className={o.balancePaid ? "font-bold text-[#1D4E32]" : "font-semibold text-charcoal"}>
                                 {inr(bal)} ({o.balancePaid ? "Paid" : "After Video Approval"})
                               </span>
                             </div>
                           </div>
                         </div>
                       ) : (
-                        <div className="mt-5 rounded-sm border border-charcoal/10 bg-cream/60 p-4 text-xs text-charcoal-soft">
+                        <div className="mt-4 rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-4 text-xs text-charcoal-soft">
                           Custom Gifting pricing is confirmed directly on WhatsApp before crafting begins.
                         </div>
                       )}
@@ -381,7 +400,7 @@ export default function CustomerDashboardView({
                       {needsVideoReview && (
                         <Link
                           href={`/dashboard/orders/${o.id}#proof-video`}
-                          className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-rosegold px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-rosegold-dark"
+                          className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm bg-rosegold-dark px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#7E444D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 sm:w-auto"
                         >
                           Review 360° Video
                         </Link>
@@ -392,7 +411,7 @@ export default function CustomerDashboardView({
                           type="button"
                           disabled={busyId === o.id}
                           onClick={() => handlePay(o, "advance")}
-                          className="px-5 py-2.5 text-xs"
+                          className="w-full px-5 py-2.5 text-xs sm:w-auto"
                         >
                           {busyId === o.id ? "Opening Razorpay..." : `Pay 75% Advance (${inr(adv)})`}
                         </GoldButton>
@@ -403,7 +422,7 @@ export default function CustomerDashboardView({
                           type="button"
                           disabled={busyId === o.id}
                           onClick={() => handlePay(o, "balance")}
-                          className="px-5 py-2.5 text-xs"
+                          className="w-full px-5 py-2.5 text-xs sm:w-auto"
                         >
                           {busyId === o.id ? "Opening Razorpay..." : `Pay 25% Balance (${inr(bal)})`}
                         </GoldButton>
@@ -413,7 +432,7 @@ export default function CustomerDashboardView({
                         <Link
                           href={`/invoice/${o.id}?token=${encodeURIComponent(o.trackingToken)}`}
                           target="_blank"
-                          className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gold-dark px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-charcoal transition-colors hover:bg-cream-dark"
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-sm border border-gold-dark bg-white px-4 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-charcoal transition-colors hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 sm:flex-initial sm:px-5"
                         >
                           View Tax Invoice
                         </Link>
@@ -421,7 +440,7 @@ export default function CustomerDashboardView({
 
                       <Link
                         href={`/dashboard/orders/${o.id}`}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-charcoal/20 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-charcoal transition-colors hover:border-charcoal"
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-sm border border-charcoal/20 bg-white px-4 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-charcoal transition-colors hover:border-charcoal hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 sm:flex-initial sm:px-5"
                       >
                         Track &amp; Details
                       </Link>
@@ -430,7 +449,7 @@ export default function CustomerDashboardView({
                         href={waSupportUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-emerald-700/30 bg-emerald-50 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-emerald-900 transition-colors hover:bg-emerald-100"
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-4 py-2.5 text-center text-xs font-bold uppercase tracking-wider text-[#1D4E32] transition-colors hover:bg-[#E1ECE3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 sm:flex-initial sm:px-5"
                       >
                         WhatsApp Support
                       </a>

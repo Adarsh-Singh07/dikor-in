@@ -46,16 +46,54 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   return json({ order });
 }
 
-// PATCH /api/orders/[id]: admin manages price/status/video/production/delivery
+// PATCH /api/orders/[id]: admin manages all fields; signed-in owner can attach/update reference photos
 export async function PATCH(req: NextRequest, { params }: Ctx) {
   const me = await getSessionUser(req);
   if (!me) return err("Not signed in", 401);
-  if (me.role !== "admin") return err("Admin only", 403);
 
   const order = await db.getOrder(params.id);
   if (!order) return err("Order not found", 404);
 
+  const isAdmin = me.role === "admin";
+  const isOwner = Boolean(
+    me.id === order.userId ||
+      (order.customerEmail &&
+        me.email &&
+        me.email.toLowerCase() === order.customerEmail.toLowerCase())
+  );
+
+  if (!isAdmin && !isOwner) return err("Forbidden", 403);
+
   const body = await req.json().catch(() => ({}));
+
+  // Non-admin order owner may update reference photos & photoKeys after sign-in
+  if (!isAdmin) {
+    if (!Array.isArray(body.photos)) {
+      return err("Admin access required for order status updates", 403);
+    }
+    const cleanPhotos = body.photos
+      .filter((p: unknown): p is string => typeof p === "string" && p.trim().length > 0)
+      .slice(0, 12);
+    const cleanPhotoKeys = Array.isArray(body.photoKeys)
+      ? body.photoKeys
+          .filter((k: unknown): k is string => typeof k === "string" && k.trim().length > 0)
+          .slice(0, 12)
+      : order.photoKeys || [];
+
+    const updatedOwnerOrder = await db.updateOrder(
+      params.id,
+      {
+        userId: order.userId || me.id,
+        photos: cleanPhotos,
+        photoKeys: cleanPhotoKeys,
+      },
+      `Customer uploaded ${cleanPhotos.length} reference photo(s)`,
+      me.name || me.email || "customer"
+    );
+    if (!updatedOwnerOrder) return err("Failed to update order photos", 500);
+    return json({ order: updatedOwnerOrder });
+  }
+
   const patch: Record<string, unknown> = {};
 
   if (body.price !== undefined) {

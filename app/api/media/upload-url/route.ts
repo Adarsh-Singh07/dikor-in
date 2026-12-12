@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { err, json } from "@/lib/api-lib";
+import { err, getSessionUser, json } from "@/lib/api-lib";
 import { clientIpFrom, rateLimit } from "@/lib/rate-limit";
 import {
   MAX_MEDIA_SIZE_BYTES,
@@ -10,14 +10,18 @@ import {
 
 export const dynamic = "force-dynamic";
 
-// Guests order before they sign in, so photo uploads stay open. The folder is
-// pinned to a small allowlist and the endpoint is throttled per IP so the free
-// storage tier cannot be filled by a script.
+// Uploads require an authenticated session so guest visitors do not consume
+// storage quota; guests share photos directly in WhatsApp instead.
 const ALLOWED_FOLDERS = ["uploads", "orders", "proof-videos", "references", "gifting"];
 
 // POST /api/media/upload-url
 export async function POST(req: NextRequest) {
-  const limited = rateLimit(`upload-url:${clientIpFrom(req.headers)}`, 40, 10 * 60_000);
+  const me = await getSessionUser(req);
+  if (!me) {
+    return err("Please sign in to upload photos or media.", 401);
+  }
+
+  const limited = rateLimit(`upload-url:${me.id}:${clientIpFrom(req.headers)}`, 40, 10 * 60_000);
   if (!limited.allowed) {
     return new Response(
       JSON.stringify({ error: "Too many upload requests. Please wait a moment and try again." }),

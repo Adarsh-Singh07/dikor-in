@@ -389,12 +389,12 @@ export default function AdminOrderDetail({ id }: { id: string }) {
   const events = Array.isArray(order.events) ? [...order.events].reverse() : [];
 
   return (
-    <div className="mx-auto max-w-6xl px-5 pb-28 pt-28 md:px-8 md:pt-32">
+    <div className="mx-auto max-w-6xl px-4 pb-24 pt-28 sm:px-6 md:px-8 md:pb-28 md:pt-32">
       <Reveal>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/admin"
-            className="inline-flex min-h-[44px] items-center text-sm font-semibold text-charcoal-muted hover:text-rosegold-dark"
+            className="inline-flex min-h-[44px] items-center rounded-sm text-sm font-semibold text-charcoal-muted hover:text-rosegold-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
           >
             Back to Admin Center
           </Link>
@@ -403,14 +403,14 @@ export default function AdminOrderDetail({ id }: { id: string }) {
               href={waUpdateUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-[44px] items-center rounded-full bg-emerald-700 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+              className="inline-flex min-h-[44px] items-center rounded-sm bg-[#1D4E32] px-5 py-2 text-xs font-bold text-white transition-colors hover:bg-[#163C26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
             >
               WhatsApp Customer
             </a>
             <Link
               href={`/invoice/${order.id}`}
               target="_blank"
-              className="inline-flex min-h-[44px] items-center rounded-full border border-gold-dark px-5 py-2 text-xs font-bold text-charcoal hover:bg-cream"
+              className="inline-flex min-h-[44px] items-center rounded-sm border border-gold-dark bg-white px-5 py-2 text-xs font-bold text-charcoal transition-colors hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
             >
               Tax Invoice
             </Link>
@@ -418,12 +418,12 @@ export default function AdminOrderDetail({ id }: { id: string }) {
         </div>
 
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-[0.24em] text-gold-dark">
               {order.category} · #{order.id}
             </p>
-            <h1 className="mt-1 font-display text-3xl text-charcoal md:text-4xl">{order.title}</h1>
-            <p className="mt-1 text-xs text-charcoal-muted">
+            <h1 className="mt-1 break-words font-display text-3xl text-charcoal md:text-4xl">{order.title}</h1>
+            <p className="mt-1 break-words text-xs text-charcoal-muted">
               Client: <strong>{order.customerName}</strong> ({order.customerPhone || order.customerEmail || "Guest"}) ·
               Placed via {order.source || "web"}
             </p>
@@ -435,13 +435,13 @@ export default function AdminOrderDetail({ id }: { id: string }) {
       {notice && (
         <div
           role="status"
-          className="mt-5 flex items-center justify-between gap-4 rounded-sm border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900"
+          className="mt-5 flex items-center justify-between gap-4 rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-4 py-3 text-sm font-semibold text-[#1D4E32]"
         >
           <span>{notice}</span>
           <button
             type="button"
             onClick={() => setNotice("")}
-            className="min-h-[44px] px-2 text-xs uppercase tracking-wider underline"
+            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs uppercase tracking-wider text-[#1D4E32] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Dismiss
           </button>
@@ -451,13 +451,13 @@ export default function AdminOrderDetail({ id }: { id: string }) {
       {error && (
         <div
           role="alert"
-          className="mt-5 flex items-center justify-between gap-4 rounded-sm border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900"
+          className="mt-5 flex items-center justify-between gap-4 rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-3 text-sm font-semibold text-[#7D2B33]"
         >
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setError("")}
-            className="min-h-[44px] px-2 text-xs uppercase tracking-wider underline"
+            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs uppercase tracking-wider text-[#7D2B33] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Dismiss
           </button>
@@ -465,10 +465,10 @@ export default function AdminOrderDetail({ id }: { id: string }) {
       )}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           {/* Reference Photos & Cleanup */}
           <Reveal>
-            <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
+            <div className="rounded-sm border border-charcoal/10 bg-white p-5 sm:p-6 md:p-8">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-display text-2xl text-charcoal">
                   Reference Photos ({order.photos?.length || 0})
@@ -479,7 +479,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                       type="button"
                       disabled={busy}
                       onClick={() => setConfirmPurge(true)}
-                      className="min-h-[44px] rounded-full border border-rosegold bg-blush px-4 py-2 text-xs font-bold text-rosegold-dark hover:bg-rosegold hover:text-white"
+                      className="min-h-[44px] rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-2 text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Notify Customer &amp; Purge Extra Photos (Keep Main Image)
                     </button>
@@ -489,14 +489,14 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                         type="button"
                         disabled={busy}
                         onClick={handlePurgeExtraPhotos}
-                        className="min-h-[44px] rounded-full bg-red-700 px-4 py-2 text-xs font-bold text-white"
+                        className="min-h-[44px] rounded-sm bg-[#7D2B33] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#622026] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         Confirm Purge &amp; Email Customer
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmPurge(false)}
-                        className="min-h-[44px] rounded-full border border-charcoal/20 px-4 py-2 text-xs font-bold text-charcoal"
+                        className="min-h-[44px] rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
                       >
                         Cancel
                       </button>
@@ -506,7 +506,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
               </div>
 
               {order.photosPurgedAt && (
-                <p className="mb-4 rounded-sm border border-charcoal/15 bg-cream-dark px-4 py-2.5 text-xs text-charcoal-soft">
+                <p className="mb-4 rounded-sm border border-[#C9A227]/45 bg-[#F9F3E4] px-4 py-2.5 text-xs font-medium text-[#6D5218]">
                   Extra photos purged on {formatDateTime(order.photosPurgedAt)}. Main recognition image retained.
                 </p>
               )}
@@ -514,21 +514,23 @@ export default function AdminOrderDetail({ id }: { id: string }) {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {order.photos && order.photos.length > 0 ? (
                   order.photos.map((p, i) => (
-                    <div key={i} className="overflow-hidden rounded-sm border border-charcoal/15 bg-cream/30">
+                    <div key={i} className="overflow-hidden rounded-sm border border-charcoal/15 bg-[#FAF7F2]">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={p}
                         alt={`Reference ${i + 1}`}
-                        className="aspect-square w-full object-cover"
+                        width={600}
+                        height={600}
+                        className="aspect-square w-full bg-[#F3ECE1] object-contain"
                       />
-                      <div className="flex items-center justify-between gap-2 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-charcoal/10 bg-white p-3">
                         <span className="text-xs font-semibold text-charcoal">
                           {i === 0 ? "Main Recognition Image" : `Angle #${i + 1}`}
                         </span>
                         <button
                           type="button"
                           onClick={() => triggerFileDownload(p, `${order.id}-ref-${i + 1}.jpg`)}
-                          className="min-h-[44px] rounded-full border border-charcoal/20 bg-white px-4 py-1.5 text-xs font-bold text-charcoal hover:border-charcoal"
+                          className="min-h-[44px] rounded-sm border border-charcoal/20 bg-white px-4 py-1.5 text-xs font-bold text-charcoal transition-colors hover:border-charcoal hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                         >
                           Download
                         </button>
@@ -536,13 +538,13 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                     </div>
                   ))
                 ) : (
-                  <p className="col-span-2 text-xs text-charcoal-muted">
+                  <p className="col-span-full rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-4 text-xs text-charcoal-muted">
                     No uploaded photos. Customer sharing photos on WhatsApp.
                   </p>
                 )}
               </div>
 
-              <div className="mt-4 space-y-1 rounded-sm bg-cream/50 p-4 text-xs text-charcoal-soft">
+              <div className="mt-4 space-y-1 rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-4 text-xs text-charcoal-soft">
                 <p>
                   <strong>Free Personalised Name:</strong> &ldquo;{order.tagText || order.subjectName || "None specified"}&rdquo;
                 </p>
@@ -556,7 +558,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                   <strong>Shipping City:</strong> {order.city || "Pan India"}
                 </p>
                 {order.description && (
-                  <p>
+                  <p className="break-words">
                     <strong>Customer Notes:</strong> {order.description}
                   </p>
                 )}
@@ -566,21 +568,21 @@ export default function AdminOrderDetail({ id }: { id: string }) {
 
           {/* 360° Craft Approval Video (75 MB Upload + Public Link) */}
           <Reveal>
-            <div className="rounded-sm border border-gold/40 bg-white p-6 md:p-8">
+            <div className="rounded-sm border border-gold/40 bg-white p-5 sm:p-6 md:p-8">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-display text-2xl text-charcoal">360° Craft Approval Video</h2>
                 {order.approvalVideoUrl && (
                   <button
                     type="button"
                     onClick={() => triggerFileDownload(order.approvalVideoUrl!, `${order.id}-360-proof.mp4`)}
-                    className="min-h-[44px] rounded-full border border-charcoal/20 bg-cream px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+                    className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                   >
                     Download Video
                   </button>
                 )}
               </div>
 
-              <div className="mb-4 rounded-sm border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-950">
+              <div className="mb-4 rounded-sm border border-[#C9A227]/45 bg-[#F9F3E4] px-4 py-2.5 text-xs font-semibold text-[#6D5218]">
                 7-Day Post-Delivery Auto-Expiry: {videoExpiryStatus}
                 {order.proofVideoProvider ? ` · Provider: ${order.proofVideoProvider}` : ""}
               </div>
@@ -590,30 +592,28 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                   src={order.approvalVideoUrl}
                   controls
                   playsInline
-                  className="aspect-video w-full rounded-sm bg-charcoal"
+                  className="aspect-video w-full rounded-sm bg-[#1C1917]"
                 />
               ) : (
-                <p className="rounded-sm bg-cream-dark px-5 py-4 text-xs text-charcoal-muted">
+                <p className="rounded-sm border border-charcoal/10 bg-[#FAF7F2] px-5 py-4 text-xs text-charcoal-muted">
                   No approval video shared yet. Upload a video file (up to 75 MB) or paste a public link below.
                 </p>
               )}
 
               <div className="mt-5 space-y-5">
                 {/* Option 1: Direct Upload up to 75 MB */}
-                <div className="rounded-sm border border-charcoal/15 bg-cream/40 p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-charcoal">
+                <div className="rounded-sm border border-charcoal/15 bg-[#FAF7F2] p-4">
+                  <label htmlFor={`admin-video-upload-${order.id}`} className="block text-xs font-bold uppercase tracking-wider text-charcoal">
                     Option 1: Direct Storage Upload (Up to 75 MB · MP4, WebM, MOV)
-                  </p>
-                  <label className="mt-2 block">
-                    <span className="sr-only">Choose 360 proof video file</span>
-                    <input
-                      type="file"
-                      accept="video/mp4,video/webm,video/quicktime"
-                      className="min-h-[44px] w-full cursor-pointer text-xs file:mr-3 file:min-h-[44px] file:cursor-pointer file:rounded-full file:border-0 file:bg-charcoal file:px-4 file:py-2 file:text-xs file:font-bold file:text-cream"
-                      onChange={(e) => onVideoFile(e.target.files?.[0] || null)}
-                      disabled={busy || uploadingVideo}
-                    />
                   </label>
+                  <input
+                    id={`admin-video-upload-${order.id}`}
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime"
+                    className="mt-2 min-h-[44px] w-full cursor-pointer text-xs file:mr-3 file:min-h-[44px] file:cursor-pointer file:rounded-sm file:border-0 file:bg-[#1C1917] file:px-4 file:py-2 file:text-xs file:font-bold file:text-[#FAF5EC] hover:file:bg-black"
+                    onChange={(e) => onVideoFile(e.target.files?.[0] || null)}
+                    disabled={busy || uploadingVideo}
+                  />
                   {uploadingVideo && (
                     <p className="mt-2 text-xs font-semibold text-rosegold-dark">
                       Uploading video to storage and notifying customer...
@@ -622,11 +622,12 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                 </div>
 
                 {/* Option 2: Paste Public Shareable Video Link */}
-                <div className="rounded-sm border border-charcoal/15 bg-cream/40 p-4 space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-wider text-charcoal">
+                <div className="space-y-3 rounded-sm border border-charcoal/15 bg-[#FAF7F2] p-4">
+                  <label htmlFor={`admin-video-link-${order.id}`} className="block text-xs font-bold uppercase tracking-wider text-charcoal">
                     Option 2: Paste Public Shareable Video Link (Saves Storage)
-                  </p>
+                  </label>
                   <input
+                    id={`admin-video-link-${order.id}`}
                     type="url"
                     value={videoLinkInput}
                     onChange={(e) => setVideoLinkInput(e.target.value)}
@@ -875,7 +876,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                   {events.map((ev: OrderEvent, idx: number) => (
                     <li key={idx} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between">
                       <div>
-                        <span className="rounded-full bg-cream-dark px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-charcoal">
+                        <span className="rounded-sm border border-charcoal/15 bg-[#FAF7F2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-charcoal">
                           {STATUS_LABELS[ev.status as OrderStatus] || ev.status}
                         </span>
                         <span className="ml-2 text-xs font-semibold text-charcoal-soft">
@@ -913,7 +914,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                   href={waUpdateUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-emerald-700 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-emerald-800"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm bg-[#1D4E32] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#163C26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
                 >
                   WhatsApp Customer
                 </a>
