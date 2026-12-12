@@ -4,30 +4,39 @@ import { db, publicUser } from "@/lib/store";
 import { err } from "@/lib/api-lib";
 import { hashPassword } from "@/lib/crypto-auth";
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export async function POST(req: NextRequest) {
-  const { name, email, phone, password } = await req.json().catch(() => ({}));
-  if (!name || (!email && !phone) || !password) {
-    return err("Name, email or phone, and password are required", 400);
+  const body = await req.json().catch(() => ({}));
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+
+  if (!name || !email || !password) {
+    return err("Name, email, and password are required.", 400);
   }
-  if (String(password).length < 4) {
-    return err("Password must be at least 4 characters", 400);
+  if (!EMAIL_RE.test(email)) {
+    return err("Enter a valid email address.", 400);
+  }
+  if (password.length < 4) {
+    return err("Password must be at least 4 characters.", 400);
   }
 
-  if (email) {
-    const existing = await db.findUserByEmail(String(email));
-    if (existing) return err("An account with this email already exists", 409);
+  const existing = await db.findUserByEmail(email);
+  if (existing) {
+    return err("An account with this email already exists.", 409);
   }
 
-  const hashedPassword = hashPassword(String(password));
+  const hashedPassword = hashPassword(password);
 
   const user = await db.createUser(
-    String(name).trim(),
-    email ? String(email).trim() : undefined,
+    name,
+    email,
     hashedPassword,
-    phone ? String(phone).trim() : undefined
+    phone || undefined
   );
 
-  // Link any previous guest orders
   await db.claimGuestOrders(user.id, user.email, user.phone);
 
   const token = await signSession(user.id, user.role);

@@ -5,24 +5,20 @@ import { err } from "@/lib/api-lib";
 import { verifyPassword } from "@/lib/crypto-auth";
 
 export async function POST(req: NextRequest) {
-  const { email, password, phone } = await req.json().catch(() => ({}));
+  const body = await req.json().catch(() => ({}));
+  const rawEmail = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
 
-  if ((!email && !phone) || !password) {
-    return err("Email/Phone and password are required", 400);
+  if (!rawEmail || !password) {
+    return err("Email and password are required.", 400);
   }
 
-  let user = null;
-  if (email) {
-    user = await db.findUserByEmail(String(email).trim());
-  } else if (phone) {
-    user = await db.findUserByPhone(String(phone).trim());
+  const user = await db.findUserByEmail(rawEmail);
+
+  if (!user || !verifyPassword(password, user.password)) {
+    return err("Invalid email or password.", 401);
   }
 
-  if (!user || !verifyPassword(String(password), user.password)) {
-    return err("Invalid email/phone or password.", 401);
-  }
-
-  // Claim any guest orders placed via WhatsApp or Web matching this email or phone
   await db.claimGuestOrders(user.id, user.email, user.phone);
 
   const token = await signSession(user.id, user.role);
