@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
     category,
     description,
     photos,
+    photoKeys,
     size,
     price,
     city,
@@ -55,6 +56,13 @@ export async function POST(req: NextRequest) {
   const phone = customerPhone || (me ? me.phone : null);
   const orderSource = source || (me?.role === "admin" ? "manual_admin" : "web");
 
+  const cleanPhotos = Array.isArray(photos)
+    ? photos.filter((p): p is string => typeof p === "string" && p.trim().length > 0).slice(0, 12)
+    : [];
+  const cleanPhotoKeys = Array.isArray(photoKeys)
+    ? photoKeys.filter((k): k is string => typeof k === "string" && k.trim().length > 0).slice(0, 12)
+    : [];
+
   const order = await db.createOrder({
     userId: me ? me.id : null,
     customerName: String(name).trim(),
@@ -66,7 +74,8 @@ export async function POST(req: NextRequest) {
     subjectName: subjectName ? String(subjectName).trim() : "",
     tagText: tagText ? String(tagText).trim() : "",
     description: String(description || "").slice(0, 3000),
-    photos: Array.isArray(photos) ? photos.slice(0, 8) : [],
+    photos: cleanPhotos,
+    photoKeys: cleanPhotoKeys,
     size: String(size || '5" · Custom Keepsake'),
     price: validPrice,
     advancePct: Number.isFinite(Number(advancePct)) ? Math.round(Number(advancePct)) : 75,

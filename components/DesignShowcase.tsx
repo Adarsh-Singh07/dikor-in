@@ -1,21 +1,43 @@
 "use client";
 
 import { useState } from "react";
-import { WHATSAPP_LINK } from "@/lib/catalog";
+import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS, whatsappOrderLink } from "@/lib/catalog";
 
 const SHOWCASE_IMAGES = [
-  { id: "hero-dog", src: "/images/hero-dog.webp", label: "Dog Miniature · Walnut Plinth & Plaque" },
-  { id: "cat-fig", src: "/images/cat-figurine-card.jpg", label: "Cat Miniature · Simba Ginger Tabby" },
-  { id: "pets-group", src: "/images/pets-group.webp", label: "Studio Pet Pair · Finished SLA Resin" },
-  { id: "gifting", src: "/images/decor.webp", label: "Custom Gifting · Sculptural Keepsake" },
+  {
+    id: "hero-dog",
+    src: "/images/hero-dog.webp",
+    label: "Dog Miniature · PLA 3D Print & Hand-Painted",
+    hasBaseCaption: true,
+  },
+  {
+    id: "cat-fig",
+    src: "/images/cat-figurine-card.jpg",
+    label: "Cat Miniature · Simba Ginger Tabby",
+    hasBaseCaption: true,
+  },
+  {
+    id: "pets-group",
+    src: "/images/pets-group.webp",
+    label: "Studio Pet Pair · Finished Hand-Painted PLA",
+    hasBaseCaption: true,
+  },
+  {
+    id: "gifting",
+    src: "/images/decor.webp",
+    label: "Custom Gifting & Display Base Pedestals",
+    hasBaseCaption: false,
+  },
 ];
 
 const SPECS = [
-  { k: "5-inch (Dog / Cat)", v: "₹2,600 (plaque + shipping included)" },
-  { k: "6-inch (Dog / Cat)", v: "₹3,300 (plaque + shipping included)" },
-  { k: "Gifting", v: "Price confirmed on WhatsApp" },
+  { k: '5-inch (Dog / Cat)', v: "₹2,600 (free name & shipping included)" },
+  { k: '6-inch (Dog / Cat)', v: "₹3,300 (free name & shipping included)" },
+  { k: "Material & finish", v: "PLA 3D print + hand-painted acrylic" },
+  { k: "Display base", v: "Sold separately under Gifting" },
+  { k: "Packaging", v: "Insured cushioned pack (no wooden box)" },
   { k: "Approval", v: "360° video proof before dispatch" },
-  { k: "Turnaround", v: "7 days dispatch · 9–12 days delivery" },
+  { k: "Turnaround", v: `${DISPATCH_DAYS} days dispatch · ${DELIVERY_WINDOW_TEXT} delivery` },
 ];
 
 export default function DesignShowcase() {
@@ -51,7 +73,12 @@ export default function DesignShowcase() {
               </button>
             ))}
           </div>
-          <p className="mt-2 text-xs text-charcoal-muted">{selected.label}</p>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-charcoal-muted">
+            <span>{selected.label}</span>
+            {selected.hasBaseCaption && (
+              <span className="font-medium text-charcoal-soft">* Base sold separately under Gifting</span>
+            )}
+          </div>
         </div>
 
         <div className="min-w-0 lg:col-span-5">
@@ -60,7 +87,7 @@ export default function DesignShowcase() {
           <p className="mt-3 text-sm leading-relaxed text-charcoal-muted">
             75% advance starts sculpting. Clear the 25% balance only after you approve the 360-degree video.
           </p>
-          <dl className="mt-7 divide-y divide-charcoal/10 border-y border-charcoal/15">
+          <dl className="mt-6 divide-y divide-charcoal/10 border-y border-charcoal/15">
             {SPECS.map((s) => (
               <div key={s.k} className="flex items-baseline justify-between gap-4 py-3">
                 <dt className="text-xs font-bold uppercase tracking-[0.14em] text-charcoal-muted">{s.k}</dt>
@@ -68,9 +95,9 @@ export default function DesignShowcase() {
               </div>
             ))}
           </dl>
-          <div className="mt-7 flex items-baseline gap-3">
+          <div className="mt-6 flex items-baseline gap-3">
             <span className="font-display text-4xl text-gold-dark">From ₹2,600</span>
-            <span className="text-sm text-charcoal-muted">all-inclusive</span>
+            <span className="text-sm text-charcoal-muted">free personalised name included</span>
           </div>
           <a
             href="#order-builder"
@@ -79,10 +106,15 @@ export default function DesignShowcase() {
             Configure &amp; upload photos
           </a>
           <p className="mt-4 text-sm">
-            <a href={WHATSAPP_LINK} target="_blank" rel="noreferrer" className="font-semibold text-rosegold-dark underline">
+            <a
+              href={whatsappOrderLink("Hi DIKOR! I would like a quote for custom gifting or a standalone Display Base pedestal.")}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-rosegold-dark underline"
+            >
               Chat on WhatsApp
             </a>
-            <span className="text-charcoal-muted"> for custom gifting quotes.</span>
+            <span className="text-charcoal-muted"> for custom gifting &amp; Display Base quotes.</span>
           </p>
         </div>
       </div>

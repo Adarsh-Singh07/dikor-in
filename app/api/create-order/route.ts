@@ -40,8 +40,10 @@ export async function POST(req: NextRequest) {
   const orderId = typeof body.orderId === "string" ? body.orderId.trim() : "";
 
   if (orderId) {
-    const me = await getSessionUser(req);
-    const order = await db.getOrder(orderId);
+    const [me, order] = await Promise.all([
+      getSessionUser(req),
+      db.getOrderPaymentMeta(orderId),
+    ]);
     if (!order) return err("Order not found", 404);
 
     const token =

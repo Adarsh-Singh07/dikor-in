@@ -13,7 +13,7 @@ function Hero() {
   return (
     <section className="relative isolate grid min-h-[76svh] grid-rows-[1fr_auto] overflow-hidden bg-charcoal px-5 pb-6 pt-20 md:px-8">
       <p className="pointer-events-none absolute left-1/2 top-[4.75rem] z-[3] -translate-x-1/2 select-none whitespace-nowrap text-center text-[11px] font-semibold uppercase tracking-[0.3em] text-gold-light/85">
-        Custom 3D Miniatures &amp; Gifting
+        Custom 3D Miniatures &amp; Gifting · A Brand of Qanimo
       </p>
 
       <div className="relative">
@@ -22,14 +22,17 @@ function Hero() {
             DIKOR
           </h1>
         </div>
-        <div className="pointer-events-none absolute inset-0 z-[2] flex translate-y-[8%] items-center justify-center md:translate-y-[10%]">
+        <div className="pointer-events-none absolute inset-0 z-[2] flex translate-y-[8%] flex-col items-center justify-center md:translate-y-[10%]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/dikor-dog-cutout.png"
-            alt="DIKOR custom painted dog figurine on a walnut plinth with brass name plaque"
-            className="hero-float h-auto w-auto max-h-[48%] max-w-[44%] select-none object-contain md:max-h-[68%] md:max-w-[38%]"
+            alt="DIKOR custom painted PLA dog figurine (display base sold separately under Gifting)"
+            className="hero-float h-auto w-auto max-h-[46%] max-w-[44%] select-none object-contain md:max-h-[64%] md:max-w-[36%]"
             draggable={false}
           />
+          <p className="mt-1 text-[10px] font-medium tracking-wider text-cream/55">
+            * Base sold separately under Gifting
+          </p>
         </div>
       </div>
 
@@ -41,7 +44,7 @@ function Hero() {
           </div>
           <div>
             <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-cream/55">Scales</dt>
-            <dd className="mt-1 font-grotesk text-lg font-semibold text-cream">5&quot; &amp; 6&quot;</dd>
+            <dd className="mt-1 font-grotesk text-lg font-semibold text-cream">5&quot; &amp; 6&quot; PLA</dd>
           </div>
         </dl>
 
@@ -61,8 +64,8 @@ function Hero() {
 
         <dl className="order-3 space-y-4 text-right md:col-start-3 md:row-start-1">
           <div>
-            <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-cream/55">Name plaque</dt>
-            <dd className="mt-1 font-grotesk text-lg font-semibold text-cream">Included</dd>
+            <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-cream/55">Personalised name</dt>
+            <dd className="mt-1 font-grotesk text-lg font-semibold text-cream">Free Included</dd>
           </div>
           <div>
             <dt className="text-[10px] font-semibold uppercase tracking-[0.2em] text-cream/55">Delivery</dt>
@@ -80,7 +83,7 @@ function CategoryRows() {
     <section className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-[7rem]">
       <SectionHeading
         title="Sculpted from your photos"
-        sub="Fixed pricing for dogs and cats in 5-inch or 6-inch, plus custom gifting quoted directly on WhatsApp."
+        sub="Fixed pricing for PLA 3D printed dogs and cats in 5-inch or 6-inch with free personalised name included, plus custom gifting and display bases on WhatsApp."
       />
       <div className="space-y-16 md:space-y-24">
         {CATEGORIES.map((c, i) => (
@@ -88,9 +91,14 @@ function CategoryRows() {
             key={c.key}
             className="grid items-center gap-8 md:grid-cols-2 md:gap-14"
           >
-            <div className={`overflow-hidden bg-cream-dark ${i % 2 ? "md:order-2" : ""}`}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={c.image} alt={`${c.key} by DIKOR`} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+            <div className={`${i % 2 ? "md:order-2" : ""}`}>
+              <div className="overflow-hidden bg-cream-dark">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={c.image} alt={`${c.key} by DIKOR`} className="aspect-[4/3] w-full object-cover" loading="lazy" />
+              </div>
+              {c.priceConfirmed && (
+                <p className="mt-2 text-[11px] text-charcoal-muted">* Base sold separately under Gifting</p>
+              )}
             </div>
             <div className={i % 2 ? "md:order-1" : ""}>
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rosegold-dark">{c.key}</p>
@@ -99,13 +107,13 @@ function CategoryRows() {
               <p className="mt-4">
                 {c.priceConfirmed ? (
                   <>
-                    <span className="font-display text-2xl text-gold-dark">{c.fromPrice} – ₹3,300</span>
-                    <span className="block text-xs text-charcoal-muted">5-inch ₹2,600 · 6-inch ₹3,300 · Plaque &amp; courier included</span>
+                    <span className="font-display text-2xl text-gold-dark">{c.fromPrice} - ₹3,300</span>
+                    <span className="block text-xs text-charcoal-muted">5-inch ₹2,600 · 6-inch ₹3,300 · Free name &amp; insured delivery included</span>
                   </>
                 ) : (
                   <>
                     <span className="font-display text-2xl text-gold-dark">Price confirmed on WhatsApp</span>
-                    <span className="block text-xs text-charcoal-muted">Custom sizing, engraving, and gift boxing</span>
+                    <span className="block text-xs text-charcoal-muted">Custom 3D gifts, name pieces &amp; standalone Display Base pedestals</span>
                   </>
                 )}
               </p>
@@ -131,7 +139,8 @@ const BEST_PIECES = [
     name: "Golden Dog · 5-inch",
     kind: "Dogs",
     price: "₹2,600",
-    copy: "Hand-painted fur texture with walnut plinth and engraved brass tag.",
+    copy: "PLA 3D printed with hand-painted fur texture and free personalised name.",
+    hasBaseCaption: true,
   },
   {
     src: "/images/cat-figurine.jpg",
@@ -140,6 +149,7 @@ const BEST_PIECES = [
     kind: "Cats",
     price: "₹3,300",
     copy: "Collector-scale tabby posture matching coat stripes and ear tilt.",
+    hasBaseCaption: true,
   },
   {
     src: "/images/pets-group.webp",
@@ -147,7 +157,8 @@ const BEST_PIECES = [
     name: "Studio Pair · Ready to Ship",
     kind: "Dogs",
     price: "From ₹2,600",
-    copy: "Approved on 360° video before cushioned crate packing.",
+    copy: "Approved on 360° video before insured cushioned courier packing.",
+    hasBaseCaption: true,
   },
 ];
 
@@ -156,7 +167,7 @@ function BestPieces() {
     <section className="mx-auto max-w-7xl px-5 pb-20 md:px-8 md:pb-24">
       <SectionHeading
         title="Finished studio pieces"
-        sub="Every figurine starts as 4–5 phone photos and ships after your video sign-off."
+        sub="Every figurine starts as 4 required angle photos and ships after your video sign-off."
       />
       <div className="grid gap-10 sm:grid-cols-3">
         {BEST_PIECES.map((p) => (
@@ -165,11 +176,14 @@ function BestPieces() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={p.src} alt={p.alt} className="aspect-[4/3] w-full object-contain" loading="lazy" />
             </div>
-            <p className="mt-4 text-xs font-semibold uppercase tracking-[0.22em] text-rosegold-dark">{p.kind}</p>
+            {p.hasBaseCaption && (
+              <p className="mt-1.5 text-[11px] text-charcoal-muted">* Base sold separately under Gifting</p>
+            )}
+            <p className="mt-3 text-xs font-semibold uppercase tracking-[0.22em] text-rosegold-dark">{p.kind}</p>
             <h3 className="mt-1 font-display text-2xl text-charcoal">{p.name}</h3>
             <p className="mt-1 text-sm leading-relaxed text-charcoal-muted">{p.copy}</p>
             <p className="mt-3 font-display text-xl text-gold-dark">{p.price}</p>
-            <Link href="/order" className="mt-2 inline-block text-sm font-semibold text-rosegold-dark underline">
+            <Link href="/order" className="mt-2 inline-flex min-h-[44px] items-center text-sm font-semibold text-rosegold-dark underline">
               Order this scale
             </Link>
           </div>
@@ -181,10 +195,10 @@ function BestPieces() {
 
 /* ---------- Craft visual strip ---------- */
 const VISUAL_STEPS = [
-  { step: "1", title: "4–5 Photos", detail: "Front, side & coat lighting" },
-  { step: "2", title: "7 Days in Studio", detail: "Sculpt, SLA print & hand-paint" },
+  { step: "1", title: "4 Required Angles", detail: "Front, left, right & tail view" },
+  { step: "2", title: "8 Days in Studio", detail: "Sculpt, PLA print & hand-paint" },
   { step: "3", title: "360° Video Proof", detail: "Free tweaks before packing" },
-  { step: "4", title: "9–12 Days Arrival", detail: "Insured courier pan-India" },
+  { step: "4", title: "11-17 Days Arrival", detail: "Insured courier pan-India" },
 ];
 
 function CraftLine() {
@@ -194,7 +208,7 @@ function CraftLine() {
         <div className="grid items-end gap-8 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <p className="font-display text-3xl leading-snug text-charcoal md:text-4xl">
-              Approved on video before it ever enters the box.
+              Approved on video before it ever ships.
             </p>
             <p className="mt-4">
               <Link href="/how-it-works" className="text-sm font-semibold text-rosegold-dark underline">
@@ -234,7 +248,7 @@ function Reviews() {
         <blockquote className="max-w-4xl">
           <p className="font-display text-2xl leading-snug text-charcoal md:text-4xl">“{featured.quote}”</p>
           <footer className="mt-5 text-sm text-charcoal-muted">
-            @{featured.handle} — {featured.context}, {featured.date}
+            @{featured.handle} · {featured.context}, {featured.date}
           </footer>
         </blockquote>
         <ul className="mt-12 grid gap-8 md:grid-cols-2">
@@ -242,7 +256,7 @@ function Reviews() {
             <li key={r.handle ?? r.context} className="border-t border-charcoal/10 pt-5">
               <p className="text-base leading-relaxed text-charcoal">“{r.quote}”</p>
               <p className="mt-3 text-xs text-charcoal-muted">
-                {r.handle ? `@${r.handle} — ` : ""}
+                {r.handle ? `@${r.handle} · ` : ""}
                 {r.context}, {r.date}
               </p>
             </li>
@@ -260,9 +274,9 @@ function Reviews() {
 
 /* ---------- Pricing Table + Delivery Estimator + FAQ ---------- */
 const PRICES = [
-  { label: "5-inch · Dog or Cat miniature", price: "₹2,600" },
-  { label: "6-inch · Dog or Cat miniature", price: "₹3,300" },
-  { label: "Gifting (name signs, trays & custom gifts)", price: "Confirmed on WhatsApp" },
+  { label: "5-inch · Dog or Cat PLA miniature", price: "₹2,600" },
+  { label: "6-inch · Dog or Cat PLA miniature", price: "₹3,300" },
+  { label: "Gifting (custom gifts & Display Base pedestals)", price: "Confirmed on WhatsApp" },
 ];
 
 function PricesAndFaq() {
@@ -270,7 +284,7 @@ function PricesAndFaq() {
     <section id="faq" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-20 md:px-8 md:py-[7rem]">
       <SectionHeading
         title="Transparent prices & arrival estimate"
-        sub="Name plaque and pan-India insured courier included in every miniature."
+        sub="Free personalised name and pan-India insured delivery included in every miniature. Display base sold separately under Gifting."
       />
       <div className="grid gap-10 lg:grid-cols-12">
         <div className="lg:col-span-5">
@@ -285,7 +299,7 @@ function PricesAndFaq() {
             ))}
           </dl>
           <p className="mt-4 text-xs text-charcoal-muted">
-            Split payment: 75% advance to start sculpting, 25% balance after 360° video approval.
+            Split payment: 75% advance to start sculpting, 25% balance after 360° video approval. Ships in insured cushioned packaging (no wooden box).
           </p>
         </div>
 

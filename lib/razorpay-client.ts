@@ -103,6 +103,8 @@ function injectFreshRazorpayScript(timeoutMs = 12000): Promise<void> {
   });
 }
 
+let inFlightScriptPromise: Promise<void> | null = null;
+
 export function loadRazorpayScript(): Promise<void> {
   if (typeof window === "undefined") {
     return Promise.reject(new Error("Razorpay Checkout can only open in a browser"));
@@ -110,8 +112,11 @@ export function loadRazorpayScript(): Promise<void> {
   if (window.Razorpay) {
     return Promise.resolve();
   }
+  if (inFlightScriptPromise) {
+    return inFlightScriptPromise;
+  }
 
-  return new Promise((resolve, reject) => {
+  inFlightScriptPromise = new Promise<void>((resolve, reject) => {
     const existing = document.querySelector<HTMLScriptElement>(
       `script[src="${RAZORPAY_SCRIPT_SRC}"]`
     );
@@ -149,16 +154,25 @@ export function loadRazorpayScript(): Promise<void> {
         retryFresh();
       };
 
-      // If <Script> in layout already errored/finished before click, its events will never fire again;
-      // fall back to a fresh script injection after a short wait instead of hanging forever.
-      const waitTimer = window.setTimeout(retryFresh, 2500);
+      // If <Script> in layout already errored/finished before click, fall back quickly (400ms).
+      const waitTimer = window.setTimeout(retryFresh, 400);
       existing.addEventListener("load", onLoad);
       existing.addEventListener("error", onError);
       return;
     }
 
     injectFreshRazorpayScript().then(resolve, reject);
+  }).catch((err) => {
+    inFlightScriptPromise = null;
+    throw err;
   });
+
+  return inFlightScriptPromise;
+}
+
+export function prefetchRazorpayCheckout(): void {
+  if (typeof window === "undefined" || window.Razorpay) return;
+  void loadRazorpayScript().catch(() => {});
 }
 
 export type RazorpayFlowResult =
@@ -201,9 +215,8 @@ export async function startRazorpayCheckout(
     };
   }
 
-  let createRes: Response;
-  try {
-    createRes = await fetch("/api/create-order", {
+  const [createResult, scriptResult] = await Promise.all([
+    fetch("/api/create-order", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -214,17 +227,27 @@ export async function startRazorpayCheckout(
         paymentType: params.paymentType,
         trackingToken: params.trackingToken,
       }),
-    });
-  } catch (err) {
+    }).then(
+      (res) => ({ ok: true as const, res }),
+      (err: unknown) => ({ ok: false as const, err })
+    ),
+    loadRazorpayScript().then(
+      () => ({ ok: true as const }),
+      (err: unknown) => ({ ok: false as const, err })
+    ),
+  ]);
+
+  if (!createResult.ok) {
     return {
       status: "failed",
       message:
-        err instanceof Error
-          ? err.message
+        createResult.err instanceof Error
+          ? createResult.err.message
           : "Network error while creating payment order.",
     };
   }
 
+  const createRes = createResult.res;
   const createData = (await createRes.json().catch(() => ({}))) as {
     order_id?: string;
     amount?: number;
@@ -239,14 +262,12 @@ export async function startRazorpayCheckout(
     };
   }
 
-  try {
-    await loadRazorpayScript();
-  } catch (err) {
+  if (!scriptResult.ok) {
     return {
       status: "failed",
       message:
-        err instanceof Error
-          ? err.message
+        scriptResult.err instanceof Error
+          ? scriptResult.err.message
           : "Could not load Razorpay Checkout script.",
     };
   }
@@ -267,7 +288,7 @@ export async function startRazorpayCheckout(
       key: keyId,
       amount: createData.amount ?? params.amountPaise,
       currency: createData.currency || params.currency || "INR",
-      name: "DIKOR Atelier",
+      name: "DIKOR · A Brand of Qanimo",
       description: params.description,
       order_id: createData.order_id!,
       prefill: {
@@ -280,7 +301,7 @@ export async function startRazorpayCheckout(
         ...(params.paymentType ? { paymentType: params.paymentType } : {}),
       },
       theme: {
-        color: "#C5A059",
+        color: "#9E7B34",
       },
       handler: async (response: RazorpaySuccessResponse) => {
         if (settled) return;

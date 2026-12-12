@@ -72,8 +72,11 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const me = await getSessionUser(req);
-  const order = await db.getOrder(orderId);
+  const [me, order, existingPayment] = await Promise.all([
+    getSessionUser(req),
+    db.getOrderPaymentMeta(orderId),
+    db.findPaymentByTransactionId(razorpayPaymentId),
+  ]);
   if (!order) {
     return err("Order not found", 404);
   }
@@ -104,7 +107,6 @@ export async function POST(req: NextRequest) {
   const rawType = body.paymentType ?? body.type;
   const payType = rawType === "balance" ? "balance" : "advance";
 
-  const existingPayment = await db.findPaymentByTransactionId(razorpayPaymentId);
   if (
     existingPayment &&
     (existingPayment.orderId !== order.id || existingPayment.paymentType !== payType)
@@ -113,22 +115,24 @@ export async function POST(req: NextRequest) {
   }
 
   if (payType === "advance" && order.advancePaid) {
+    const fullOrder = await db.getOrder(order.id);
     return json({
       success: true,
       verified: true,
       alreadyPaid: true,
-      order,
+      order: fullOrder ?? order,
       razorpay_order_id: razorpayOrderId,
       razorpay_payment_id: razorpayPaymentId,
     });
   }
 
   if (payType === "balance" && order.balancePaid) {
+    const fullOrder = await db.getOrder(order.id);
     return json({
       success: true,
       verified: true,
       alreadyPaid: true,
-      order,
+      order: fullOrder ?? order,
       razorpay_order_id: razorpayOrderId,
       razorpay_payment_id: razorpayPaymentId,
     });

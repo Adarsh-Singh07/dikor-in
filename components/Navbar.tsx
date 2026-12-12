@@ -8,14 +8,12 @@ import { useAuth, api } from "@/lib/client";
 const LINKS = [
   { href: "/order", label: "Order Keepsake" },
   { href: "/gallery", label: "Gallery" },
-  { href: "/testimonials", label: "Testimonials" },
   { href: "/how-it-works", label: "Craft Process" },
+  { href: "/contact", label: "Contact" },
 ];
 
 /**
- * Minimal nav (skill tell 28): wordmark left, 2–3 text links right, no blurry
- * background, no border, no shadow, no CTA button — the glass dock is the CTA.
- * Transparent over the dark hero (cream text on the home page at the top),
+ * Minimal nav: wordmark left, clean links right, transparent over dark hero,
  * solid cream once scrolled.
  */
 export default function Navbar() {
@@ -55,9 +53,9 @@ export default function Navbar() {
     <header className={`fixed inset-x-0 top-0 z-50 ${scrolled ? "bg-cream" : "bg-transparent"}`}>
       <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:px-8">
         <Logo dark={onDark} />
-        <div className="hidden items-center gap-8 md:flex">
+        <div className="hidden items-center gap-7 md:flex">
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className={linkCls(pathname === l.href)}>
+            <Link key={l.href} href={l.href} className={`inline-flex min-h-[44px] items-center ${linkCls(pathname === l.href)}`}>
               {l.label}
             </Link>
           ))}
@@ -66,13 +64,13 @@ export default function Navbar() {
             <div className="flex items-center gap-4">
               <Link
                 href={me.role === "admin" ? "/admin" : "/dashboard"}
-                className={linkCls(pathname === (me.role === "admin" ? "/admin" : "/dashboard"))}
+                className={`inline-flex min-h-[44px] items-center ${linkCls(pathname === (me.role === "admin" ? "/admin" : "/dashboard"))}`}
               >
                 {me.role === "admin" ? "Studio Panel" : "My Orders"}
               </Link>
               <button
                 onClick={logout}
-                className={`text-sm font-medium ${onDark ? "text-cream/60 hover:text-cream" : "text-charcoal-muted hover:text-charcoal"}`}
+                className={`min-h-[44px] text-sm font-medium ${onDark ? "text-cream/60 hover:text-cream" : "text-charcoal-muted hover:text-charcoal"}`}
               >
                 Sign out
               </button>
@@ -81,7 +79,7 @@ export default function Navbar() {
               </span>
             </div>
           ) : (
-            <Link href="/auth" className={linkCls(pathname === "/auth")}>
+            <Link href="/auth" className={`inline-flex min-h-[44px] items-center ${linkCls(pathname === "/auth")}`}>
               Sign in
             </Link>
           )}

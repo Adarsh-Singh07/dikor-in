@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SectionHeading } from "@/components/ui";
 import DeliveryEstimator from "@/components/DeliveryEstimator";
-import { FLOW_STEPS, INCLUDED_ALWAYS } from "@/lib/catalog";
+import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS, FLOW_STEPS, INCLUDED_ALWAYS, whatsappOrderLink } from "@/lib/catalog";
 
 const SCALES = [
   {
@@ -9,14 +9,14 @@ const SCALES = [
     heightPct: "h-28",
     label: "5-inch Keepsake",
     price: "₹2,600",
-    fit: "Compact desk & shelf presence with engraved walnut plinth.",
+    fit: "Compact desk and shelf presence, PLA 3D printed and hand-painted with free personalised name included.",
   },
   {
     inches: '6"',
     heightPct: "h-36",
     label: "6-inch Collector Scale",
     price: "₹3,300",
-    fit: "20% taller sculpture allowing sharper fur, collar & expression work.",
+    fit: "20% taller PLA sculpture allowing sharper fur, collar, and facial expression detail with free personalised name.",
   },
 ];
 
@@ -25,7 +25,7 @@ export default function HowItWorksPage() {
     <div className="mx-auto max-w-7xl px-5 pb-28 pt-32 md:px-8">
       <SectionHeading
         title="From phone photo to doorstep"
-        sub="7 days sculpting, resin printing & hand-painting before dispatch. Delivered across India in 9–12 days."
+        sub={`${DISPATCH_DAYS} days sculpting, PLA 3D printing & hand-painting before dispatch. Delivered across India in ${DELIVERY_WINDOW_TEXT}.`}
       />
 
       {/* Visual 5-step process */}
@@ -48,14 +48,19 @@ export default function HowItWorksPage() {
 
       {/* Visual 5" vs 6" Size Comparison + Real Studio Photo */}
       <section className="mt-16 grid items-center gap-10 border-t border-charcoal/15 pt-14 lg:grid-cols-12">
-        <div className="overflow-hidden bg-cream-dark lg:col-span-6">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/pets-group.webp"
-            alt="Finished DIKOR pet miniatures on display"
-            className="aspect-[4/3] w-full object-contain"
-            loading="lazy"
-          />
+        <div className="lg:col-span-6">
+          <div className="overflow-hidden bg-cream-dark">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/pets-group.webp"
+              alt="Finished DIKOR PLA pet miniatures on display"
+              className="aspect-[4/3] w-full object-contain"
+              loading="lazy"
+            />
+          </div>
+          <p className="mt-2 text-xs text-charcoal-muted">
+            * Display base sold separately under Gifting. Ships in insured cushioned packaging (no wooden box).
+          </p>
         </div>
         <div className="lg:col-span-6">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-rosegold-dark">
@@ -64,7 +69,7 @@ export default function HowItWorksPage() {
           <h2 className="mt-2 font-display text-3xl text-charcoal md:text-4xl">
             Compare 5-inch vs 6-inch scale
           </h2>
-          <div className="mt-6 grid grid-cols-2 gap-6">
+          <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
             {SCALES.map((s) => (
               <div key={s.inches} className="border border-charcoal/15 bg-white p-5">
                 <div className="flex h-40 items-end justify-center border-b border-charcoal/10 pb-3">
@@ -81,6 +86,17 @@ export default function HowItWorksPage() {
               </div>
             ))}
           </div>
+          <p className="mt-4 text-xs text-charcoal-muted">
+            Want a standalone Display Base pedestal?{" "}
+            <a
+              href={whatsappOrderLink("Hi DIKOR! I would like a quote for a standalone Display Base pedestal.")}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-rosegold-dark underline"
+            >
+              Request quote under Gifting on WhatsApp
+            </a>
+          </p>
         </div>
       </section>
 
