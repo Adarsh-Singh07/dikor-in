@@ -28,6 +28,26 @@ export interface DBUser {
   createdAt: string;
 }
 
+export interface DBUserStat {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  role: Role;
+  createdAt: string;
+  orderCount: number;
+  totalSpent: number;
+  lastOrderAt: string | null;
+}
+
+export interface DBOtp {
+  email: string;
+  codeHash: string;
+  expiresAt: number;
+  lastSentAt: number;
+  attempts: number;
+}
+
 export interface DBProductSize {
   id: string;
   label: string;
@@ -71,6 +91,7 @@ export interface DBOrder {
   tagText?: string;
   description: string;
   photos: string[];
+  photoKeys?: string[];
   size: string;
   material: string;
   city: string;
@@ -83,6 +104,11 @@ export interface DBOrder {
   balancePaid: boolean;
   timelineDays: number;
   approvalVideoUrl: string | null;
+  proofVideoPath?: string | null;
+  proofVideoProvider?: string | null;
+  deliveredAt?: string | null;
+  proofVideoDeletedAt?: string | null;
+  photosPurgedAt?: string | null;
   approvalPhotos: string[];
   studioNotes: string;
   revisionCount: number;
@@ -91,6 +117,22 @@ export interface DBOrder {
   events: DBOrderEvent[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface DBOrderPaymentMeta {
+  id: string;
+  userId: string | null;
+  customerEmail: string | null;
+  trackingToken: string;
+  status: OrderStatus;
+  totalPrice: number;
+  advancePct: number;
+  advanceAmount: number;
+  balanceAmount: number;
+  advancePaid: boolean;
+  balancePaid: boolean;
+  title: string;
+  customerName: string;
 }
 
 export interface DBPayment {
@@ -120,6 +162,9 @@ export interface DBInvoice {
   createdAt: string;
 }
 
+const DEFAULT_MATERIAL = "PLA 3D Print + Hand-Painted Finish";
+const DEFAULT_TIMELINE_DAYS = 14;
+
 // In-memory fallback cache when offline or local testing (shared across Next.js route chunks via globalThis)
 interface LocalCacheStore {
   users: Map<string, DBUser>;
@@ -127,6 +172,7 @@ interface LocalCacheStore {
   products: Map<string, DBProduct>;
   payments: Map<string, DBPayment>;
   invoices: Map<string, DBInvoice>;
+  otps: Map<string, DBOtp>;
   seeded: boolean;
 }
 
@@ -142,8 +188,14 @@ const localCache: LocalCacheStore =
     products: new Map<string, DBProduct>(),
     payments: new Map<string, DBPayment>(),
     invoices: new Map<string, DBInvoice>(),
+    otps: new Map<string, DBOtp>(),
     seeded: false,
   });
+
+// Ensure otps map exists even if __dikorLocalCache was initialized before upgrade
+if (!localCache.otps) {
+  localCache.otps = new Map<string, DBOtp>();
+}
 
 function seedFallbackData() {
   if (localCache.seeded) return;
@@ -178,19 +230,121 @@ function seedFallbackData() {
 
 seedFallbackData();
 
+function computePaymentSplit(total: number, pct: number) {
+  const tot = Number(total) || 0;
+  const advPct = Number(pct) || 75;
+  const advanceAmount = tot > 0 ? Math.round((tot * advPct) / 100) : 0;
+  const balanceAmount = tot > 0 ? tot - advanceAmount : 0;
+  return { totalPrice: tot, advancePct: advPct, advanceAmount, balanceAmount };
+}
+
+function parseJsonArray(val: unknown): string[] {
+  if (Array.isArray(val)) return val.map((item) => String(item));
+  if (typeof val === "string") {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? parsed.map((item) => String(item)) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
 export const dikorDB = {
   // ---- PRODUCTS ----
-  async getProducts(): Promise<DBProduct[]> {
+  async getProducts(includeInactive = false): Promise<DBProduct[]> {
+    const whereClause = includeInactive
+      ? `WHERE LOWER(COALESCE(category, '')) <> 'kids'`
+      : `WHERE active = true AND LOWER(COALESCE(category, '')) <> 'kids'`;
+
     const res = await query(
-      `SELECT id, slug, name, category, tagline, description, image, price, sizes, photo_hint, active 
-       FROM products 
-       WHERE active = true AND LOWER(COALESCE(category, '')) <> 'kids'
+      `SELECT id, slug, name, category, tagline, description, image, price, sizes, photo_hint, active
+       FROM products
+       ${whereClause}
        ORDER BY sort ASC, created_at ASC`
     );
     if (res && res.rows.length > 0) {
       return res.rows.map(mapRowToProduct);
     }
-    return Array.from(localCache.products.values());
+    const cached = Array.from(localCache.products.values());
+    return includeInactive ? cached : cached.filter((p) => p.isActive);
+  },
+
+  async createProduct(input: {
+    id?: string;
+    slug?: string;
+    title: string;
+    category: string;
+    tagline?: string;
+    description?: string;
+    imageUrl?: string;
+    basePrice?: number;
+    advancePct?: number;
+    sizes?: DBProductSize[];
+    photoHint?: string;
+    isActive?: boolean;
+    sort?: number;
+  }): Promise<DBProduct> {
+    const id =
+      input.id?.trim() ||
+      `prod_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
+    const baseSlug = input.title
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    const slug = input.slug?.trim() || `${baseSlug || "item"}-${Date.now().toString(36)}`;
+    const basePrice = Number.isFinite(Number(input.basePrice)) ? Math.max(0, Math.round(Number(input.basePrice))) : 0;
+    const advancePct = Number.isFinite(Number(input.advancePct)) ? Math.round(Number(input.advancePct)) : 75;
+    const sizes = Array.isArray(input.sizes) ? input.sizes : [];
+    const imageUrl = input.imageUrl?.trim() || "/images/decor.webp";
+    const isActive = input.isActive !== false;
+    const sort = Number.isFinite(Number(input.sort)) ? Math.round(Number(input.sort)) : 50;
+
+    const res = await query(
+      `INSERT INTO products (id, slug, name, category, tagline, description, image, price, sizes, photo_hint, active, sort, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, NOW())
+       RETURNING id, slug, name, category, tagline, description, image, price, sizes, photo_hint, active`,
+      [
+        id,
+        slug,
+        input.title.trim(),
+        input.category.trim() || "Gifting",
+        input.tagline?.trim() || "",
+        input.description?.trim() || "",
+        imageUrl,
+        basePrice,
+        JSON.stringify(sizes),
+        input.photoHint?.trim() || "",
+        isActive,
+        sort,
+      ]
+    );
+
+    if (res && res.rows.length > 0) {
+      const mapped = mapRowToProduct(res.rows[0]);
+      mapped.advancePct = advancePct;
+      localCache.products.set(mapped.id, mapped);
+      return mapped;
+    }
+
+    const product: DBProduct = {
+      id,
+      title: input.title.trim(),
+      category: input.category.trim() || "Gifting",
+      tagline: input.tagline?.trim() || "",
+      description: input.description?.trim() || "",
+      imageUrl,
+      basePrice,
+      advancePct,
+      isActive,
+      sizes,
+      craftingDays: 8,
+      shippingDays: 6,
+    };
+    localCache.products.set(product.id, product);
+    return product;
   },
 
   async updateProduct(id: string, patch: Partial<DBProduct>): Promise<boolean> {
@@ -202,12 +356,28 @@ export const dikorDB = {
       sets.push(`name = $${idx++}`);
       vals.push(patch.title);
     }
+    if (patch.category !== undefined) {
+      sets.push(`category = $${idx++}`);
+      vals.push(patch.category);
+    }
+    if (patch.tagline !== undefined) {
+      sets.push(`tagline = $${idx++}`);
+      vals.push(patch.tagline);
+    }
+    if (patch.description !== undefined) {
+      sets.push(`description = $${idx++}`);
+      vals.push(patch.description);
+    }
+    if (patch.imageUrl !== undefined) {
+      sets.push(`image = $${idx++}`);
+      vals.push(patch.imageUrl);
+    }
     if (patch.basePrice !== undefined) {
       sets.push(`price = $${idx++}`);
       vals.push(patch.basePrice);
     }
     if (patch.sizes !== undefined) {
-      sets.push(`sizes = $${idx++}`);
+      sets.push(`sizes = $${idx++}::jsonb`);
       vals.push(JSON.stringify(patch.sizes));
     }
     if (patch.isActive !== undefined) {
@@ -215,24 +385,35 @@ export const dikorDB = {
       vals.push(patch.isActive);
     }
 
+    const p = localCache.products.get(id);
+    if (p) Object.assign(p, patch);
+
     if (sets.length > 0) {
       vals.push(id);
       const res = await query(`UPDATE products SET ${sets.join(", ")} WHERE id = $${idx}`, vals);
-      if (res && res.rowCount && res.rowCount > 0) return true;
+      if (res && res.rowCount !== null && res.rowCount > 0) return true;
     }
 
-    const p = localCache.products.get(id);
-    if (p) Object.assign(p, patch);
-    return true;
+    return Boolean(p || sets.length === 0);
+  },
+
+  async deleteProduct(id: string): Promise<boolean> {
+    const res = await query(`UPDATE products SET active = false WHERE id = $1`, [id]);
+    const cached = localCache.products.get(id);
+    if (cached) cached.isActive = false;
+    if (res && res.rowCount !== null) {
+      return res.rowCount > 0 || Boolean(cached);
+    }
+    return Boolean(cached);
   },
 
   // ---- USERS ----
   async findUserByEmail(email: string): Promise<DBUser | null> {
     const clean = email.trim().toLowerCase();
     const res = await query(
-      `SELECT id, name, email, phone, role, password_hash, created_at 
-       FROM users 
-       WHERE email ILIKE $1 
+      `SELECT id, name, email, phone, role, password_hash, created_at
+       FROM users
+       WHERE email ILIKE $1
        LIMIT 1`,
       [clean]
     );
@@ -251,9 +432,9 @@ export const dikorDB = {
     if (!clean) return null;
     const last10 = clean.length >= 10 ? clean.slice(-10) : clean;
     const res = await query(
-      `SELECT id, name, email, phone, role, password_hash, created_at 
-       FROM users 
-       WHERE phone = $1 
+      `SELECT id, name, email, phone, role, password_hash, created_at
+       FROM users
+       WHERE phone = $1
           OR RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) = $2
        LIMIT 1`,
       [clean, last10]
@@ -273,9 +454,9 @@ export const dikorDB = {
 
   async getUser(id: string): Promise<DBUser | null> {
     const res = await query(
-      `SELECT id, name, email, phone, role, password_hash, created_at 
-       FROM users 
-       WHERE id = $1 
+      `SELECT id, name, email, phone, role, password_hash, created_at
+       FROM users
+       WHERE id = $1
        LIMIT 1`,
       [id]
     );
@@ -300,7 +481,7 @@ export const dikorDB = {
         : arg;
 
     const id = `usr_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
-    const email = user.email ? user.email.toLowerCase() : null;
+    const email = user.email ? user.email.trim().toLowerCase() : null;
     const phone = user.phone || null;
     const password = user.password || "";
     const role = user.role || "customer";
@@ -329,6 +510,161 @@ export const dikorDB = {
     return newUser;
   },
 
+  async getUserStatsForAdmin(): Promise<DBUserStat[]> {
+    const res = await query(
+      `SELECT
+         u.id,
+         u.name,
+         u.email,
+         u.phone,
+         u.role,
+         u.created_at,
+         COUNT(o.id)::int AS order_count,
+         COALESCE(SUM(CASE WHEN o.status <> 'cancelled' THEN o.price ELSE 0 END), 0)::int AS total_spent,
+         MAX(o.created_at) AS last_order_at
+       FROM users u
+       LEFT JOIN orders o
+         ON o.user_id = u.id
+         OR (u.email IS NOT NULL AND o.customer_email IS NOT NULL AND LOWER(o.customer_email) = LOWER(u.email))
+       GROUP BY u.id, u.name, u.email, u.phone, u.role, u.created_at
+       ORDER BY u.created_at DESC`
+    );
+
+    if (res && res.rows.length > 0) {
+      return res.rows.map((r) => ({
+        id: r.id,
+        name: r.name || "Customer",
+        email: r.email || null,
+        phone: r.phone || null,
+        role: (r.role as Role) || "customer",
+        createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
+        orderCount: Number(r.order_count) || 0,
+        totalSpent: Number(r.total_spent) || 0,
+        lastOrderAt: r.last_order_at ? new Date(r.last_order_at).toISOString() : null,
+      }));
+    }
+
+    const allOrders = Array.from(localCache.orders.values());
+    return Array.from(localCache.users.values())
+      .map((u) => {
+        const userOrders = allOrders.filter(
+          (o) =>
+            o.userId === u.id ||
+            (u.email && o.customerEmail && o.customerEmail.toLowerCase() === u.email.toLowerCase())
+        );
+        const totalSpent = userOrders
+          .filter((o) => o.status !== "cancelled")
+          .reduce((sum, o) => sum + (o.totalPrice || 0), 0);
+        const sortedDates = userOrders.map((o) => o.createdAt).sort((a, b) => b.localeCompare(a));
+        return {
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          phone: u.phone,
+          role: u.role,
+          createdAt: u.createdAt,
+          orderCount: userOrders.length,
+          totalSpent,
+          lastOrderAt: sortedDates[0] || null,
+        };
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+
+  // ---- OTPS ----
+  async getOtp(email: string): Promise<DBOtp | null> {
+    const clean = email.trim().toLowerCase();
+    if (!clean) return null;
+
+    const res = await query(
+      `SELECT email, code_hash, expires_at, last_sent_at, attempts
+       FROM otps
+       WHERE LOWER(email) = $1
+       LIMIT 1`,
+      [clean]
+    );
+    if (res && res.rows.length > 0) {
+      const r = res.rows[0];
+      return {
+        email: String(r.email).toLowerCase(),
+        codeHash: String(r.code_hash),
+        expiresAt: Number(r.expires_at) || 0,
+        lastSentAt: Number(r.last_sent_at) || 0,
+        attempts: Number(r.attempts) || 0,
+      };
+    }
+
+    return localCache.otps.get(clean) ?? null;
+  },
+
+  async upsertOtp(
+    email: string,
+    codeHash: string,
+    expiresAt: number,
+    lastSentAt: number
+  ): Promise<DBOtp> {
+    const clean = email.trim().toLowerCase();
+    const res = await query(
+      `INSERT INTO otps (email, code_hash, expires_at, last_sent_at, attempts)
+       VALUES ($1, $2, $3, $4, 0)
+       ON CONFLICT (email) DO UPDATE SET
+         code_hash = EXCLUDED.code_hash,
+         expires_at = EXCLUDED.expires_at,
+         last_sent_at = EXCLUDED.last_sent_at,
+         attempts = 0
+       RETURNING email, code_hash, expires_at, last_sent_at, attempts`,
+      [clean, codeHash, expiresAt, lastSentAt]
+    );
+
+    if (res && res.rows.length > 0) {
+      const r = res.rows[0];
+      return {
+        email: String(r.email).toLowerCase(),
+        codeHash: String(r.code_hash),
+        expiresAt: Number(r.expires_at) || expiresAt,
+        lastSentAt: Number(r.last_sent_at) || lastSentAt,
+        attempts: Number(r.attempts) || 0,
+      };
+    }
+
+    const otp: DBOtp = {
+      email: clean,
+      codeHash,
+      expiresAt,
+      lastSentAt,
+      attempts: 0,
+    };
+    localCache.otps.set(clean, otp);
+    return otp;
+  },
+
+  async incrementOtpAttempts(email: string): Promise<number> {
+    const clean = email.trim().toLowerCase();
+    if (!clean) return 0;
+
+    const res = await query(
+      `UPDATE otps SET attempts = attempts + 1 WHERE LOWER(email) = $1 RETURNING attempts`,
+      [clean]
+    );
+    if (res && res.rows.length > 0) {
+      return Number(res.rows[0].attempts) || 0;
+    }
+
+    const cached = localCache.otps.get(clean);
+    if (cached) {
+      cached.attempts += 1;
+      return cached.attempts;
+    }
+    return 0;
+  },
+
+  async deleteOtp(email: string): Promise<void> {
+    const clean = email.trim().toLowerCase();
+    if (!clean) return;
+    await query(`DELETE FROM otps WHERE LOWER(email) = $1`, [clean]);
+    localCache.otps.delete(clean);
+  },
+
   // ---- ORDERS ----
   async getOrders(): Promise<DBOrder[]> {
     const res = await query(`SELECT * FROM orders ORDER BY created_at DESC`);
@@ -343,8 +679,8 @@ export const dikorDB = {
     const cleanPhone = phone ? phone.replace(/\D/g, "") : null;
 
     const res = await query(
-      `SELECT * FROM orders 
-       WHERE user_id = $1 
+      `SELECT * FROM orders
+       WHERE user_id = $1
           OR ($2::text IS NOT NULL AND (customer_email ILIKE $2 OR user_id IN (SELECT id FROM users WHERE email ILIKE $2)))
           OR ($3::text IS NOT NULL AND (phone = $3 OR user_id IN (SELECT id FROM users WHERE phone = $3)))
        ORDER BY created_at DESC`,
@@ -375,6 +711,57 @@ export const dikorDB = {
     return null;
   },
 
+  async getOrderPaymentMeta(id: string): Promise<DBOrderPaymentMeta | null> {
+    const res = await query(
+      `SELECT id, user_id, customer_email, tracking_token, status, price, advance_pct, advance_paid, balance_paid, title, customer_name
+       FROM orders
+       WHERE id = $1 OR tracking_token = $1
+       LIMIT 1`,
+      [id]
+    );
+    if (res && res.rows.length > 0) {
+      const r = res.rows[0];
+      const split = computePaymentSplit(Number(r.price) || 0, Number(r.advance_pct) || 75);
+      return {
+        id: r.id,
+        userId: r.user_id ?? null,
+        customerEmail: r.customer_email ?? null,
+        trackingToken: r.tracking_token || r.id,
+        status: (r.status as OrderStatus) || "photos_received",
+        totalPrice: split.totalPrice,
+        advancePct: split.advancePct,
+        advanceAmount: split.advanceAmount,
+        balanceAmount: split.balanceAmount,
+        advancePaid: Boolean(r.advance_paid),
+        balancePaid: Boolean(r.balance_paid),
+        title: r.title || "Custom 3D Figurine",
+        customerName: r.customer_name || "Customer",
+      };
+    }
+
+    for (const o of localCache.orders.values()) {
+      if (o.id === id || o.trackingToken === id) {
+        const split = computePaymentSplit(o.totalPrice, o.advancePct);
+        return {
+          id: o.id,
+          userId: o.userId,
+          customerEmail: o.customerEmail,
+          trackingToken: o.trackingToken,
+          status: o.status,
+          totalPrice: split.totalPrice,
+          advancePct: split.advancePct,
+          advanceAmount: split.advanceAmount,
+          balanceAmount: split.balanceAmount,
+          advancePaid: o.advancePaid,
+          balancePaid: o.balancePaid,
+          title: o.title,
+          customerName: o.customerName,
+        };
+      }
+    }
+    return null;
+  },
+
   async createOrder(data: {
     userId?: string | null;
     customerName: string;
@@ -387,7 +774,10 @@ export const dikorDB = {
     tagText?: string;
     description?: string;
     photos?: string[];
+    photoKeys?: string[];
     size: string;
+    material?: string;
+    timelineDays?: number;
     price?: number | null;
     totalPrice?: number;
     advancePct?: number;
@@ -403,8 +793,13 @@ export const dikorDB = {
           ? data.price
           : 0;
     const advancePct = data.advancePct || 75;
-    const advanceAmount = finalPrice > 0 ? Math.round((finalPrice * advancePct) / 100) : 0;
-    const balanceAmount = finalPrice > 0 ? finalPrice - advanceAmount : 0;
+    const { advanceAmount, balanceAmount } = computePaymentSplit(finalPrice, advancePct);
+    const material = data.material || DEFAULT_MATERIAL;
+    const timelineDays =
+      typeof data.timelineDays === "number" && data.timelineDays > 0
+        ? Math.round(data.timelineDays)
+        : DEFAULT_TIMELINE_DAYS;
+    const photoKeys = Array.isArray(data.photoKeys) ? data.photoKeys : [];
     const now = new Date().toISOString();
 
     const initialEvent: DBOrderEvent = {
@@ -416,14 +811,14 @@ export const dikorDB = {
 
     const res = await query(
       `INSERT INTO orders (
-        id, user_id, title, category, description, photos, size, material, city, 
-        pincode, address, phone, source, status, price, advance_pct, timeline_days, 
-        demo_video, demo_note, revision_count, production_stage, advance_paid, balance_paid, 
-        courier, tracking_id, invoice_no, events, tracking_token, customer_name, customer_email, 
+        id, user_id, title, category, description, photos, photo_keys, size, material, city,
+        pincode, address, phone, source, status, price, advance_pct, timeline_days,
+        demo_video, demo_note, revision_count, production_stage, advance_paid, balance_paid,
+        courier, tracking_id, invoice_no, events, tracking_token, customer_name, customer_email,
         subject_name, tag_text, created_at, updated_at
       ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 
-        $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, NOW(), NOW()
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+        $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, NOW(), NOW()
       ) RETURNING *`,
       [
         orderId,
@@ -432,8 +827,9 @@ export const dikorDB = {
         data.category,
         data.description || "",
         JSON.stringify(data.photos || []),
+        JSON.stringify(photoKeys),
         data.size,
-        "Precision SLA Resin + Hand-Paint",
+        material,
         data.city || "Pan India",
         "",
         "",
@@ -442,7 +838,7 @@ export const dikorDB = {
         "photos_received",
         finalPrice,
         advancePct,
-        12,
+        timelineDays,
         null,
         "",
         0,
@@ -479,8 +875,9 @@ export const dikorDB = {
       tagText: data.tagText || "",
       description: data.description || "",
       photos: data.photos || [],
+      photoKeys,
       size: data.size,
-      material: "Precision SLA Resin + Hand-Paint",
+      material,
       city: data.city || "Pan India",
       status: "photos_received",
       totalPrice: finalPrice,
@@ -489,8 +886,13 @@ export const dikorDB = {
       balanceAmount,
       advancePaid: false,
       balancePaid: false,
-      timelineDays: 12,
+      timelineDays,
       approvalVideoUrl: null,
+      proofVideoPath: null,
+      proofVideoProvider: null,
+      deliveredAt: null,
+      proofVideoDeletedAt: null,
+      photosPurgedAt: null,
       approvalPhotos: [],
       studioNotes: "",
       revisionCount: 0,
@@ -515,16 +917,20 @@ export const dikorDB = {
     if (!existing) return null;
 
     const now = new Date().toISOString();
-    let events = existing.events || [];
+    let events = Array.isArray(patch.events) ? patch.events : existing.events || [];
+    let eventsChanged = Array.isArray(patch.events);
 
-    if (patch.status && patch.status !== existing.status) {
+    const statusChanged = Boolean(patch.status && patch.status !== existing.status);
+    const hasExplicitNote = Boolean(eventNote && eventNote.trim().length > 0);
+    if (!eventsChanged && (statusChanged || hasExplicitNote)) {
       const ev: DBOrderEvent = {
         at: now,
-        status: patch.status,
-        note: eventNote || `Status updated to ${patch.status}`,
+        status: patch.status || existing.status,
+        note: eventNote?.trim() || `Status updated to ${patch.status}`,
         by: by || "admin",
       };
       events = [...events, ev];
+      eventsChanged = true;
     }
 
     const sets: string[] = ["updated_at = NOW()"];
@@ -534,8 +940,18 @@ export const dikorDB = {
     if (patch.status !== undefined) {
       sets.push(`status = $${idx++}`);
       vals.push(patch.status);
+    }
+    if (eventsChanged) {
       sets.push(`events = $${idx++}`);
       vals.push(JSON.stringify(events));
+    }
+    if (patch.photos !== undefined) {
+      sets.push(`photos = $${idx++}::jsonb`);
+      vals.push(JSON.stringify(patch.photos));
+    }
+    if (patch.photoKeys !== undefined) {
+      sets.push(`photo_keys = $${idx++}::jsonb`);
+      vals.push(JSON.stringify(patch.photoKeys));
     }
     if (patch.totalPrice !== undefined) {
       sets.push(`price = $${idx++}`);
@@ -564,6 +980,31 @@ export const dikorDB = {
     if (patch.approvalVideoUrl !== undefined) {
       sets.push(`demo_video = $${idx++}`);
       vals.push(patch.approvalVideoUrl);
+    }
+    if (patch.proofVideoPath !== undefined) {
+      sets.push(`proof_video_path = $${idx++}`);
+      vals.push(patch.proofVideoPath);
+    }
+    if (patch.proofVideoProvider !== undefined) {
+      sets.push(`proof_video_provider = $${idx++}`);
+      vals.push(patch.proofVideoProvider);
+    }
+    if (patch.deliveredAt !== undefined) {
+      sets.push(`delivered_at = $${idx++}`);
+      vals.push(patch.deliveredAt);
+    } else if (
+      patch.status === "delivered" &&
+      (existing.status !== "delivered" || !existing.deliveredAt)
+    ) {
+      sets.push(`delivered_at = NOW()`);
+    }
+    if (patch.proofVideoDeletedAt !== undefined) {
+      sets.push(`proof_video_deleted_at = $${idx++}`);
+      vals.push(patch.proofVideoDeletedAt);
+    }
+    if (patch.photosPurgedAt !== undefined) {
+      sets.push(`photos_purged_at = $${idx++}`);
+      vals.push(patch.photosPurgedAt);
     }
     if (patch.studioNotes !== undefined) {
       sets.push(`demo_note = $${idx++}`);
@@ -594,21 +1035,90 @@ export const dikorDB = {
 
     const updatedTotal = patch.totalPrice !== undefined ? patch.totalPrice : existing.totalPrice;
     const updatedAdvPct = patch.advancePct !== undefined ? patch.advancePct : existing.advancePct;
-    const updatedAdvAmt = updatedTotal > 0 ? Math.round((updatedTotal * (updatedAdvPct || 75)) / 100) : 0;
-    const updatedBalAmt = updatedTotal > 0 ? updatedTotal - updatedAdvAmt : 0;
+    const { advanceAmount, balanceAmount } = computePaymentSplit(updatedTotal, updatedAdvPct);
+    const autoDeliveredAt =
+      patch.deliveredAt !== undefined
+        ? patch.deliveredAt
+        : patch.status === "delivered" && (existing.status !== "delivered" || !existing.deliveredAt)
+          ? now
+          : existing.deliveredAt ?? null;
 
     const updated: DBOrder = {
       ...existing,
       ...patch,
       totalPrice: updatedTotal,
       advancePct: updatedAdvPct,
-      advanceAmount: updatedAdvAmt,
-      balanceAmount: updatedBalAmt,
+      advanceAmount,
+      balanceAmount,
+      deliveredAt: autoDeliveredAt,
       events,
       updatedAt: now,
     };
     localCache.orders.set(id, updated);
     return updated;
+  },
+
+  async deleteOrder(id: string): Promise<boolean> {
+    const res = await query(`DELETE FROM orders WHERE id = $1 RETURNING id`, [id]);
+    const existedInCache = localCache.orders.delete(id);
+    if (res && res.rowCount !== null) {
+      return res.rowCount > 0 || existedInCache;
+    }
+    return existedInCache;
+  },
+
+  async getOrdersWithExpiredProofVideos(daysAfterDelivery = 7): Promise<DBOrder[]> {
+    const days = Math.max(1, Math.floor(Number(daysAfterDelivery) || 7));
+    const res = await query(
+      `SELECT * FROM orders
+       WHERE status = 'delivered'
+         AND delivered_at IS NOT NULL
+         AND delivered_at <= NOW() - make_interval(days => $1)
+         AND proof_video_deleted_at IS NULL
+         AND (
+           (demo_video IS NOT NULL AND demo_video <> '')
+           OR (proof_video_path IS NOT NULL AND proof_video_path <> '')
+         )
+       ORDER BY delivered_at ASC`,
+      [days]
+    );
+    if (res) {
+      return res.rows.map(mapRowToOrder);
+    }
+
+    const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+    return Array.from(localCache.orders.values()).filter((o) => {
+      if (o.status !== "delivered" || !o.deliveredAt || o.proofVideoDeletedAt) return false;
+      const hasVideo = Boolean(o.approvalVideoUrl || o.proofVideoPath);
+      if (!hasVideo) return false;
+      return new Date(o.deliveredAt).getTime() <= cutoff;
+    });
+  },
+
+  async getOrdersWithPurgeablePhotos(daysOld = 30): Promise<DBOrder[]> {
+    const days = Math.max(1, Math.floor(Number(daysOld) || 30));
+    const res = await query(
+      `SELECT * FROM orders
+       WHERE photos_purged_at IS NULL
+         AND created_at <= NOW() - make_interval(days => $1)
+         AND (
+           jsonb_array_length(COALESCE(photos, '[]'::jsonb)) > 1
+           OR jsonb_array_length(COALESCE(photo_keys, '[]'::jsonb)) > 1
+         )
+       ORDER BY created_at ASC`,
+      [days]
+    );
+    if (res) {
+      return res.rows.map(mapRowToOrder);
+    }
+
+    const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+    return Array.from(localCache.orders.values()).filter((o) => {
+      if (o.photosPurgedAt) return false;
+      const count = Math.max(o.photos?.length || 0, o.photoKeys?.length || 0);
+      if (count <= 1) return false;
+      return new Date(o.createdAt).getTime() <= cutoff;
+    });
   },
 
   // ---- CLAIM GUEST ORDERS ----
@@ -618,11 +1128,11 @@ export const dikorDB = {
     const cleanPhone = phone ? phone.replace(/\D/g, "") : null;
 
     const res = await query(
-      `UPDATE orders 
-       SET user_id = $1 
-       WHERE (user_id IS NULL OR user_id = 'u_guest' OR user_id LIKE 'usr_%') 
+      `UPDATE orders
+       SET user_id = $1
+       WHERE (user_id IS NULL OR user_id = 'u_guest' OR user_id LIKE 'usr_%')
          AND (
-           ($2::text IS NOT NULL AND customer_email ILIKE $2) 
+           ($2::text IS NOT NULL AND customer_email ILIKE $2)
            OR ($3::text IS NOT NULL AND phone = $3)
          )
        RETURNING id`,
@@ -632,7 +1142,18 @@ export const dikorDB = {
     if (res && res.rowCount !== null) {
       return res.rowCount;
     }
-    return 0;
+
+    let claimed = 0;
+    for (const o of localCache.orders.values()) {
+      const isGuestOrUser = !o.userId || o.userId === "u_guest" || o.userId.startsWith("usr_");
+      const emailMatch = Boolean(cleanEmail && o.customerEmail?.toLowerCase() === cleanEmail);
+      const phoneMatch = Boolean(cleanPhone && o.customerPhone?.replace(/\D/g, "") === cleanPhone);
+      if (isGuestOrUser && (emailMatch || phoneMatch)) {
+        o.userId = userId;
+        claimed += 1;
+      }
+    }
+    return claimed;
   },
 
   // ---- PAYMENTS ----
@@ -714,12 +1235,12 @@ export const dikorDB = {
 
     await query(
       `INSERT INTO invoices (
-        id, order_id, invoice_number, amount, advance_paid, balance_paid, 
+        id, order_id, invoice_number, amount, advance_paid, balance_paid,
         customer_name, customer_email, customer_phone, html_content, sent_to_email, sent_at, created_at
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW())
-      ON CONFLICT (id) DO UPDATE SET 
-        amount = EXCLUDED.amount, 
-        advance_paid = EXCLUDED.advance_paid, 
+      ON CONFLICT (id) DO UPDATE SET
+        amount = EXCLUDED.amount,
+        advance_paid = EXCLUDED.advance_paid,
         balance_paid = EXCLUDED.balance_paid`,
       [
         invId,
@@ -736,7 +1257,6 @@ export const dikorDB = {
       ]
     );
 
-    // Also update invoice_no on orders table
     await query(`UPDATE orders SET invoice_no = $1 WHERE id = $2`, [invNumber, order.id]);
 
     const invoice: DBInvoice = {
@@ -771,7 +1291,7 @@ export const dikorDB = {
 };
 
 function mapRowToProduct(r: Record<string, any>): DBProduct {
-  const basePrice = Number(r.price) || 2600;
+  const basePrice = Number(r.price) || 0;
   let parsedSizes: DBProductSize[] = [];
   try {
     if (typeof r.sizes === "string") {
@@ -785,8 +1305,8 @@ function mapRowToProduct(r: Record<string, any>): DBProduct {
 
   if (parsedSizes.length === 0 && (r.category === "Dogs" || r.category === "Cats" || r.category === "Pets")) {
     parsedSizes = [
-      { id: "5in", label: "5-inch · Custom Miniature", price: 2600, popular: true },
-      { id: "6in", label: "6-inch · Collector Miniature", price: 3300 },
+      { id: r.category === "Cats" ? "cat-5" : "dog-5", label: "5-inch · Custom Miniature", price: 2600, popular: true },
+      { id: r.category === "Cats" ? "cat-6" : "dog-6", label: "6-inch · Collector Miniature", price: 3300 },
     ];
   }
 
@@ -801,25 +1321,20 @@ function mapRowToProduct(r: Record<string, any>): DBProduct {
     advancePct: 75,
     isActive: r.active !== false,
     sizes: parsedSizes,
-    craftingDays: 7,
-    shippingDays: 4,
+    craftingDays: 8,
+    shippingDays: 6,
   };
 }
 
 function mapRowToOrder(r: Record<string, any>): DBOrder {
   const rawPrice = r.price !== undefined && r.price !== null ? r.price : r.total_price;
-  const tot = rawPrice !== undefined && rawPrice !== null ? Number(rawPrice) : 0;
-  const advPct = Number(r.advance_pct) || 75;
-  const advAmt = tot > 0 ? Math.round((tot * advPct) / 100) : 0;
-  const balAmt = tot > 0 ? tot - advAmt : 0;
+  const { totalPrice, advancePct, advanceAmount, balanceAmount } = computePaymentSplit(
+    Number(rawPrice) || 0,
+    Number(r.advance_pct) || 75
+  );
 
-  let parsedPhotos: string[] = [];
-  try {
-    if (typeof r.photos === "string") parsedPhotos = JSON.parse(r.photos);
-    else if (Array.isArray(r.photos)) parsedPhotos = r.photos;
-  } catch {
-    parsedPhotos = [];
-  }
+  const parsedPhotos = parseJsonArray(r.photos);
+  const parsedPhotoKeys = parseJsonArray(r.photo_keys);
 
   let parsedEvents: DBOrderEvent[] = [];
   try {
@@ -843,18 +1358,24 @@ function mapRowToOrder(r: Record<string, any>): DBOrder {
     tagText: r.tag_text || "",
     description: r.description || r.notes || "",
     photos: parsedPhotos,
+    photoKeys: parsedPhotoKeys,
     size: r.size || "Standard",
-    material: r.material || "Precision SLA Resin + Hand-Paint",
+    material: r.material || DEFAULT_MATERIAL,
     city: r.city || "Pan India",
     status: (r.status as OrderStatus) || "photos_received",
-    totalPrice: tot,
-    advancePct: advPct,
-    advanceAmount: advAmt,
-    balanceAmount: balAmt,
+    totalPrice,
+    advancePct,
+    advanceAmount,
+    balanceAmount,
     advancePaid: Boolean(r.advance_paid),
     balancePaid: Boolean(r.balance_paid),
-    timelineDays: Number(r.timeline_days) || 12,
+    timelineDays: Number(r.timeline_days) || DEFAULT_TIMELINE_DAYS,
     approvalVideoUrl: r.demo_video || null,
+    proofVideoPath: r.proof_video_path || null,
+    proofVideoProvider: r.proof_video_provider || null,
+    deliveredAt: r.delivered_at ? new Date(r.delivered_at).toISOString() : null,
+    proofVideoDeletedAt: r.proof_video_deleted_at ? new Date(r.proof_video_deleted_at).toISOString() : null,
+    photosPurgedAt: r.photos_purged_at ? new Date(r.photos_purged_at).toISOString() : null,
     approvalPhotos: Array.isArray(r.approval_photos) ? r.approval_photos : [],
     studioNotes: r.demo_note || r.studio_notes || "",
     revisionCount: Number(r.revision_count) || 0,

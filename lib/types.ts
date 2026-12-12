@@ -46,6 +46,7 @@ export interface Order {
   tagText?: string;
   description: string;
   photos: string[];
+  photoKeys?: string[];
   size: string;
   material: string;
   city: string;
@@ -58,6 +59,11 @@ export interface Order {
   balancePaid: boolean;
   timelineDays: number;
   approvalVideoUrl: string | null;
+  proofVideoPath?: string | null;
+  proofVideoProvider?: string | null;
+  deliveredAt?: string | null;
+  proofVideoDeletedAt?: string | null;
+  photosPurgedAt?: string | null;
   approvalPhotos: string[];
   studioNotes: string;
   revisionCount: number;
@@ -73,7 +79,7 @@ export const PIPELINE_STEPS: { key: string; label: string; statuses: OrderStatus
     key: "photos",
     label: "Photos received",
     statuses: ["photos_received", "advance_pending"],
-    blurb: "Your 4–5 reference photos are in: our studio studies every detail.",
+    blurb: "Your 4+ reference photos are in: our studio studies every detail.",
   },
   {
     key: "advance",
@@ -85,7 +91,7 @@ export const PIPELINE_STEPS: { key: string; label: string; statuses: OrderStatus
     key: "production",
     label: "Printing & painting",
     statuses: ["in_production"],
-    blurb: "Sculpted, resin-printed, and hand-painted in our Jalandhar studio (ready in 7 days).",
+    blurb: "Sculpted, PLA 3D printed, and hand-painted in our Jalandhar studio (ready in 8 days).",
   },
   {
     key: "approval",
@@ -103,13 +109,13 @@ export const PIPELINE_STEPS: { key: string; label: string; statuses: OrderStatus
     key: "balance",
     label: "25% balance paid",
     statuses: ["balance_paid"],
-    blurb: "Balance cleared. Packed in a velvet-lined wooden box for dispatch.",
+    blurb: "Balance cleared. Packed in insured cushioned protective packaging for dispatch.",
   },
   {
     key: "shipped",
     label: "Shipped",
     statuses: ["shipped"],
-    blurb: "On its way across India (9–12 days total turnaround).",
+    blurb: "On its way across India (11-17 days total turnaround).",
   },
   {
     key: "delivered",
@@ -137,7 +143,7 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
 export const CATEGORIES: { key: "Dogs" | "Cats" | "Gifting"; tagline: string; from: string }[] = [
   { key: "Dogs", tagline: "Lifelike 5\" and 6\" dog keepsakes", from: "₹2,600" },
   { key: "Cats", tagline: "Hand-painted 5\" and 6\" cat miniatures", from: "₹2,600" },
-  { key: "Gifting", tagline: "Custom 3D gifts quoted on WhatsApp", from: "Confirmed on WhatsApp" },
+  { key: "Gifting", tagline: "Custom 3D gifts & bases quoted on WhatsApp", from: "Confirmed on WhatsApp" },
 ];
 
 export const inr = (n: number) => "₹" + (n || 0).toLocaleString("en-IN");
