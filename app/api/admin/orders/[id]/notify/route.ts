@@ -40,7 +40,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   });
 
   if (!mailRes.success) {
-    return err(mailRes.error || "Could not send custom email", 502);
+    console.error(`[admin notify] resend failed for ${order.customerEmail}:`, mailRes.error);
+    return err(
+      "The email provider rejected this send. Check the server logs for the provider message.",
+      502
+    );
   }
 
   const updated = await db.updateOrder(

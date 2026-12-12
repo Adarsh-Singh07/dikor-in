@@ -47,7 +47,22 @@ export async function POST(req: NextRequest) {
   });
 
   if (!mailResult.success) {
-    return err(mailResult.error || "Failed to send verification code. Please try again.", 500);
+    // The code was never delivered, so drop it. Otherwise the 45 second
+    // cooldown would lock the customer out of a code they never received.
+    await dikorDB.deleteOtp(rawEmail).catch(() => undefined);
+
+    const providerMessage = (mailResult.error || "").toLowerCase();
+    const undeliverable =
+      providerMessage.includes("invalid `to` field") ||
+      providerMessage.includes("testing email address") ||
+      providerMessage.includes("not a valid email");
+
+    return err(
+      undeliverable
+        ? "That email address cannot receive messages. Please check it and try a different one."
+        : "We could not send the verification code right now. Please try again in a moment.",
+      502
+    );
   }
 
   const responsePayload: Record<string, unknown> = {
