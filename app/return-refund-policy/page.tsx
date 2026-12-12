@@ -34,7 +34,7 @@ const SECTIONS = [
   {
     title: "4. 48-Hour Unboxing Transit Damage Replacement",
     body: [
-      "All keepsakes ship in insured cushioned packaging (no wooden keepsake box; display base sold separately under Gifting). In the rare event your parcel arrives damaged in transit, DIKOR provides a free studio repair or full replacement.",
+      "All keepsakes ship in insured cushioned packaging (display base sold separately under Gifting). In the rare event your parcel arrives damaged in transit, DIKOR provides a free studio repair or full replacement.",
       "To claim a transit damage replacement, please record a continuous, unedited unboxing video showing the sealed shipping label and damaged item, and share it with your Order ID within 48 hours of delivery via WhatsApp (+91 98780 70123) or email at orders@dikor.in.",
     ],
   },

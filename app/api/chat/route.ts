@@ -130,7 +130,7 @@ Verified DIKOR Studio Facts:
 - Craft & Inclusions:
   - Printed in PLA and hand-painted in acrylic.
   - Free personalised name included.
-  - NO wooden velvet box (ships in insured cushioned packaging).
+  - Ships in insured cushioned packaging.
   - NO plinth/display base included with pet miniatures (Display Base is sold separately under Gifting).
 - 4 Required Photos for Dogs & Cats:
   1. Main Photo: Front eye-level

@@ -42,12 +42,12 @@ export default function OrderPage() {
               </li>
             </ol>
             <div className="mt-5 border-t border-charcoal/10 pt-4 text-xs text-charcoal-muted">
-              Free personalised name included. * Base sold separately under Gifting.{" "}
+              <p>Free personalised name included. * Base sold separately under Gifting.</p>
               <a
                 href={whatsappOrderLink("Hi DIKOR! I would like a quote for custom gifting or a Display Base pedestal.")}
                 target="_blank"
                 rel="noreferrer"
-                className="font-semibold text-rosegold-dark underline"
+                className="mt-1 inline-flex min-h-[44px] items-center font-semibold text-rosegold-dark underline"
               >
                 Quote on WhatsApp
               </a>

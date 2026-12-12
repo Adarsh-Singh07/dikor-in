@@ -147,7 +147,7 @@ export async function sendOrderConfirmationEmail(params: {
       <div style="margin:20px 0;padding:18px;background-color:#FAF7F2;border:1px solid #E5DEC9;">
         <p style="margin:0 0 8px 0;"><strong>Order ID:</strong> #${escapeHtml(params.orderId)}</p>
         <p style="margin:0 0 8px 0;"><strong>Craft &amp; Finish:</strong> PLA 3D printing + hand-painted finish (free personalised name included)</p>
-        <p style="margin:0 0 8px 0;"><strong>Packaging &amp; Base:</strong> Insured cushioned packaging (no wooden velvet box; display base sold separately under Gifting)</p>
+        <p style="margin:0 0 8px 0;"><strong>Packaging &amp; Base:</strong> Insured cushioned packaging (display base sold separately under Gifting)</p>
         <p style="margin:0 0 8px 0;"><strong>Delivery Window:</strong> 11-17 days total (8 days studio crafting + PIN-code transit)</p>
         <p style="margin:0;">${priceLine}</p>
       </div>
@@ -182,7 +182,7 @@ export async function sendPaymentReceiptEmail(params: {
   const nextStep =
     params.paymentType === "advance"
       ? "Your studio slot is reserved. Our artists begin 3D sculpting, PLA printing, and hand-painting now (free personalised name included) and will share your 360-degree craft proof video in around 8 days."
-      : "Your keepsake is cleared for dispatch in insured cushioned packaging (no wooden velvet box). Total delivery completes within 11-17 days from order confirmation, and your tracking details will arrive shortly.";
+      : "Your keepsake is cleared for dispatch in insured cushioned packaging. Total delivery completes within 11-17 days from order confirmation, and your tracking details will arrive shortly.";
 
   const html = baseEmailShell({
     pretitle: `Payment Verified · #${params.orderId}`,
@@ -228,7 +228,7 @@ export async function sendStatusUpdateEmail(params: {
     shipped: {
       subject: `Dispatched: Order #${params.orderId} is on its way`,
       heading: "Your keepsake has been dispatched",
-      copy: "Your sculpture has left our Jalandhar studio in insured cushioned packaging (no wooden velvet box). Pan-India delivery typically completes within 11-17 days total from order confirmation.",
+      copy: "Your sculpture has left our Jalandhar studio in insured cushioned packaging. Pan-India delivery typically completes within 11-17 days total from order confirmation.",
     },
   };
 

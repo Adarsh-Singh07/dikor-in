@@ -90,6 +90,7 @@ async function runTests() {
       RAZORPAY_KEY_ID: keyId,
       RAZORPAY_KEY_SECRET: keySecret,
       NEXT_PUBLIC_RAZORPAY_KEY_ID: keyId,
+      RESEND_API_KEY: "",
       DATABASE_URL: "",
       DIRECT_URL: "",
     },
@@ -104,8 +105,19 @@ async function runTests() {
     await waitForServer(`${baseUrl}/order`);
     console.log(`PASS: Next.js server listening at ${baseUrl}`);
 
-    // 3. Verify frontend pages load, include mobile-web-app-capable & Razorpay checkout script, /auth has no demo leaks, and /api/auth/me returns 200
-    for (const route of ["/", "/order", "/how-it-works", "/gallery", "/testimonials", "/auth"]) {
+    // 3. Verify frontend & legal pages load, include mobile-web-app-capable & Razorpay checkout script, /auth has no demo leaks, and /api/auth/me returns 200
+    for (const route of [
+      "/",
+      "/order",
+      "/how-it-works",
+      "/gallery",
+      "/testimonials",
+      "/contact",
+      "/privacy-policy",
+      "/cookie-policy",
+      "/return-refund-policy",
+      "/auth",
+    ]) {
       const res = await fetch(`${baseUrl}${route}`);
       assert.equal(res.status, 200, `GET ${route} should return 200`);
       const html = await res.text();
@@ -113,6 +125,10 @@ async function runTests() {
       assert.equal(html.includes("admin123"), false, `HTML for ${route} must not leak admin123`);
       assert.equal(html.includes("demo123"), false, `HTML for ${route} must not leak demo123`);
       assert.equal(html.includes("Try the demo"), false, `HTML for ${route} must not expose demo buttons`);
+      assert.ok(
+        html.includes("A Brand of Qanimo"),
+        `HTML for ${route} should mention A Brand of Qanimo`
+      );
       assert.ok(
         html.includes("mobile-web-app-capable"),
         `HTML for ${route} should include <meta name="mobile-web-app-capable" content="yes">`
@@ -573,23 +589,273 @@ async function runTests() {
         const marker = `/dashboard/orders/${item.id}`;
         const start = dashHtml.indexOf(marker);
         assert.ok(start !== -1, `Dashboard should render card for ${item.title} (${item.id})`);
-        const end = dashHtml.indexOf("</a>", start);
-        assert.ok(end !== -1, `Card link should close for ${item.title}`);
+        const end = dashHtml.indexOf("</article>", start);
+        assert.ok(end !== -1, `Card article should close for ${item.title}`);
         const cardHtml = dashHtml.slice(start, end);
 
         assert.equal(
-          cardHtml.includes("75% Advance:"),
+          cardHtml.includes("Pay 75% Advance ("),
           item.expectAdvance,
-          `${item.title}: expected advance prompt=${item.expectAdvance}, got ${cardHtml.includes("75% Advance:")}`
+          `${item.title}: expected advance prompt=${item.expectAdvance}, got ${cardHtml.includes("Pay 75% Advance (")}`
         );
         assert.equal(
-          cardHtml.includes("25% Balance:"),
+          cardHtml.includes("Pay 25% Balance ("),
           item.expectBalance,
-          `${item.title}: expected balance prompt=${item.expectBalance}, got ${cardHtml.includes("25% Balance:")}`
+          `${item.title}: expected balance prompt=${item.expectBalance}, got ${cardHtml.includes("Pay 25% Balance (")}`
         );
       }
     }
     console.log("PASS: /dashboard prompt conditions verified across paid/unpaid/cancelled/balance/zero-balance/delivered states");
+
+    // 10. Email OTP flow (/api/auth/otp/request + cooldown + /api/auth/otp/verify)
+    {
+      const otpEmail = `otp-qa-${Date.now()}@dikor.in`;
+      const reqRes = await fetch(`${baseUrl}/api/auth/otp/request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: otpEmail }),
+      });
+      const reqData = await reqRes.json();
+      assert.equal(reqRes.status, 200, `OTP request should return 200, got ${reqRes.status}: ${JSON.stringify(reqData)}`);
+      assert.equal(reqData.ok, true);
+      assert.ok(/^\d{6}$/.test(String(reqData.devOtp || "")), "Dev OTP request should return 6-digit devOtp when Resend is mocked");
+
+      // Immediate retry must trigger 429 cooldown
+      const cooldownRes = await fetch(`${baseUrl}/api/auth/otp/request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: otpEmail }),
+      });
+      assert.equal(cooldownRes.status, 429, "Immediate OTP resend should return 429 cooldown");
+
+      // Wrong code must return 401
+      const wrongVerify = await fetch(`${baseUrl}/api/auth/otp/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: otpEmail, code: reqData.devOtp === "000000" ? "111111" : "000000" }),
+      });
+      assert.equal(wrongVerify.status, 401, "Wrong OTP code should return 401");
+
+      // Valid code must return 200 and set dikor_session
+      const okVerify = await fetch(`${baseUrl}/api/auth/otp/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: otpEmail, code: reqData.devOtp, name: "OTP QA User" }),
+      });
+      const okData = await okVerify.json();
+      assert.equal(okVerify.status, 200, `Valid OTP verify should return 200, got ${okVerify.status}: ${JSON.stringify(okData)}`);
+      assert.equal(okData.user.email, otpEmail);
+      const otpCookie = (okVerify.headers.get("set-cookie") || "").match(/dikor_session=[^;]+/)?.[0];
+      assert.ok(otpCookie, "OTP verify must set dikor_session cookie");
+
+      const meAfterOtp = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: otpCookie } });
+      const meJson = await meAfterOtp.json();
+      assert.equal(meJson.user?.email, otpEmail, "/api/auth/me should return OTP-verified user");
+    }
+    console.log("PASS: Email OTP request, 45s cooldown, invalid-attempt rejection, and session verification passed");
+
+    // Helper for admin cookie
+    const adminLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: process.env.DIKOR_ADMIN_EMAIL || "admin@dikor.in",
+        password: process.env.DIKOR_ADMIN_PASS || "DikorAdmin#2026",
+      }),
+    });
+    assert.equal(adminLoginRes.status, 200, "Admin login should return 200");
+    const adminCookie = (adminLoginRes.headers.get("set-cookie") || "").match(/dikor_session=[^;]+/)?.[0];
+    assert.ok(adminCookie, "Admin login must set dikor_session cookie");
+
+    // 11. Admin Products CRUD (/api/admin/products)
+    {
+      const unauthProd = await fetch(`${baseUrl}/api/admin/products`);
+      assert.equal(unauthProd.status, 401, "Unauthenticated GET /api/admin/products must return 401");
+
+      const listRes = await fetch(`${baseUrl}/api/admin/products`, { headers: { Cookie: adminCookie } });
+      assert.equal(listRes.status, 200);
+      const listData = await listRes.json();
+      assert.ok(Array.isArray(listData.products), "Products list should be an array");
+
+      const createProdRes = await fetch(`${baseUrl}/api/admin/products`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({
+          title: "QA Display Pedestal",
+          category: "Gifting",
+          basePrice: 850,
+          advancePct: 75,
+          sizes: [{ id: "std", label: "Standard", price: 850, popular: true }],
+        }),
+      });
+      assert.equal(createProdRes.status, 201, "Admin POST /api/admin/products should return 201");
+      const { product } = await createProdRes.json();
+      assert.equal(product.title, "QA Display Pedestal");
+
+      const listAfterRes = await fetch(`${baseUrl}/api/admin/products`, { headers: { Cookie: adminCookie } });
+      const listAfter = await listAfterRes.json();
+      assert.ok(
+        Array.isArray(listAfter.products) && listAfter.products.some((p) => p.id === product.id),
+        "Products list should include newly created product"
+      );
+
+      const patchProdRes = await fetch(`${baseUrl}/api/admin/products`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ id: product.id, basePrice: 950, isActive: false }),
+      });
+      assert.equal(patchProdRes.status, 200);
+      const patched = await patchProdRes.json();
+      assert.equal(patched.product.basePrice, 950);
+      assert.equal(patched.product.isActive, false);
+
+      const delProdRes = await fetch(`${baseUrl}/api/admin/products?id=${encodeURIComponent(product.id)}`, {
+        method: "DELETE",
+        headers: { Cookie: adminCookie },
+      });
+      assert.equal(delProdRes.status, 200);
+    }
+    console.log("PASS: /api/admin/products GET/POST/PATCH/DELETE CRUD verified");
+
+    // 12. Media 75 MB presign, direct upload, purge-photos, and cron cleanup-media
+    {
+      const overLimit = await fetch(`${baseUrl}/api/media/upload-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: "huge.mp4", contentType: "video/mp4", sizeBytes: 78643201 }),
+      });
+      assert.equal(overLimit.status, 413, "Files > 75 MB (78,643,200 bytes) must return 413");
+
+      const badMime = await fetch(`${baseUrl}/api/media/upload-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: "doc.pdf", contentType: "application/pdf", sizeBytes: 1024 }),
+      });
+      assert.equal(badMime.status, 400, "Unsupported MIME type must return 400");
+
+      const png1x1 = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+        "base64"
+      );
+
+      // Presigned URL + PUT upload
+      const signRes = await fetch(`${baseUrl}/api/media/upload-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: "qa-front.png",
+          contentType: "image/png",
+          sizeBytes: png1x1.byteLength,
+          folder: "qa-tests",
+        }),
+      });
+      assert.equal(signRes.status, 200, `Presign should return 200, got ${signRes.status}`);
+      const signed = await signRes.json();
+      assert.equal(signed.maxBytes, 78643200);
+      assert.ok(signed.provider === "r2" || signed.provider === "supabase");
+      assert.ok(signed.uploadUrl && signed.key && signed.publicUrl);
+
+      const putRes = await fetch(signed.uploadUrl, {
+        method: signed.method || "PUT",
+        headers: signed.headers || { "Content-Type": "image/png" },
+        body: png1x1,
+      });
+      assert.equal(putRes.ok, true, `Signed PUT upload should succeed, got ${putRes.status}`);
+
+      // Direct /api/media/upload multipart
+      const fd = new FormData();
+      fd.append("file", new Blob([png1x1], { type: "image/png" }), "qa-side.png");
+      fd.append("folder", "qa-tests");
+      const directRes = await fetch(`${baseUrl}/api/media/upload`, { method: "POST", body: fd });
+      assert.equal(directRes.status, 201, `Direct upload should return 201, got ${directRes.status}`);
+      const direct = await directRes.json();
+      assert.ok(direct.key && direct.publicUrl);
+
+      // Attach both uploaded photos to a synthetic order and verify purge-photos keeps only main photo[0] & deletes extra
+      const mediaOrderRes = await fetch(`${baseUrl}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({
+          title: "QA Media Purge Dog",
+          category: "Dogs",
+          customerName: "QA Media Tester",
+          size: "5-inch · Custom Dog Miniature",
+          price: 2600,
+          photos: [signed.publicUrl, direct.publicUrl],
+          photoKeys: [signed.key, direct.key],
+        }),
+      });
+      assert.equal(mediaOrderRes.status, 201);
+      const { order: mediaOrder } = await mediaOrderRes.json();
+
+      const purgeRes = await fetch(`${baseUrl}/api/admin/orders/${mediaOrder.id}/purge-photos`, {
+        method: "POST",
+        headers: { Cookie: adminCookie },
+      });
+      const purgeData = await purgeRes.json();
+      assert.equal(purgeRes.status, 200, `Purge photos should return 200: ${JSON.stringify(purgeData)}`);
+      assert.equal(purgeData.purgedCount, 1);
+      assert.equal(purgeData.order.photos.length, 1, "Only main recognition photo should remain");
+      assert.ok(purgeData.order.photosPurgedAt, "photosPurgedAt should be stamped");
+
+      // Delete synthetic order (cleans up remaining photo[0] in storage too)
+      const delOrderRes = await fetch(`${baseUrl}/api/orders/${mediaOrder.id}`, {
+        method: "DELETE",
+        headers: { Cookie: adminCookie },
+      });
+      assert.equal(delOrderRes.status, 200, "Admin DELETE /api/orders/[id] should clean up order and remaining storage media");
+
+      // Verify /api/cron/cleanup-media auth & response
+      const unauthCron = await fetch(`${baseUrl}/api/cron/cleanup-media`);
+      assert.equal(unauthCron.status, 401, "Unauthenticated cron call must return 401");
+
+      const cronHeaders = envFile.CRON_SECRET && !envFile.CRON_SECRET.startsWith("your_")
+        ? { Authorization: `Bearer ${envFile.CRON_SECRET}` }
+        : { Cookie: adminCookie };
+      const authCron = await fetch(`${baseUrl}/api/cron/cleanup-media`, { headers: cronHeaders });
+      assert.equal(authCron.status, 200, "Authorized cron call should return 200");
+      const cronData = await authCron.json();
+      assert.equal(cronData.success, true);
+      assert.equal(cronData.retentionDays, 7);
+    }
+    console.log("PASS: 75 MB presign, direct upload, purge-photos, order media cleanup, and cron cleanup-media verified");
+
+    // 13. Chatbot & PIN Estimator (/api/chat)
+    {
+      const chatRes = await fetch(`${baseUrl}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: [
+            { role: "user", content: "What is delivery time for PIN 110001 and price of a 5 inch dog?" },
+          ],
+        }),
+      });
+      assert.equal(chatRes.status, 200, "POST /api/chat should return 200");
+      const chatData = await chatRes.json();
+      assert.equal(chatData.mode, "customer");
+      assert.ok(chatData.pincodeEstimate, "PIN 110001 should return pincodeEstimate");
+      assert.equal(chatData.pincodeEstimate.dispatchDays, 8);
+      assert.ok(
+        chatData.pincodeEstimate.totalMinDays >= 11 && chatData.pincodeEstimate.totalMaxDays <= 17,
+        `Expected 11-17 day window, got ${chatData.pincodeEstimate.totalMinDays}-${chatData.pincodeEstimate.totalMaxDays}`
+      );
+      assert.equal(String(chatData.reply || "").includes("\u2014"), false, "Chat reply must contain zero em dashes");
+      assert.ok(String(chatData.reply || "").length > 20, "Chat reply must be non-empty");
+
+      const adminChatRes = await fetch(`${baseUrl}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({
+          messages: [{ role: "user", content: "Show queue summary and retention items" }],
+        }),
+      });
+      assert.equal(adminChatRes.status, 200);
+      const adminChatData = await adminChatRes.json();
+      assert.equal(adminChatData.mode, "admin", "Admin session should activate admin chat mode");
+      assert.equal(String(adminChatData.reply || "").includes("\u2014"), false, "Admin chat reply must contain zero em dashes");
+    }
+    console.log("PASS: /api/chat customer PIN 110001 estimate (8d dispatch, 11-17d window), zero em dashes, and admin mode verified");
   } finally {
     server.kill("SIGTERM");
     if (serverLogs && process.env.DEBUG_TEST_LOGS) {

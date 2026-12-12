@@ -72,7 +72,7 @@ export default function ContactPage() {
                   <dd>
                     <a
                       href="mailto:orders@dikor.in?subject=DIKOR%20Order%20Inquiry"
-                      className="font-semibold text-rosegold-dark underline"
+                      className="inline-flex min-h-[44px] items-center font-semibold text-rosegold-dark underline"
                     >
                       orders@dikor.in
                     </a>
@@ -88,7 +88,7 @@ export default function ContactPage() {
                       href={whatsappOrderLink("Hi DIKOR Studio! I have a question.")}
                       target="_blank"
                       rel="noreferrer"
-                      className="block font-semibold text-charcoal underline"
+                      className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline"
                     >
                       +91 98780 70123 (WhatsApp)
                     </a>
@@ -96,7 +96,7 @@ export default function ContactPage() {
                       href={INSTAGRAM_URL}
                       target="_blank"
                       rel="noreferrer"
-                      className="block text-charcoal-muted underline"
+                      className="flex min-h-[44px] items-center text-charcoal-muted underline"
                     >
                       {INSTAGRAM_HANDLE} on Instagram
                     </a>

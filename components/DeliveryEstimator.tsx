@@ -41,7 +41,7 @@ export default function DeliveryEstimator({
       </div>
 
       <p className="mt-2 text-sm text-charcoal-muted">
-        Every piece spends 7 days in sculpting, painting, and approval before dispatch. Enter your 6-digit PIN code to add courier transit time.
+        Every piece spends 8 days in sculpting, PLA printing, painting, and approval before dispatch. Enter your 6-digit PIN code to add courier transit time.
       </p>
 
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
@@ -132,9 +132,9 @@ export default function DeliveryEstimator({
         </div>
       ) : (
         <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 border-t border-charcoal/10 pt-4 text-xs text-charcoal-muted">
-          <span>Studio crafting &amp; dispatch: <strong className="text-charcoal">7 days</strong></span>
-          <span>Courier transit: <strong className="text-charcoal">2–5 days</strong></span>
-          <span>Typical delivery: <strong className="text-charcoal">9–12 days</strong></span>
+          <span>Studio crafting &amp; dispatch: <strong className="text-charcoal">8 days</strong></span>
+          <span>Courier transit: <strong className="text-charcoal">3–9 days</strong></span>
+          <span>Typical delivery: <strong className="text-charcoal">11–17 days</strong></span>
         </div>
       )}
     </div>

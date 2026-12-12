@@ -19,21 +19,21 @@ export default function Footer() {
           </div>
           <nav aria-label="Shop">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Shop</p>
-            <ul className="mt-4 space-y-2.5 text-sm">
-              <li><Link href="/order" className="inline-flex min-h-[36px] items-center hover:text-gold-light">Start an order</Link></li>
-              <li><Link href="/gallery" className="inline-flex min-h-[36px] items-center hover:text-gold-light">Gallery &amp; Gifting</Link></li>
-              <li><Link href="/testimonials" className="inline-flex min-h-[36px] items-center hover:text-gold-light">Testimonials</Link></li>
-              <li><Link href="/how-it-works" className="inline-flex min-h-[36px] items-center hover:text-gold-light">Craft process</Link></li>
+            <ul className="mt-3 space-y-1 text-sm">
+              <li><Link href="/order" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Start an order</Link></li>
+              <li><Link href="/gallery" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Gallery &amp; Gifting</Link></li>
+              <li><Link href="/testimonials" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Testimonials</Link></li>
+              <li><Link href="/how-it-works" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Craft process</Link></li>
             </ul>
           </nav>
           <nav aria-label="Help">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Help</p>
-            <ul className="mt-4 space-y-2.5 text-sm">
-              <li><Link href="/#faq" className="inline-flex min-h-[36px] items-center hover:text-gold-light">Prices &amp; FAQ</Link></li>
-              <li><Link href="/#delivery-estimator" className="inline-flex min-h-[36px] items-center hover:text-gold-light">Delivery estimator</Link></li>
-              <li><Link href="/contact" className="inline-flex min-h-[36px] items-center hover:text-gold-light">Contact us</Link></li>
+            <ul className="mt-3 space-y-1 text-sm">
+              <li><Link href="/#faq" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Prices &amp; FAQ</Link></li>
+              <li><Link href="/#delivery-estimator" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Delivery estimator</Link></li>
+              <li><Link href="/contact" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Contact us</Link></li>
               <li>
-                <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-[36px] items-center hover:text-gold-light">
+                <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
                   WhatsApp support
                 </a>
               </li>
@@ -41,27 +41,27 @@ export default function Footer() {
           </nav>
           <nav aria-label="Policies">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Policies</p>
-            <ul className="mt-4 space-y-2.5 text-sm">
-              <li><Link href="/privacy-policy" className="inline-flex min-h-[36px] items-center hover:text-gold-light">Privacy Policy</Link></li>
-              <li><Link href="/cookie-policy" className="inline-flex min-h-[36px] items-center hover:text-gold-light">Cookie Policy</Link></li>
-              <li><Link href="/return-refund-policy" className="inline-flex min-h-[36px] items-center hover:text-gold-light">Return &amp; Refund Policy</Link></li>
+            <ul className="mt-3 space-y-1 text-sm">
+              <li><Link href="/privacy-policy" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Privacy Policy</Link></li>
+              <li><Link href="/cookie-policy" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Cookie Policy</Link></li>
+              <li><Link href="/return-refund-policy" className="inline-flex min-h-[44px] items-center hover:text-gold-light">Return &amp; Refund Policy</Link></li>
             </ul>
           </nav>
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Studio &amp; Contact</p>
-            <ul className="mt-4 space-y-2.5 text-sm">
+            <ul className="mt-3 space-y-1 text-sm">
               <li>
-                <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="hover:text-gold-light">
+                <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
                   WhatsApp: +91 98780 70123
                 </a>
               </li>
               <li>
-                <a href="mailto:orders@dikor.in" className="hover:text-gold-light">
+                <a href="mailto:orders@dikor.in" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
                   Email: orders@dikor.in
                 </a>
               </li>
               <li>
-                <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer" className="hover:text-gold-light">
+                <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
                   Instagram: @dikor_in
                 </a>
               </li>

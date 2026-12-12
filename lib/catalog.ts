@@ -110,7 +110,7 @@ export const INCLUDED_ALWAYS = [
   "Free personalised name included with every miniature",
   "360-degree craft proof video before dispatch",
   "Insured pan-India courier delivery (11-17 days)",
-  "Insured cushioned protective packaging (no wooden velvet box; base sold separately under Gifting)",
+  "Insured cushioned protective packaging (display base sold separately under Gifting)",
 ];
 
 export interface Faq {
@@ -124,8 +124,8 @@ export const FAQS: Faq[] = [
     a: "Both dogs and cats have two fixed sizes: 5-inch for ₹2,600 and 6-inch for ₹3,300. Every miniature is PLA 3D printed, hand-painted, and includes a free personalised name plus insured pan-India delivery. Display bases are not included and are sold separately under Gifting.",
   },
   {
-    q: "Is a display base or wooden box included?",
-    a: "No. Miniatures are delivered standalone with a free personalised name in insured cushioned packaging (no velvet wooden box and no display base included). Optional display base pedestals are sold separately under Gifting and quoted on WhatsApp.",
+    q: "Is a display base included with pet miniatures?",
+    a: "No. Miniatures are delivered standalone with a free personalised name in insured cushioned protective packaging. Optional display base pedestals are sold separately under Gifting and quoted on WhatsApp.",
   },
   {
     q: "How does split payment work?",
