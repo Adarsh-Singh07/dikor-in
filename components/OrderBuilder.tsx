@@ -1018,7 +1018,7 @@ export default function OrderBuilder({
             ))}
           </div>
           <p className="mt-3 text-xs text-charcoal-muted">
-            * Display base sold separately under Gifting. Ships in insured cushioned packaging (no wooden box).
+            * Display base sold separately under Gifting. Ships in insured cushioned packaging.
           </p>
           <div className="mt-6 flex justify-end">
             <GoldButton onClick={() => setStep(2)}>Continue</GoldButton>
@@ -1385,7 +1385,7 @@ export default function OrderBuilder({
                         Pay {inr(split.advance)} now (75% advance), {inr(split.balance)} after 360° video approval
                       </p>
                       <p className="mt-2 text-xs text-charcoal-muted">
-                        Free personalised name, insured cushioned packaging (no wooden box), and 360° video sign-off included. * Base sold separately under Gifting.
+                        Free personalised name, insured cushioned packaging, and 360° video sign-off included. * Base sold separately under Gifting.
                       </p>
                     </>
                   ) : (

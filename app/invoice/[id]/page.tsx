@@ -162,7 +162,7 @@ export default function InvoicePage() {
             <p className="text-charcoal-soft">
               Tracking AWB: {order.trackingNumber ? <strong>{order.trackingNumber}</strong> : "Assigned at dispatch"}
             </p>
-            <p className="text-charcoal-soft">Packaging: Insured cushioned protective packaging (no wooden box, no plinth base)</p>
+            <p className="text-charcoal-soft">Packaging: Insured cushioned protective packaging</p>
           </div>
         </div>
 

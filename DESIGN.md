@@ -12,7 +12,7 @@ Active product categories:
 **Packaging & Base Rules**:
 - Figurines print in **PLA** and are hand-painted in acrylic.
 - Base is **not** included with pet miniatures (`* Base sold separately under Gifting`).
-- Ships in insured cushioned packaging (no wooden keepsake box).
+- Ships in insured cushioned packaging.
 - Delivery turnaround: **8 days** studio crafting + **3–9 days** pan-India transit (**11–17 days** total).
 
 ## 2. Liveliness & Anti-Slop Dials

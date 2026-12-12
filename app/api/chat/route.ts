@@ -295,7 +295,7 @@ function buildDeterministicCustomerReply(params: {
       `**DIKOR Pricing & Split Payment:**`,
       `- **5-inch Dog or Cat Miniature:** ₹2,600 (₹1,950 75% advance + ₹650 25% balance)`,
       `- **6-inch Dog or Cat Miniature:** ₹3,300 (₹2,475 75% advance + ₹825 25% balance)`,
-      `- **Included:** PLA 3D print, hand-painted acrylic finish, free personalised name, 360-degree craft proof video before dispatch, and insured cushioned packaging (no wooden box, base sold separately under Gifting).`,
+      `- **Included:** PLA 3D print, hand-painted acrylic finish, free personalised name, 360-degree craft proof video before dispatch, and insured cushioned packaging (base sold separately under Gifting).`,
       `- **Payment:** Online via Razorpay (UPI, cards, netbanking). Cash on Delivery is not available because each piece is custom sculpted.`,
     ].join("\n");
   }

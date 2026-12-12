@@ -299,7 +299,7 @@ function PricesAndFaq() {
             ))}
           </dl>
           <p className="mt-4 text-xs text-charcoal-muted">
-            Split payment: 75% advance to start sculpting, 25% balance after 360° video approval. Ships in insured cushioned packaging (no wooden box).
+            Split payment: 75% advance to start sculpting, 25% balance after 360° video approval. Ships in insured cushioned packaging.
           </p>
         </div>
 

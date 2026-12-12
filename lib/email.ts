@@ -403,7 +403,7 @@ export function generateInvoiceEmailHtml(params: {
         <tbody>
           ${rowsHtml}
           <tr>
-            <td style="padding:12px 8px;border-bottom:1px solid #E5DEC9;">Insured Pan-India Delivery &amp; Cushioned Packaging (11-17 days · No wooden box)</td>
+            <td style="padding:12px 8px;border-bottom:1px solid #E5DEC9;">Insured Pan-India Delivery and Cushioned Packaging, 11-17 days</td>
             <td style="padding:12px 8px;border-bottom:1px solid #E5DEC9;">Included</td>
             <td style="padding:12px 8px;border-bottom:1px solid #E5DEC9;text-align:right;">FREE</td>
           </tr>

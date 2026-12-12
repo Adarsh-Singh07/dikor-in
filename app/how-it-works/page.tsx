@@ -59,7 +59,7 @@ export default function HowItWorksPage() {
             />
           </div>
           <p className="mt-2 text-xs text-charcoal-muted">
-            * Display base sold separately under Gifting. Ships in insured cushioned packaging (no wooden box).
+            * Display base sold separately under Gifting. Ships in insured cushioned packaging.
           </p>
         </div>
         <div className="lg:col-span-6">

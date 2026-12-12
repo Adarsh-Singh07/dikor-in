@@ -35,7 +35,7 @@ const SPECS = [
   { k: '6-inch (Dog / Cat)', v: "₹3,300 (free name & shipping included)" },
   { k: "Material & finish", v: "PLA 3D print + hand-painted acrylic" },
   { k: "Display base", v: "Sold separately under Gifting" },
-  { k: "Packaging", v: "Insured cushioned pack (no wooden box)" },
+  { k: "Packaging", v: "Insured cushioned packaging" },
   { k: "Approval", v: "360° video proof before dispatch" },
   { k: "Turnaround", v: `${DISPATCH_DAYS} days dispatch · ${DELIVERY_WINDOW_TEXT} delivery` },
 ];

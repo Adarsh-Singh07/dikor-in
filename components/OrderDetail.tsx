@@ -685,7 +685,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                   {[
                     order.size,
                     order.material || "PLA 3D Print + Hand-Painted Finish",
-                    "Insured cushioned packaging (no wooden box, no plinth base)",
+                    "Insured cushioned packaging",
                     order.city && `Ships to ${order.city}`,
                   ]
                     .filter(Boolean)
