@@ -1,30 +1,110 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { GoldButton, GhostButton, StatusPill } from "@/components/ui";
-import BrandLogo from "@/components/BrandLogo";
-import type { DBOrder, DBProduct, OrderStatus, Category } from "@/lib/db";
-import { inr, whatsappOrderLink } from "@/lib/catalog";
+import { GoldButton, GhostButton, StatusPill, inputCls } from "@/components/ui";
+import type { DBOrder, DBProduct, DBProductSize, OrderStatus, Category } from "@/lib/db";
+import { inr } from "@/lib/catalog";
+import { STATUS_LABELS } from "@/lib/types";
+
+export interface StorageProviderUsage {
+  configured: boolean;
+  usedBytes: number;
+  limitBytes: number;
+  objectCount: number;
+  available: boolean;
+}
+
+export interface StorageSummary {
+  activeProvider: string;
+  r2: StorageProviderUsage;
+  supabase: StorageProviderUsage;
+}
 
 interface AdminDashboardViewProps {
   initialOrders: DBOrder[];
   initialProducts: DBProduct[];
   adminName: string;
+  initialExpiredVideos?: DBOrder[];
+  initialPurgeablePhotos?: DBOrder[];
+  initialStorageSummary?: StorageSummary | null;
+}
+
+type AdminTab = "needs_action" | "orders" | "manual" | "products" | "retention";
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes <= 0) return "0 MB";
+  const mb = bytes / (1024 * 1024);
+  if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
+  return `${mb.toFixed(1)} MB`;
+}
+
+function normalizePhoneForWa(phone?: string | null): string {
+  if (!phone) return "";
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length === 10) return `91${digits}`;
+  return digits;
+}
+
+function buildAdminWhatsAppUrl(o: DBOrder): string {
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://dikor.in";
+  const trackUrl = `${origin}/dashboard/orders/${o.id}?token=${o.trackingToken}`;
+  const statusLabel = STATUS_LABELS[o.status] || o.status;
+  const text = `Hi ${o.customerName}, update on your DIKOR 3D order #${o.id} (${o.title}): Current status is "${statusLabel}". Track live progress & manage approvals here: ${trackUrl}`;
+  const waNumber = normalizePhoneForWa(o.customerPhone);
+  return waNumber
+    ? `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`
+    : `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+function getActionReason(o: DBOrder): string | null {
+  if (o.status === "cancelled" || o.status === "delivered") return null;
+  if (o.status === "changes_requested") return "Revision requested by customer";
+  if (o.status === "balance_paid") return "Balance paid, ready to ship";
+  if (o.status === "approval_shared") return "360° video awaiting customer approval";
+  if (o.status === "approved" || o.status === "balance_pending") return "Approved, awaiting 25% balance";
+  if (o.totalPrice === 0) return "Gifting quote needed";
+  if (!o.advancePaid) return "75% advance unpaid";
+  return null;
+}
+
+function isOrderNeedsAction(o: DBOrder): boolean {
+  return getActionReason(o) !== null;
 }
 
 export default function AdminDashboardView({
   initialOrders,
   initialProducts,
   adminName,
+  initialExpiredVideos = [],
+  initialPurgeablePhotos = [],
+  initialStorageSummary = null,
 }: AdminDashboardViewProps) {
-  const [activeTab, setActiveTab] = useState<"orders" | "manual" | "products">("orders");
+  const [activeTab, setActiveTab] = useState<AdminTab>("needs_action");
   const [orders, setOrders] = useState<DBOrder[]>(initialOrders);
   const [products, setProducts] = useState<DBProduct[]>(initialProducts);
+  const [expiredVideos, setExpiredVideos] = useState<DBOrder[]>(initialExpiredVideos);
+  const [purgeablePhotos, setPurgeablePhotos] = useState<DBOrder[]>(initialPurgeablePhotos);
+  const [storageSummary] = useState<StorageSummary | null>(initialStorageSummary);
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  // Inline delete confirmation
+  const [confirmDeleteOrderId, setConfirmDeleteOrderId] = useState<string | null>(null);
+  const [confirmArchiveProductId, setConfirmArchiveProductId] = useState<string | null>(null);
+  const [confirmPurgeOrderId, setConfirmPurgeOrderId] = useState<string | null>(null);
+
+  // Email Customer Modal State
+  const [emailModalOrder, setEmailModalOrder] = useState<DBOrder | null>(null);
+  const [emailSubject, setEmailSubject] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailModalError, setEmailModalError] = useState("");
 
   // Manual Order Form State
   const [manualTitle, setManualTitle] = useState("");
@@ -33,491 +113,1141 @@ export default function AdminDashboardView({
   const [manualPhone, setManualPhone] = useState("");
   const [manualEmail, setManualEmail] = useState("");
   const [manualPrice, setManualPrice] = useState("2600");
-  const [manualSize, setManualSize] = useState("5-inch · Custom Keepsake");
+  const [manualSize, setManualSize] = useState("5-inch · Custom Miniature");
   const [manualSource, setManualSource] = useState<"instagram" | "whatsapp" | "manual_admin">("instagram");
   const [manualCity, setManualCity] = useState("");
+  const [manualTagText, setManualTagText] = useState("");
   const [manualNotes, setManualNotes] = useState("");
   const [createdOrderLink, setCreatedOrderLink] = useState<string | null>(null);
+  const [createdOrderMeta, setCreatedOrderMeta] = useState<{ name: string; phone: string; id: string } | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Product Editor Drafts & Add New Product State
+  const [productDrafts, setProductDrafts] = useState<Record<string, DBProduct>>(() => {
+    const map: Record<string, DBProduct> = {};
+    for (const p of initialProducts) {
+      map[p.id] = { ...p, sizes: Array.isArray(p.sizes) ? p.sizes.map((s) => ({ ...s })) : [] };
+    }
+    return map;
+  });
+  const [showNewProduct, setShowNewProduct] = useState(false);
+  const [newProdTitle, setNewProdTitle] = useState("");
+  const [newProdCat, setNewProdCat] = useState<"Dogs" | "Cats" | "Gifting">("Gifting");
+  const [newProdTagline, setNewProdTagline] = useState("");
+  const [newProdDesc, setNewProdDesc] = useState("");
+  const [newProdImage, setNewProdImage] = useState("/images/decor.webp");
+  const [newProdPrice, setNewProdPrice] = useState("0");
+  const [newProdAdvPct, setNewProdAdvPct] = useState("75");
+  const [newProdSizes, setNewProdSizes] = useState<DBProductSize[]>([
+    { id: "standard", label: "Standard Custom Piece", price: null },
+  ]);
+
+  useEffect(() => {
+    if (!emailModalOrder) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setEmailModalOrder(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [emailModalOrder]);
 
   // Stats
   const totalRevenue = orders.reduce((sum, o) => sum + (o.totalPrice || 0), 0);
   const advanceCollected = orders.filter((o) => o.advancePaid).reduce((sum, o) => sum + (o.advanceAmount || 0), 0);
   const inProductionCount = orders.filter((o) => o.status === "in_production").length;
-  const approvalWaitingCount = orders.filter((o) => o.status === "approval_shared").length;
+  const needsActionOrders = useMemo(() => orders.filter(isOrderNeedsAction), [orders]);
 
-  const filteredOrders = orders.filter((o) => {
-    const matchSearch =
-      o.title.toLowerCase().includes(search.toLowerCase()) ||
-      o.customerName.toLowerCase().includes(search.toLowerCase()) ||
-      o.id.toLowerCase().includes(search.toLowerCase()) ||
-      (o.customerPhone && o.customerPhone.includes(search));
-    const matchStatus = statusFilter === "all" || o.status === statusFilter;
-    return matchSearch && matchStatus;
-  });
+  const filteredAllOrders = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return orders.filter((o) => {
+      const matchSearch =
+        !q ||
+        o.title.toLowerCase().includes(q) ||
+        o.customerName.toLowerCase().includes(q) ||
+        o.id.toLowerCase().includes(q) ||
+        (o.customerEmail || "").toLowerCase().includes(q) ||
+        (o.customerPhone || "").includes(q) ||
+        (o.city || "").toLowerCase().includes(q);
+      const matchStatus = statusFilter === "all" || o.status === statusFilter;
+      return matchSearch && matchStatus;
+    });
+  }, [orders, search, statusFilter]);
+
+  const showFeedback = (okMsg: string) => {
+    setError("");
+    setNotice(okMsg);
+  };
+
+  const showError = (errMsg: string) => {
+    setNotice("");
+    setError(errMsg);
+  };
 
   // Quick Status Update
   const handleUpdateStatus = async (orderId: string, newStatus: OrderStatus) => {
     setBusy(true);
-    setMessage("");
+    setError("");
+    setNotice("");
     try {
       const res = await fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
-      const data = await res.json();
-      if (data.order) {
-        setOrders(orders.map((o) => (o.id === orderId ? data.order : o)));
-        setMessage(`Order #${orderId} moved to "${newStatus.replace("_", " ").toUpperCase()}"`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.order) {
+        showError(data.error || "Failed to update order status");
+        return;
       }
-    } catch (err) {
-      alert("Failed to update order status");
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? data.order : o)));
+      showFeedback(`Order #${orderId} moved to "${STATUS_LABELS[newStatus] || newStatus}".`);
+    } catch {
+      showError("Network error while updating order status.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  // Delete Order
+  const handleDeleteOrder = async (orderId: string) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/orders/${orderId}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showError(data.error || "Failed to delete order");
+        return;
+      }
+      setOrders((prev) => prev.filter((o) => o.id !== orderId));
+      setExpiredVideos((prev) => prev.filter((o) => o.id !== orderId));
+      setPurgeablePhotos((prev) => prev.filter((o) => o.id !== orderId));
+      setConfirmDeleteOrderId(null);
+      showFeedback(`Order #${orderId} deleted.`);
+    } catch {
+      showError("Network error while deleting order.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Open Email Modal
+  const openEmailModal = (o: DBOrder) => {
+    setEmailModalOrder(o);
+    setEmailModalError("");
+    setEmailSubject(`Update on your DIKOR Order #${o.id} (${o.title})`);
+    setEmailMessage(
+      `Your keepsake is currently at "${STATUS_LABELS[o.status] || o.status}". Please check your live dashboard for the latest progress and craft notes.`
+    );
+  };
+
+  const handleSendCustomEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailModalOrder) return;
+    setSendingEmail(true);
+    setEmailModalError("");
+    try {
+      const res = await fetch(`/api/admin/orders/${emailModalOrder.id}/notify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: emailSubject,
+          message: emailMessage,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setEmailModalError(data.error || "Failed to send email");
+        return;
+      }
+      if (data.order) {
+        setOrders((prev) => prev.map((o) => (o.id === emailModalOrder.id ? data.order : o)));
+      }
+      const targetEmail = emailModalOrder.customerEmail;
+      setEmailModalOrder(null);
+      showFeedback(`Email sent to ${targetEmail}${data.mock ? " (logged in local mode)" : ""}.`);
+    } catch {
+      setEmailModalError("Network error while sending email.");
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  // Manual Order Presets
+  const applyManualPreset = (cat: "Dogs" | "Cats" | "Gifting", sizePreset?: "5in" | "6in") => {
+    setManualCat(cat);
+    if (cat === "Gifting") {
+      setManualPrice("0");
+      setManualSize("Custom Gifting Piece");
+    } else if (sizePreset === "6in") {
+      setManualPrice("3300");
+      setManualSize(`6-inch · Custom ${cat === "Dogs" ? "Dog" : "Cat"} Miniature`);
+    } else {
+      setManualPrice("2600");
+      setManualSize(`5-inch · Custom ${cat === "Dogs" ? "Dog" : "Cat"} Miniature`);
     }
   };
 
   // Create Manual Order
   const handleCreateManualOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!manualTitle || !manualName) {
-      alert("Please enter title and customer name");
+    if (!manualTitle.trim() || !manualName.trim()) {
+      showError("Please enter both keepsake title and customer name.");
       return;
     }
     setBusy(true);
+    setError("");
+    setNotice("");
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: manualTitle,
+          title: manualTitle.trim(),
           category: manualCat,
-          customerName: manualName,
-          customerPhone: manualPhone,
-          customerEmail: manualEmail,
-          price: Number(manualPrice) || 2600,
-          size: manualSize,
-          city: manualCity,
+          customerName: manualName.trim(),
+          customerPhone: manualPhone.trim(),
+          customerEmail: manualEmail.trim(),
+          price: manualCat === "Gifting" ? Number(manualPrice) || 0 : Number(manualPrice) || 2600,
+          size: manualSize.trim() || "5-inch · Custom Miniature",
+          city: manualCity.trim() || "Pan India",
+          tagText: manualTagText.trim(),
           source: manualSource,
-          description: manualNotes,
-          photos: ["/images/hero-dog.webp"],
+          description: manualNotes.trim(),
+          photos: [manualCat === "Cats" ? "/images/cat-figurine-card.jpg" : manualCat === "Gifting" ? "/images/decor.webp" : "/images/hero-dog.webp"],
         }),
       });
-      const data = await res.json();
-      if (data.order) {
-        setOrders([data.order, ...orders]);
-        const shareLink = `${window.location.origin}/dashboard/orders/${data.order.id}?token=${data.order.trackingToken}`;
-        setCreatedOrderLink(shareLink);
-        setMessage(`Order #${data.order.id} logged successfully!`);
-        setManualTitle("");
-        setManualName("");
-        setManualPhone("");
-        setManualEmail("");
-        setManualNotes("");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.order) {
+        showError(data.error || "Failed to create manual order.");
+        return;
       }
-    } catch (err) {
-      alert("Failed to create manual order");
+      setOrders((prev) => [data.order, ...prev]);
+      const shareLink = `${window.location.origin}/dashboard/orders/${data.order.id}?token=${data.order.trackingToken}`;
+      setCreatedOrderLink(shareLink);
+      setCreatedOrderMeta({
+        name: manualName.trim(),
+        phone: manualPhone.trim(),
+        id: data.order.id,
+      });
+      setCopiedLink(false);
+      showFeedback(`Order #${data.order.id} logged successfully.`);
+      setManualTitle("");
+      setManualName("");
+      setManualPhone("");
+      setManualEmail("");
+      setManualTagText("");
+      setManualNotes("");
+    } catch {
+      showError("Network error while creating manual order.");
     } finally {
       setBusy(false);
     }
   };
 
-  // Product price adjustment
-  const handleUpdateProductPrice = async (productId: string, newPrice: number) => {
+  // Product Draft Helpers
+  const updateDraft = (productId: string, patch: Partial<DBProduct>) => {
+    setProductDrafts((prev) => ({
+      ...prev,
+      [productId]: {
+        ...(prev[productId] || products.find((p) => p.id === productId)!),
+        ...patch,
+      },
+    }));
+  };
+
+  const handleSaveProduct = async (productId: string) => {
+    const draft = productDrafts[productId];
+    if (!draft) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
     try {
-      await fetch("/api/admin/products", {
+      const res = await fetch("/api/admin/products", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: productId, basePrice: newPrice }),
+        body: JSON.stringify({
+          id: productId,
+          title: draft.title,
+          category: draft.category,
+          tagline: draft.tagline,
+          description: draft.description,
+          imageUrl: draft.imageUrl,
+          basePrice: Number(draft.basePrice),
+          advancePct: Number(draft.advancePct),
+          sizes: draft.sizes,
+          isActive: draft.isActive,
+        }),
       });
-      setProducts(products.map((p) => (p.id === productId ? { ...p, basePrice: newPrice } : p)));
-      setMessage("Product price updated live!");
-    } catch (err) {
-      alert("Failed to update product");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showError(data.error || "Failed to save product.");
+        return;
+      }
+      const saved = data.product || draft;
+      setProducts((prev) => prev.map((p) => (p.id === productId ? saved : p)));
+      setProductDrafts((prev) => ({ ...prev, [productId]: saved }));
+      showFeedback(`Saved "${saved.title}" changes.`);
+    } catch {
+      showError("Network error while saving product.");
+    } finally {
+      setBusy(false);
     }
   };
 
-  return (
-    <div className="space-y-8">
-      {/* Studio Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-charcoal/10 pb-6">
-        <div>
-          <span className="text-xs uppercase tracking-[0.24em] font-bold text-rosegold-dark flex items-center gap-1.5">
-            DIKOR Studio Headquarters
-          </span>
-          <h1 className="font-serif text-3xl md:text-4xl font-bold text-charcoal mt-1">Artisan Command Center</h1>
-          <p className="text-xs text-charcoal-muted mt-1">Signed in as {adminName} &bull; Pan-India Production & Order Fulfillment</p>
+  const handleCreateProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newProdTitle.trim()) {
+      showError("Enter a product title.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch("/api/admin/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: newProdTitle.trim(),
+          category: newProdCat,
+          tagline: newProdTagline.trim(),
+          description: newProdDesc.trim(),
+          imageUrl: newProdImage.trim() || "/images/decor.webp",
+          basePrice: Number(newProdPrice) || 0,
+          advancePct: Number(newProdAdvPct) || 75,
+          sizes: newProdSizes,
+          isActive: true,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.product) {
+        showError(data.error || "Failed to add product.");
+        return;
+      }
+      const created: DBProduct = data.product;
+      setProducts((prev) => [...prev, created]);
+      setProductDrafts((prev) => ({ ...prev, [created.id]: created }));
+      setNewProdTitle("");
+      setNewProdTagline("");
+      setNewProdDesc("");
+      setNewProdPrice("0");
+      setShowNewProduct(false);
+      showFeedback(`Added "${created.title}" to catalog.`);
+    } catch {
+      showError("Network error while adding product.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleArchiveProduct = async (productId: string) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/admin/products?id=${encodeURIComponent(productId)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showError(data.error || "Failed to archive product.");
+        return;
+      }
+      setProducts((prev) => prev.map((p) => (p.id === productId ? { ...p, isActive: false } : p)));
+      setProductDrafts((prev) => ({
+        ...prev,
+        [productId]: { ...prev[productId], isActive: false },
+      }));
+      setConfirmArchiveProductId(null);
+      showFeedback("Product archived (inactive).");
+    } catch {
+      showError("Network error while archiving product.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Retention Cleanup Handlers
+  const handleRun7DayVideoCleanup = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch("/api/cron/cleanup-media", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showError(data.error || "7-day video cleanup failed.");
+        return;
+      }
+      const cleanedIds: string[] = Array.isArray(data.processedOrderIds) ? data.processedOrderIds : [];
+      if (cleanedIds.length > 0) {
+        const nowIso = new Date().toISOString();
+        setOrders((prev) =>
+          prev.map((o) =>
+            cleanedIds.includes(o.id)
+              ? { ...o, approvalVideoUrl: null, proofVideoDeletedAt: nowIso }
+              : o
+          )
+        );
+        setExpiredVideos((prev) => prev.filter((o) => !cleanedIds.includes(o.id)));
+      }
+      showFeedback(
+        `7-day video cleanup finished: checked ${data.checked ?? 0}, deleted ${data.deletedCount ?? 0} video(s).`
+      );
+    } catch {
+      showError("Network error during 7-day video cleanup.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePurgeOrderPhotos = async (orderId: string) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}/purge-photos`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showError(data.error || "Failed to purge extra photos.");
+        return;
+      }
+      if (data.order) {
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? data.order : o)));
+      }
+      setPurgeablePhotos((prev) => prev.filter((o) => o.id !== orderId));
+      setConfirmPurgeOrderId(null);
+      showFeedback(
+        `Purged ${data.purgedCount ?? 0} extra photo(s) for Order #${orderId} and preserved main image.`
+      );
+    } catch {
+      showError("Network error while purging photos.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const renderOrderTableOrCards = (list: DBOrder[], showReasonBadge: boolean) => {
+    if (list.length === 0) {
+      return (
+        <div className="rounded-sm border border-charcoal/15 bg-white p-10 text-center">
+          <p className="font-display text-2xl text-charcoal">No orders in this view</p>
+          <p className="mt-1 text-xs text-charcoal-muted">
+            {showReasonBadge
+              ? "All active orders are currently up to date."
+              : "Adjust your search or status filters to see more orders."}
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-4">
+        {/* Mobile & iPad Cards (< lg) */}
+        <div className="grid gap-4 lg:hidden">
+          {list.map((o) => {
+            const reason = showReasonBadge ? getActionReason(o) : null;
+            const waUrl = buildAdminWhatsAppUrl(o);
+            const isDeleting = confirmDeleteOrderId === o.id;
+            return (
+              <div key={o.id} className="rounded-sm border border-charcoal/15 bg-white p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-gold-dark">
+                      #{o.id} · {o.category} · via {o.source || "web"}
+                    </p>
+                    <h3 className="mt-0.5 font-display text-xl font-bold text-charcoal">{o.title}</h3>
+                    <p className="text-xs text-charcoal-muted">
+                      {o.customerName} ({o.customerPhone || o.customerEmail || "Guest"})
+                    </p>
+                  </div>
+                  <StatusPill status={o.status} />
+                </div>
+
+                {reason && (
+                  <p className="rounded-sm border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
+                    Action: {reason}
+                  </p>
+                )}
+
+                <div className="grid grid-cols-3 gap-2 rounded-sm bg-cream p-3 text-xs">
+                  <div>
+                    <span className="block text-[10px] uppercase text-charcoal-muted">Total</span>
+                    <strong>{o.totalPrice ? inr(o.totalPrice) : "Quote"}</strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase text-charcoal-muted">Advance</span>
+                    <strong className={o.advancePaid ? "text-emerald-800" : "text-red-800"}>
+                      {o.advancePaid ? "Paid" : "Due"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase text-charcoal-muted">Balance</span>
+                    <strong className={o.balancePaid ? "text-emerald-800" : "text-charcoal"}>
+                      {o.balancePaid ? "Paid" : "Due"}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                  >
+                    WhatsApp
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => openEmailModal(o)}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+                  >
+                    Email
+                  </button>
+                  <Link
+                    href={`/invoice/${o.id}`}
+                    target="_blank"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-gold-dark px-4 py-2 text-xs font-bold text-charcoal hover:bg-cream"
+                  >
+                    Invoice
+                  </Link>
+                  <Link
+                    href={`/admin/orders/${o.id}`}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-charcoal px-4 py-2 text-xs font-bold text-cream hover:bg-black"
+                  >
+                    Manage
+                  </Link>
+                  {!isDeleting ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteOrderId(o.id)}
+                      className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-red-300 bg-red-50 px-4 py-2 text-xs font-bold text-red-800 hover:bg-red-100"
+                    >
+                      Delete
+                    </button>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleDeleteOrder(o.id)}
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-red-700 px-4 py-2 text-xs font-bold text-white"
+                      >
+                        Confirm Delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteOrderId(null)}
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-charcoal/20 px-4 py-2 text-xs font-bold text-charcoal"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
 
-        {/* Tab Controls */}
-        <div className="flex items-center gap-2 bg-cream p-1.5 rounded-2xl border border-charcoal/15">
-          <button
-            onClick={() => setActiveTab("orders")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition ${
-              activeTab === "orders" ? "bg-charcoal text-cream shadow-sm" : "text-charcoal-muted hover:text-charcoal"
-            }`}
-          >
-            Orders ({orders.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("manual")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition ${
-              activeTab === "manual" ? "bg-charcoal text-cream shadow-sm" : "text-charcoal-muted hover:text-charcoal"
-            }`}
-          >
-            + Manual DM / Call Order
-          </button>
-          <button
-            onClick={() => setActiveTab("products")}
-            className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition ${
-              activeTab === "products" ? "bg-charcoal text-cream shadow-sm" : "text-charcoal-muted hover:text-charcoal"
-            }`}
-          >
-            Pricing & Catalog
-          </button>
-        </div>
-      </div>
-
-      {message && (
-        <div className="p-4 border border-charcoal/20 bg-cream-dark text-sm font-semibold text-charcoal">
-          {message}
-        </div>
-      )}
-
-      {/* KPI Stats Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="p-5 rounded-3xl bg-white shadow-soft border border-charcoal/10">
-          <p className="text-[11px] uppercase tracking-wider font-semibold text-charcoal-muted">Total Studio Orders</p>
-          <p className="font-serif text-3xl font-bold text-charcoal mt-1">{orders.length}</p>
-          <p className="text-[11px] text-rosegold-dark mt-1 font-medium">Web, WhatsApp & Instagram</p>
-        </div>
-        <div className="p-5 rounded-3xl bg-white shadow-soft border border-charcoal/10">
-          <p className="text-[11px] uppercase tracking-wider font-semibold text-charcoal-muted">Advance Collected</p>
-          <p className="font-serif text-3xl font-bold text-gold-dark mt-1">₹{advanceCollected.toLocaleString("en-IN")}</p>
-          <p className="text-[11px] text-charcoal-muted mt-1">Gross: ₹{totalRevenue.toLocaleString("en-IN")}</p>
-        </div>
-        <div className="p-5 rounded-3xl bg-white shadow-soft border border-charcoal/10">
-          <p className="text-[11px] uppercase tracking-wider font-semibold text-charcoal-muted">In 3D Print & Paint</p>
-          <p className="font-serif text-3xl font-bold text-amber-700 mt-1">{inProductionCount}</p>
-          <p className="text-[11px] text-charcoal-muted mt-1">Active in Studio Booth</p>
-        </div>
-        <div className="p-5 rounded-3xl bg-white shadow-soft border border-charcoal/10">
-          <p className="text-[11px] uppercase tracking-wider font-semibold text-charcoal-muted">Approval Video Ready</p>
-          <p className="font-serif text-3xl font-bold text-rosegold-dark mt-1">{approvalWaitingCount}</p>
-          <p className="text-[11px] text-charcoal-muted mt-1">Awaiting Client Greenlight</p>
-        </div>
-      </div>
-
-      {/* TAB 1: ORDERS PIPELINE */}
-      {activeTab === "orders" && (
-        <div className="space-y-4">
-          {/* Filter & Search Bar */}
-          <div className="flex flex-col sm:flex-row gap-3 justify-between items-center bg-white p-4 rounded-3xl border border-charcoal/10">
-            <input
-              type="text"
-              placeholder="Search by order ID, pet name, client name or phone..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full sm:max-w-md px-4 py-2 text-xs rounded-xl border border-charcoal/20 focus:border-gold focus:outline-none"
-            />
-            <div className="flex items-center gap-2 overflow-x-auto w-full sm:w-auto">
-              {["all", "photos_received", "advance_paid", "in_production", "approval_shared", "balance_paid", "shipped", "delivered"].map((st) => (
-                <button
-                  key={st}
-                  onClick={() => setStatusFilter(st)}
-                  className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold uppercase tracking-wider transition whitespace-nowrap ${
-                    statusFilter === st
-                      ? "bg-rosegold text-cream"
-                      : "bg-cream text-charcoal-soft hover:bg-cream-dark"
-                  }`}
-                >
-                  {st.replace("_", " ")}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Table */}
-          <div className="overflow-x-auto rounded-3xl bg-white shadow-card border border-charcoal/10">
-            <table className="w-full text-left text-xs min-w-[800px]">
-              <thead className="bg-cream-dark/50 border-b border-charcoal/10 uppercase tracking-wider text-[10px] text-charcoal-muted">
-                <tr>
-                  <th className="px-5 py-3.5">Order & Subject</th>
-                  <th className="px-5 py-3.5">Client & Source</th>
-                  <th className="px-5 py-3.5">Pricing (Adv / Bal)</th>
-                  <th className="px-5 py-3.5">Current Status</th>
-                  <th className="px-5 py-3.5">Quick Actions</th>
-                  <th className="px-5 py-3.5 text-right">Invoice & Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-charcoal/5">
-                {filteredOrders.map((o) => (
-                  <tr key={o.id} className="hover:bg-cream/40 transition">
-                    <td className="px-5 py-4">
-                      <p className="font-bold text-sm text-charcoal">{o.title}</p>
+        {/* Desktop Table (lg+) */}
+        <div className="hidden overflow-x-auto rounded-sm border border-charcoal/15 bg-white lg:block">
+          <table className="w-full min-w-[960px] text-left text-xs">
+            <thead className="border-b border-charcoal/10 bg-cream-dark/50 text-[11px] uppercase tracking-wider text-charcoal-muted">
+              <tr>
+                <th className="px-4 py-3.5">Order &amp; Subject</th>
+                <th className="px-4 py-3.5">Client &amp; Source</th>
+                <th className="px-4 py-3.5">Pricing (Adv / Bal)</th>
+                <th className="px-4 py-3.5">Status</th>
+                <th className="px-4 py-3.5">Quick Advance</th>
+                <th className="px-4 py-3.5 text-right">Contact, Invoice &amp; Manage</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-charcoal/10">
+              {list.map((o) => {
+                const reason = showReasonBadge ? getActionReason(o) : null;
+                const waUrl = buildAdminWhatsAppUrl(o);
+                const isDeleting = confirmDeleteOrderId === o.id;
+                return (
+                  <tr key={o.id} className="hover:bg-cream/40">
+                    <td className="px-4 py-4">
+                      <p className="text-sm font-bold text-charcoal">{o.title}</p>
                       <p className="text-[11px] text-charcoal-muted">
-                        #{o.id} &bull; {o.size} &bull; {new Date(o.createdAt).toLocaleDateString("en-IN")}
+                        #{o.id} · {o.size} · {new Date(o.createdAt).toLocaleDateString("en-IN")}
                       </p>
+                      {reason && (
+                        <p className="mt-1 inline-block rounded-sm bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 border border-amber-200">
+                          {reason}
+                        </p>
+                      )}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-4">
                       <p className="font-semibold text-charcoal">{o.customerName}</p>
-                      <p className="text-[11px] text-charcoal-muted">{o.customerPhone || o.customerEmail || "Guest"}</p>
-                      <span className="inline-block mt-0.5 text-[9px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-cream border border-charcoal/10 text-charcoal-soft">
+                      <p className="text-[11px] text-charcoal-muted">
+                        {o.customerPhone || o.customerEmail || "Guest"}
+                      </p>
+                      <span className="mt-1 inline-block rounded-full border border-charcoal/15 bg-cream px-2 py-0.5 text-[10px] uppercase tracking-wider text-charcoal-soft">
                         via {o.source || "web"}
                       </span>
                     </td>
-                    <td className="px-5 py-4">
-                      <p className="font-serif text-sm font-bold text-charcoal">₹{o.totalPrice.toLocaleString("en-IN")}</p>
-                      <p className="text-[10px] text-charcoal-muted">
-                        Adv: {o.advancePaid ? <span className="text-emerald-700 font-bold">Paid (₹{o.advanceAmount})</span> : <span className="text-red-700">Due (₹{o.advanceAmount})</span>}
+                    <td className="px-4 py-4">
+                      <p className="font-display text-sm font-bold text-charcoal">
+                        {o.totalPrice ? inr(o.totalPrice) : "WhatsApp Quote"}
                       </p>
-                      <p className="text-[10px] text-charcoal-muted">
-                        Bal: {o.balancePaid ? <span className="text-emerald-700 font-bold">Paid (₹{o.balanceAmount})</span> : <span>Due (₹{o.balanceAmount})</span>}
+                      <p className="text-[11px] text-charcoal-muted">
+                        Adv:{" "}
+                        {o.advancePaid ? (
+                          <span className="font-bold text-emerald-800">Paid ({inr(o.advanceAmount)})</span>
+                        ) : (
+                          <span className="font-semibold text-red-800">Due ({inr(o.advanceAmount)})</span>
+                        )}
+                      </p>
+                      <p className="text-[11px] text-charcoal-muted">
+                        Bal:{" "}
+                        {o.balancePaid ? (
+                          <span className="font-bold text-emerald-800">Paid ({inr(o.balanceAmount)})</span>
+                        ) : (
+                          <span>Due ({inr(o.balanceAmount)})</span>
+                        )}
                       </p>
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-4">
                       <StatusPill status={o.status} />
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-4">
                       <div className="flex flex-wrap gap-1.5">
                         {o.status === "photos_received" && (
                           <button
+                            type="button"
+                            disabled={busy}
                             onClick={() => handleUpdateStatus(o.id, "advance_paid")}
-                            className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                            className="min-h-[44px] rounded-sm bg-emerald-100 px-3 py-1.5 text-[11px] font-bold text-emerald-900 hover:bg-emerald-200"
                           >
                             Mark Adv Paid
                           </button>
                         )}
                         {o.status === "advance_paid" && (
                           <button
+                            type="button"
+                            disabled={busy}
                             onClick={() => handleUpdateStatus(o.id, "in_production")}
-                            className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200"
+                            className="min-h-[44px] rounded-sm bg-amber-100 px-3 py-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-200"
                           >
-                            Start 3D Print
-                          </button>
-                        )}
-                        {o.status === "in_production" && (
-                          <button
-                            onClick={() => handleUpdateStatus(o.id, "approval_shared")}
-                            className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-rosegold/20 text-rosegold-dark hover:bg-rosegold/30"
-                          >
-                            Share Video Proof
+                            Start PLA Print
                           </button>
                         )}
                         {o.status === "approval_shared" && (
                           <button
+                            type="button"
+                            disabled={busy}
                             onClick={() => handleUpdateStatus(o.id, "approved")}
-                            className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-green-100 text-green-800 hover:bg-green-200"
+                            className="min-h-[44px] rounded-sm bg-green-100 px-3 py-1.5 text-[11px] font-bold text-green-900 hover:bg-green-200"
                           >
                             Mark Approved
                           </button>
                         )}
-                        {o.status === "approved" && (
+                        {(o.status === "approved" || o.status === "balance_pending") && (
                           <button
+                            type="button"
+                            disabled={busy}
                             onClick={() => handleUpdateStatus(o.id, "balance_paid")}
-                            className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-gold/25 text-gold-dark hover:bg-gold/40"
+                            className="min-h-[44px] rounded-sm bg-cream-dark px-3 py-1.5 text-[11px] font-bold text-gold-dark hover:bg-gold/30"
                           >
                             Mark Balance Paid
                           </button>
                         )}
                         {o.status === "balance_paid" && (
                           <button
+                            type="button"
+                            disabled={busy}
                             onClick={() => handleUpdateStatus(o.id, "shipped")}
-                            className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-sky-100 text-sky-800 hover:bg-sky-200"
+                            className="min-h-[44px] rounded-sm bg-sky-100 px-3 py-1.5 text-[11px] font-bold text-sky-900 hover:bg-sky-200"
                           >
                             Mark Shipped
                           </button>
                         )}
                         {o.status === "shipped" && (
                           <button
+                            type="button"
+                            disabled={busy}
                             onClick={() => handleUpdateStatus(o.id, "delivered")}
-                            className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-charcoal text-cream hover:bg-charcoal/80"
+                            className="min-h-[44px] rounded-sm bg-charcoal px-3 py-1.5 text-[11px] font-bold text-cream hover:bg-black"
                           >
-                            Mark Delivered & Send Invoice
+                            Mark Delivered
                           </button>
                         )}
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-right space-x-2">
-                      <Link
-                        href={`/invoice/${o.id}`}
-                        target="_blank"
-                        className="inline-block px-3 py-1 rounded-full border border-gold text-[10px] font-bold uppercase tracking-wider text-charcoal hover:bg-gold/20"
-                      >
-                        Invoice
-                      </Link>
-                      <Link
-                        href={`/admin/orders/${o.id}`}
-                        className="inline-block px-3 py-1 rounded-full bg-charcoal text-cream text-[10px] font-bold uppercase tracking-wider hover:bg-charcoal/80"
-                      >
-                        Manage
-                      </Link>
+                    <td className="px-4 py-4 text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex min-h-[44px] items-center rounded-full bg-emerald-700 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-800"
+                        >
+                          WhatsApp
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => openEmailModal(o)}
+                          className="inline-flex min-h-[44px] items-center rounded-full border border-charcoal/20 bg-white px-3.5 py-1.5 text-[11px] font-bold text-charcoal hover:border-charcoal"
+                        >
+                          Email
+                        </button>
+                        <Link
+                          href={`/invoice/${o.id}`}
+                          target="_blank"
+                          className="inline-flex min-h-[44px] items-center rounded-full border border-gold-dark px-3.5 py-1.5 text-[11px] font-bold text-charcoal hover:bg-cream"
+                        >
+                          Invoice
+                        </Link>
+                        <Link
+                          href={`/admin/orders/${o.id}`}
+                          className="inline-flex min-h-[44px] items-center rounded-full bg-charcoal px-3.5 py-1.5 text-[11px] font-bold text-cream hover:bg-black"
+                        >
+                          Manage
+                        </Link>
+                        {!isDeleting ? (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteOrderId(o.id)}
+                            className="inline-flex min-h-[44px] items-center rounded-full border border-red-300 bg-red-50 px-3.5 py-1.5 text-[11px] font-bold text-red-800 hover:bg-red-100"
+                          >
+                            Delete
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleDeleteOrder(o.id)}
+                              className="inline-flex min-h-[44px] items-center rounded-full bg-red-700 px-3.5 py-1.5 text-[11px] font-bold text-white"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteOrderId(null)}
+                              className="inline-flex min-h-[44px] items-center rounded-full border border-charcoal/20 px-3 py-1.5 text-[11px] font-bold text-charcoal"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
+  const tabItems: { key: AdminTab; label: string }[] = [
+    { key: "needs_action", label: `Needs Action (${needsActionOrders.length})` },
+    { key: "orders", label: `All Orders (${orders.length})` },
+    { key: "manual", label: "Manual DM Order" },
+    { key: "products", label: `Catalog & Pricing (${products.length})` },
+    {
+      key: "retention",
+      label: `Media & Retention (${expiredVideos.length + purgeablePhotos.length})`,
+    },
+  ];
+
+  return (
+    <div className="space-y-8">
+      {/* Studio Header */}
+      <div className="flex flex-col justify-between gap-4 border-b border-charcoal/10 pb-6 md:flex-row md:items-end">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.24em] text-rosegold-dark">
+            DIKOR · A Brand of Qanimo · Studio HQ
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-bold text-charcoal md:text-4xl">
+            Admin Command Center
+          </h1>
+          <p className="mt-1 text-xs text-charcoal-muted">
+            Signed in as {adminName} · Jalandhar PLA Craft Studio &amp; Fulfillment
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
+          {tabItems.map((t) => {
+            const active = activeTab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(t.key)}
+                className={`inline-flex min-h-[44px] items-center rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors ${
+                  active
+                    ? "border-charcoal bg-charcoal text-cream"
+                    : "border-charcoal/15 bg-white text-charcoal-soft hover:border-rosegold"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {notice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-4 rounded-sm border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900"
+        >
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice("")}
+            className="min-h-[44px] px-2 text-xs uppercase tracking-wider underline"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
-      {/* TAB 2: MANUAL ORDER ENTRY (INSTAGRAM / WHATSAPP) */}
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-4 rounded-sm border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError("")}
+            className="min-h-[44px] px-2 text-xs uppercase tracking-wider underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* KPI Stats Strip */}
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div className="rounded-sm border border-charcoal/10 bg-white p-5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-charcoal-muted">Needs Action</p>
+          <p className="mt-1 font-display text-3xl font-bold text-rosegold-dark">{needsActionOrders.length}</p>
+          <p className="mt-1 text-[11px] text-charcoal-muted">Unpaid, review, revisions, ready to ship</p>
+        </div>
+        <div className="rounded-sm border border-charcoal/10 bg-white p-5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-charcoal-muted">Advance Collected</p>
+          <p className="mt-1 font-display text-3xl font-bold text-gold-dark">{inr(advanceCollected)}</p>
+          <p className="mt-1 text-[11px] text-charcoal-muted">Gross pipeline: {inr(totalRevenue)}</p>
+        </div>
+        <div className="rounded-sm border border-charcoal/10 bg-white p-5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-charcoal-muted">In PLA Studio</p>
+          <p className="mt-1 font-display text-3xl font-bold text-amber-800">{inProductionCount}</p>
+          <p className="mt-1 text-[11px] text-charcoal-muted">8-day crafting queue</p>
+        </div>
+        <div className="rounded-sm border border-charcoal/10 bg-white p-5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-charcoal-muted">Retention Queue</p>
+          <p className="mt-1 font-display text-3xl font-bold text-charcoal">
+            {expiredVideos.length + purgeablePhotos.length}
+          </p>
+          <p className="mt-1 text-[11px] text-charcoal-muted">
+            {expiredVideos.length} videos &gt;7d · {purgeablePhotos.length} photos &gt;30d
+          </p>
+        </div>
+      </div>
+
+      {/* TAB 1: NEEDS ACTION */}
+      {activeTab === "needs_action" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-2xl text-charcoal">Orders Requiring Action</h2>
+            <p className="text-xs text-charcoal-muted">
+              Unpaid advances, approval waiting, customer revision requests, and balance-paid orders ready for courier.
+            </p>
+          </div>
+          {renderOrderTableOrCards(needsActionOrders, true)}
+        </div>
+      )}
+
+      {/* TAB 2: ALL ORDERS */}
+      {activeTab === "orders" && (
+        <div className="space-y-4">
+          <div className="flex flex-col items-stretch justify-between gap-3 rounded-sm border border-charcoal/10 bg-white p-4 sm:flex-row sm:items-center">
+            <label htmlFor="admin-order-search" className="sr-only">
+              Search orders
+            </label>
+            <input
+              id="admin-order-search"
+              type="search"
+              placeholder="Search order ID, pet name, customer, email, phone, or city..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="min-h-[44px] w-full rounded-sm border border-charcoal/20 px-4 py-2 text-xs text-charcoal focus:border-rosegold focus:outline-none sm:max-w-md"
+            />
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                "all",
+                "photos_received",
+                "advance_paid",
+                "in_production",
+                "approval_shared",
+                "changes_requested",
+                "approved",
+                "balance_paid",
+                "shipped",
+                "delivered",
+                "cancelled",
+              ].map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  className={`min-h-[44px] rounded-full px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors ${
+                    statusFilter === st
+                      ? "bg-charcoal text-cream"
+                      : "bg-cream text-charcoal-soft hover:bg-cream-dark"
+                  }`}
+                >
+                  {st === "all" ? "All" : STATUS_LABELS[st as OrderStatus] || st}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {renderOrderTableOrCards(filteredAllOrders, false)}
+        </div>
+      )}
+
+      {/* TAB 3: MANUAL DM ORDER */}
       {activeTab === "manual" && (
-        <div className="bg-white p-6 md:p-10 rounded-3xl border border-gold/30 shadow-card max-w-3xl mx-auto">
+        <div className="mx-auto max-w-3xl rounded-sm border border-gold/40 bg-white p-6 md:p-10">
           <div className="mb-6">
-            <h3 className="font-serif text-2xl font-bold text-charcoal">Add Offline / Instagram / WhatsApp Order</h3>
-            <p className="text-xs text-charcoal-muted mt-1">
-              Manually record orders closed in Instagram DMs or WhatsApp calls. Automatically creates customer tracking token and shareable link.
+            <h2 className="font-display text-2xl font-bold text-charcoal">
+              Add Manual Instagram / WhatsApp DM Order
+            </h2>
+            <p className="mt-1 text-xs text-charcoal-muted">
+              Log offline orders with Dogs/Cats ₹2,600 / ₹3,300 presets or Gifting quotes, then send the tracking link on WhatsApp.
             </p>
           </div>
 
+          {/* Quick Presets */}
+          <div className="mb-6 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => applyManualPreset("Dogs", "5in")}
+              className="min-h-[44px] rounded-full border border-charcoal/20 bg-cream px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+            >
+              Dog 5-inch (₹2,600)
+            </button>
+            <button
+              type="button"
+              onClick={() => applyManualPreset("Dogs", "6in")}
+              className="min-h-[44px] rounded-full border border-charcoal/20 bg-cream px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+            >
+              Dog 6-inch (₹3,300)
+            </button>
+            <button
+              type="button"
+              onClick={() => applyManualPreset("Cats", "5in")}
+              className="min-h-[44px] rounded-full border border-charcoal/20 bg-cream px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+            >
+              Cat 5-inch (₹2,600)
+            </button>
+            <button
+              type="button"
+              onClick={() => applyManualPreset("Cats", "6in")}
+              className="min-h-[44px] rounded-full border border-charcoal/20 bg-cream px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+            >
+              Cat 6-inch (₹3,300)
+            </button>
+            <button
+              type="button"
+              onClick={() => applyManualPreset("Gifting")}
+              className="min-h-[44px] rounded-full border border-charcoal/20 bg-cream px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+            >
+              Custom Gifting / Base
+            </button>
+          </div>
+
           <form onSubmit={handleCreateManualOrder} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-charcoal mb-1">Source Channel</label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-charcoal">Source Channel</span>
                 <select
                   value={manualSource}
-                  onChange={(e) => setManualSource(e.target.value as any)}
-                  className="w-full rounded-xl border border-charcoal/20 px-3.5 py-2.5 text-xs focus:outline-none"
+                  onChange={(e) => setManualSource(e.target.value as "instagram" | "whatsapp" | "manual_admin")}
+                  className={`${inputCls} min-h-[44px] text-xs`}
                 >
                   <option value="instagram">Instagram DM (@dikor_in)</option>
                   <option value="whatsapp">WhatsApp Chat (+91 98780 70123)</option>
                   <option value="manual_admin">Studio Walk-in / Phone</option>
                 </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-charcoal mb-1">Category</label>
+              </label>
+
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-charcoal">Category</span>
                 <select
                   value={manualCat}
-                  onChange={(e) => setManualCat(e.target.value as any)}
-                  className="w-full rounded-xl border border-charcoal/20 px-3.5 py-2.5 text-xs focus:outline-none"
+                  onChange={(e) => applyManualPreset(e.target.value as "Dogs" | "Cats" | "Gifting")}
+                  className={`${inputCls} min-h-[44px] text-xs`}
                 >
                   <option value="Dogs">Dogs (5&quot; ₹2,600 / 6&quot; ₹3,300)</option>
                   <option value="Cats">Cats (5&quot; ₹2,600 / 6&quot; ₹3,300)</option>
                   <option value="Gifting">Gifting (Custom Quote)</option>
                 </select>
-              </div>
+              </label>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-charcoal mb-1">Keepsake Title / Description</label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-charcoal">Keepsake Title</span>
               <input
                 type="text"
                 placeholder="e.g. Leo: Golden Retriever 5-inch Sitting Pose"
                 value={manualTitle}
                 onChange={(e) => setManualTitle(e.target.value)}
-                className="w-full rounded-xl border border-charcoal/20 px-3.5 py-2.5 text-xs focus:outline-none"
+                className={`${inputCls} min-h-[44px] text-xs`}
                 required
               />
-            </div>
+            </label>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-charcoal mb-1">Customer Name</label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-charcoal">Customer Name</span>
                 <input
                   type="text"
                   placeholder="Rahul Sharma"
                   value={manualName}
                   onChange={(e) => setManualName(e.target.value)}
-                  className="w-full rounded-xl border border-charcoal/20 px-3.5 py-2.5 text-xs focus:outline-none"
+                  className={`${inputCls} min-h-[44px] text-xs`}
                   required
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-charcoal mb-1">Customer WhatsApp / Phone</label>
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-charcoal">WhatsApp / Phone</span>
                 <input
                   type="tel"
                   placeholder="9876543210"
                   value={manualPhone}
                   onChange={(e) => setManualPhone(e.target.value)}
-                  className="w-full rounded-xl border border-charcoal/20 px-3.5 py-2.5 text-xs focus:outline-none"
+                  className={`${inputCls} min-h-[44px] text-xs`}
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-charcoal mb-1">Customer Email</label>
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-charcoal">Customer Email</span>
                 <input
                   type="email"
-                  placeholder="rahul@gmail.com"
+                  placeholder="customer@example.com"
                   value={manualEmail}
                   onChange={(e) => setManualEmail(e.target.value)}
-                  className="w-full rounded-xl border border-charcoal/20 px-3.5 py-2.5 text-xs focus:outline-none"
+                  className={`${inputCls} min-h-[44px] text-xs`}
                 />
-              </div>
+              </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-charcoal mb-1">Final Agreed Price (INR)</label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-charcoal">Agreed Price (INR)</span>
                 <input
                   type="number"
+                  min={0}
                   value={manualPrice}
                   onChange={(e) => setManualPrice(e.target.value)}
-                  className="w-full rounded-xl border border-charcoal/20 px-3.5 py-2.5 text-xs focus:outline-none"
+                  className={`${inputCls} min-h-[44px] text-xs`}
                   required
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-charcoal mb-1">Scale / Size</label>
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-charcoal">Scale / Size</span>
                 <input
                   type="text"
                   value={manualSize}
                   onChange={(e) => setManualSize(e.target.value)}
-                  className="w-full rounded-xl border border-charcoal/20 px-3.5 py-2.5 text-xs focus:outline-none"
+                  className={`${inputCls} min-h-[44px] text-xs`}
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-charcoal mb-1">Destination City</label>
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-charcoal">Destination City</span>
                 <input
                   type="text"
                   placeholder="Mumbai, Maharashtra"
                   value={manualCity}
                   onChange={(e) => setManualCity(e.target.value)}
-                  className="w-full rounded-xl border border-charcoal/20 px-3.5 py-2.5 text-xs focus:outline-none"
+                  className={`${inputCls} min-h-[44px] text-xs`}
                 />
-              </div>
+              </label>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-charcoal mb-1">Notes & Specific Requests</label>
-              <textarea
-                placeholder="Name plaque engraving text, photo notes, special packaging requests..."
-                rows={3}
-                value={manualNotes}
-                onChange={(e) => setManualNotes(e.target.value)}
-                className="w-full rounded-xl border border-charcoal/20 px-3.5 py-2.5 text-xs focus:outline-none"
-              />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-charcoal">
+                  Free Personalised Name (Optional)
+                </span>
+                <input
+                  type="text"
+                  placeholder="e.g. Leo"
+                  value={manualTagText}
+                  onChange={(e) => setManualTagText(e.target.value)}
+                  className={`${inputCls} min-h-[44px] text-xs`}
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-semibold text-charcoal">Craft Notes</span>
+                <input
+                  type="text"
+                  placeholder="Coat markings, ear pose, or gifting details"
+                  value={manualNotes}
+                  onChange={(e) => setManualNotes(e.target.value)}
+                  className={`${inputCls} min-h-[44px] text-xs`}
+                />
+              </label>
             </div>
 
             <GoldButton type="submit" disabled={busy} className="w-full">
-              {busy ? "Registering Order..." : "Create Order & Generate Customer Link"}
+              {busy ? "Registering Order..." : "Create Order & Generate Tracking Link"}
             </GoldButton>
           </form>
 
           {createdOrderLink && (
-            <div className="mt-6 p-5 rounded-2xl bg-cream-dark/60 border border-gold/40">
-              <p className="text-xs font-bold text-charcoal">Customer Live Tracking & Payment Link:</p>
+            <div className="mt-6 rounded-sm border border-gold/40 bg-cream-dark/60 p-5">
+              <p className="text-xs font-bold text-charcoal">
+                Order #{createdOrderMeta?.id} Customer Tracking &amp; Payment Link:
+              </p>
               <input
                 type="text"
                 readOnly
                 value={createdOrderLink}
-                className="mt-2 w-full bg-white p-2 text-xs rounded-lg border border-charcoal/20 select-all font-mono"
+                className="mt-2 min-h-[44px] w-full rounded-sm border border-charcoal/20 bg-white px-3 py-2 font-mono text-xs select-all"
               />
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2.5">
                 <a
-                  href={`https://wa.me/${manualPhone ? `91${manualPhone.replace(/\D/g, "")}` : ""}?text=${encodeURIComponent(
-                    `Hi ${manualName}! Your DIKOR 3D order has been queued. You can track live progress & approve your 3D video here: ${createdOrderLink}`
-                  )}`}
+                  href={(() => {
+                    const waDigits = normalizePhoneForWa(createdOrderMeta?.phone);
+                    const msg = `Hi ${createdOrderMeta?.name || "there"}, your DIKOR 3D order #${createdOrderMeta?.id || ""} has been logged. Track live craft progress & approve your 360-degree video here: ${createdOrderLink}`;
+                    return waDigits
+                      ? `https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}`
+                      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+                  })()}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
+                  className="inline-flex min-h-[44px] items-center rounded-full bg-emerald-700 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
                 >
                   Send on WhatsApp
                 </a>
                 <button
-                  onClick={() => navigator.clipboard.writeText(createdOrderLink)}
-                  className="px-4 py-2 rounded-full border border-charcoal/20 text-xs font-semibold hover:bg-white"
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(createdOrderLink);
+                    setCopiedLink(true);
+                  }}
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-charcoal/20 bg-white px-5 py-2 text-xs font-semibold text-charcoal hover:bg-cream"
                 >
-                  Copy Link
+                  {copiedLink ? "Link Copied" : "Copy Link"}
                 </button>
               </div>
             </div>
@@ -525,64 +1255,617 @@ export default function AdminDashboardView({
         </div>
       )}
 
-      {/* TAB 3: PRODUCT & PRICING MANAGEMENT */}
+      {/* TAB 4: CATALOG & PRICING */}
       {activeTab === "products" && (
         <div className="space-y-6">
-          <div className="bg-white p-6 rounded-3xl border border-charcoal/10 shadow-soft">
-            <h3 className="font-serif text-2xl font-bold text-charcoal">Studio Catalog & Pricing Management</h3>
-            <p className="text-xs text-charcoal-muted mt-1">
-              Adjust base prices, advance percentages, and lead times. All changes reflect live immediately on dikor.in.
+          <div className="rounded-sm border border-charcoal/10 bg-white p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-bold text-charcoal">
+                  Studio Catalog &amp; Pricing Management
+                </h2>
+                <p className="mt-1 text-xs text-charcoal-muted">
+                  Edit titles, categories, base prices, advance percentages, individual 5&quot;/6&quot; size prices, or add new Gifting items.
+                </p>
+              </div>
+              <GoldButton type="button" onClick={() => setShowNewProduct((v) => !v)}>
+                {showNewProduct ? "Close Form" : "+ Add New Product / Gifting Item"}
+              </GoldButton>
+            </div>
+
+            {showNewProduct && (
+              <form
+                onSubmit={handleCreateProduct}
+                className="mt-6 space-y-4 rounded-sm border border-gold/40 bg-cream/60 p-5"
+              >
+                <h3 className="font-display text-xl font-bold text-charcoal">
+                  New Catalog / Gifting Item
+                </h3>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-charcoal">Title</span>
+                    <input
+                      type="text"
+                      value={newProdTitle}
+                      onChange={(e) => setNewProdTitle(e.target.value)}
+                      placeholder="e.g. Walnut Display Base Pedestal"
+                      className={`${inputCls} min-h-[44px] text-xs`}
+                      required
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-charcoal">Category</span>
+                    <select
+                      value={newProdCat}
+                      onChange={(e) => setNewProdCat(e.target.value as "Dogs" | "Cats" | "Gifting")}
+                      className={`${inputCls} min-h-[44px] text-xs`}
+                    >
+                      <option value="Dogs">Dogs</option>
+                      <option value="Cats">Cats</option>
+                      <option value="Gifting">Gifting</option>
+                    </select>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-charcoal">
+                      Base Price (INR, 0 for WhatsApp quote)
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={newProdPrice}
+                      onChange={(e) => setNewProdPrice(e.target.value)}
+                      className={`${inputCls} min-h-[44px] text-xs`}
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-charcoal">Tagline</span>
+                    <input
+                      type="text"
+                      value={newProdTagline}
+                      onChange={(e) => setNewProdTagline(e.target.value)}
+                      placeholder="Short one-line highlight"
+                      className={`${inputCls} min-h-[44px] text-xs`}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-charcoal">Image URL</span>
+                    <input
+                      type="text"
+                      value={newProdImage}
+                      onChange={(e) => setNewProdImage(e.target.value)}
+                      className={`${inputCls} min-h-[44px] text-xs`}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-xs font-semibold text-charcoal">Advance %</span>
+                    <input
+                      type="number"
+                      min={10}
+                      max={100}
+                      value={newProdAdvPct}
+                      onChange={(e) => setNewProdAdvPct(e.target.value)}
+                      className={`${inputCls} min-h-[44px] text-xs`}
+                    />
+                  </label>
+                </div>
+
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-charcoal">Description</span>
+                  <textarea
+                    rows={2}
+                    value={newProdDesc}
+                    onChange={(e) => setNewProdDesc(e.target.value)}
+                    placeholder="PLA craft details, dimensions, or customisation info..."
+                    className={`${inputCls} text-xs`}
+                  />
+                </label>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-charcoal">Size Options</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNewProdSizes((prev) => [
+                          ...prev,
+                          { id: `size-${prev.length + 1}`, label: "New Size", price: 2600 },
+                        ])
+                      }
+                      className="min-h-[44px] px-3 text-xs font-bold text-rosegold-dark underline"
+                    >
+                      + Add Size Option
+                    </button>
+                  </div>
+                  {newProdSizes.map((sz, idx) => (
+                    <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      <input
+                        type="text"
+                        value={sz.label}
+                        onChange={(e) =>
+                          setNewProdSizes((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
+                          )
+                        }
+                        placeholder="Size label (e.g. 5-inch)"
+                        className={`${inputCls} min-h-[44px] text-xs`}
+                      />
+                      <input
+                        type="number"
+                        value={sz.price ?? ""}
+                        onChange={(e) =>
+                          setNewProdSizes((prev) =>
+                            prev.map((item, i) =>
+                              i === idx
+                                ? { ...item, price: e.target.value === "" ? null : Number(e.target.value) }
+                                : item
+                            )
+                          )
+                        }
+                        placeholder="Price INR (blank = WhatsApp)"
+                        className={`${inputCls} min-h-[44px] text-xs`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setNewProdSizes((prev) => prev.filter((_, i) => i !== idx))}
+                        className="min-h-[44px] rounded-sm border border-red-300 bg-red-50 px-3 text-xs font-bold text-red-800"
+                      >
+                        Remove Size
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex gap-3">
+                  <GoldButton type="submit" disabled={busy}>
+                    {busy ? "Adding..." : "Create Product"}
+                  </GoldButton>
+                  <GhostButton type="button" onClick={() => setShowNewProduct(false)}>
+                    Cancel
+                  </GhostButton>
+                </div>
+              </form>
+            )}
+
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {products.map((p) => {
+                const draft = productDrafts[p.id] || p;
+                const isArchiving = confirmArchiveProductId === p.id;
+                return (
+                  <div
+                    key={p.id}
+                    className={`space-y-4 rounded-sm border p-5 ${
+                      draft.isActive ? "border-charcoal/15 bg-cream/30" : "border-charcoal/10 bg-cream/70 opacity-80"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-charcoal-muted">
+                        ID: {p.id}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateDraft(p.id, { isActive: !draft.isActive })}
+                        className={`min-h-[44px] rounded-full border px-4 py-1.5 text-xs font-bold ${
+                          draft.isActive
+                            ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                            : "border-charcoal/20 bg-white text-charcoal-muted"
+                        }`}
+                      >
+                        {draft.isActive ? "Active (Click to Pause)" : "Inactive (Click to Activate)"}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-semibold text-charcoal-muted">Title</span>
+                        <input
+                          type="text"
+                          value={draft.title}
+                          onChange={(e) => updateDraft(p.id, { title: e.target.value })}
+                          className={`${inputCls} min-h-[44px] text-xs font-bold`}
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-semibold text-charcoal-muted">Category</span>
+                        <select
+                          value={draft.category}
+                          onChange={(e) => updateDraft(p.id, { category: e.target.value })}
+                          className={`${inputCls} min-h-[44px] text-xs`}
+                        >
+                          <option value="Dogs">Dogs</option>
+                          <option value="Cats">Cats</option>
+                          <option value="Gifting">Gifting</option>
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-semibold text-charcoal-muted">Base Price (INR)</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={draft.basePrice}
+                          onChange={(e) => updateDraft(p.id, { basePrice: Number(e.target.value) })}
+                          className={`${inputCls} min-h-[44px] text-xs font-bold`}
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-semibold text-charcoal-muted">Advance %</span>
+                        <input
+                          type="number"
+                          min={10}
+                          max={100}
+                          value={draft.advancePct}
+                          onChange={(e) => updateDraft(p.id, { advancePct: Number(e.target.value) })}
+                          className={`${inputCls} min-h-[44px] text-xs font-bold`}
+                        />
+                      </label>
+                    </div>
+
+                    <label className="block">
+                      <span className="mb-1 block text-[11px] font-semibold text-charcoal-muted">Tagline</span>
+                      <input
+                        type="text"
+                        value={draft.tagline}
+                        onChange={(e) => updateDraft(p.id, { tagline: e.target.value })}
+                        className={`${inputCls} min-h-[44px] text-xs`}
+                      />
+                    </label>
+
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-charcoal">
+                          Size Prices
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateDraft(p.id, {
+                              sizes: [
+                                ...(draft.sizes || []),
+                                {
+                                  id: `sz-${(draft.sizes?.length || 0) + 1}`,
+                                  label: "Custom Size",
+                                  price: 2600,
+                                },
+                              ],
+                            })
+                          }
+                          className="min-h-[44px] px-2 text-xs font-bold text-rosegold-dark underline"
+                        >
+                          + Add Size
+                        </button>
+                      </div>
+                      {(draft.sizes || []).map((sz, idx) => (
+                        <div key={sz.id + idx} className="grid grid-cols-12 items-center gap-2">
+                          <input
+                            type="text"
+                            value={sz.label}
+                            onChange={(e) => {
+                              const next = [...(draft.sizes || [])];
+                              next[idx] = { ...sz, label: e.target.value };
+                              updateDraft(p.id, { sizes: next });
+                            }}
+                            className="col-span-6 min-h-[44px] rounded-sm border border-charcoal/20 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                          <input
+                            type="number"
+                            value={sz.price ?? ""}
+                            placeholder="WhatsApp"
+                            onChange={(e) => {
+                              const next = [...(draft.sizes || [])];
+                              next[idx] = {
+                                ...sz,
+                                price: e.target.value === "" ? null : Number(e.target.value),
+                              };
+                              updateDraft(p.id, { sizes: next });
+                            }}
+                            className="col-span-4 min-h-[44px] rounded-sm border border-charcoal/20 bg-white px-2.5 py-1.5 text-xs font-bold"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = (draft.sizes || []).filter((_, i) => i !== idx);
+                              updateDraft(p.id, { sizes: next });
+                            }}
+                            className="col-span-2 min-h-[44px] rounded-sm border border-red-200 bg-red-50 text-xs font-bold text-red-800"
+                            aria-label={`Remove ${sz.label}`}
+                          >
+                            Del
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-charcoal/10 pt-3">
+                      <GoldButton
+                        type="button"
+                        disabled={busy}
+                        onClick={() => handleSaveProduct(p.id)}
+                        className="px-5 py-2 text-xs"
+                      >
+                        Save Changes
+                      </GoldButton>
+
+                      {!isArchiving ? (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmArchiveProductId(p.id)}
+                          className="min-h-[44px] rounded-full border border-red-300 bg-red-50 px-4 py-2 text-xs font-bold text-red-800 hover:bg-red-100"
+                        >
+                          Archive Product
+                        </button>
+                      ) : (
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleArchiveProduct(p.id)}
+                            className="min-h-[44px] rounded-full bg-red-700 px-4 py-2 text-xs font-bold text-white"
+                          >
+                            Confirm Archive
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmArchiveProductId(null)}
+                            className="min-h-[44px] rounded-full border border-charcoal/20 px-4 py-2 text-xs font-bold text-charcoal"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: MEDIA & RETENTION */}
+      {activeTab === "retention" && (
+        <div className="space-y-6">
+          {/* Storage Usage Panel */}
+          <div className="rounded-sm border border-charcoal/15 bg-white p-6">
+            <h2 className="font-display text-2xl font-bold text-charcoal">
+              Media Storage Overview (Cloudflare R2 vs Supabase)
+            </h2>
+            <p className="mt-1 text-xs text-charcoal-muted">
+              Active primary storage provider:{" "}
+              <strong className="uppercase text-charcoal">
+                {storageSummary?.activeProvider || "Auto-failover (Supabase / R2)"}
+              </strong>
             </p>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-              {products.map((p) => (
-                <div key={p.id} className="p-5 rounded-2xl border border-charcoal/15 bg-cream/30 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="font-serif text-lg font-bold text-charcoal">{p.title}</h4>
-                      <p className="text-xs text-rosegold-dark">{p.category} &bull; {p.tagline}</p>
-                    </div>
-                    <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold">
-                      Active
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 pt-2">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-charcoal-muted">Base Price (INR)</label>
-                      <input
-                        type="number"
-                        defaultValue={p.basePrice}
-                        onBlur={(e) => handleUpdateProductPrice(p.id, Number(e.target.value))}
-                        className="mt-1 w-full rounded-xl border border-charcoal/20 px-3 py-1.5 text-xs font-bold"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-charcoal-muted">Advance %</label>
-                      <input
-                        type="number"
-                        defaultValue={p.advancePct}
-                        className="mt-1 w-full rounded-xl border border-charcoal/20 px-3 py-1.5 text-xs font-bold"
-                      />
-                    </div>
-                  </div>
-
-                  {p.sizes && p.sizes.length > 0 && (
-                    <div className="pt-2">
-                      <p className="text-[11px] font-semibold text-charcoal mb-1">Configured Sizes:</p>
-                      <div className="space-y-1">
-                        {p.sizes.map((sz) => (
-                          <div key={sz.id} className="flex justify-between text-xs py-1 px-2 rounded-lg bg-white/70 border border-charcoal/10">
-                            <span>{sz.label}</span>
-                            <span className="font-bold text-gold-dark">{sz.price ? inr(sz.price) : "WhatsApp"}</span>
-                          </div>
-                        ))}
+            {storageSummary ? (
+              <div className="mt-5 grid gap-4 md:grid-cols-2">
+                {[
+                  { label: "Cloudflare R2 (Primary)", info: storageSummary.r2 },
+                  { label: "Supabase Storage (Failover / Local)", info: storageSummary.supabase },
+                ].map((slot) => {
+                  const pct =
+                    slot.info.limitBytes > 0
+                      ? Math.min(100, Math.round((slot.info.usedBytes / slot.info.limitBytes) * 100))
+                      : 0;
+                  return (
+                    <div key={slot.label} className="rounded-sm border border-charcoal/15 bg-cream/50 p-4">
+                      <div className="flex items-center justify-between text-xs font-bold text-charcoal">
+                        <span>{slot.label}</span>
+                        <span
+                          className={
+                            slot.info.configured ? "text-emerald-800" : "text-charcoal-muted"
+                          }
+                        >
+                          {slot.info.configured ? (slot.info.available ? "Configured & Available" : "Quota Full") : "Not Configured"}
+                        </span>
+                      </div>
+                      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-charcoal/10">
+                        <div className="h-full bg-charcoal" style={{ width: `${pct}%` }} />
+                      </div>
+                      <div className="mt-2 flex justify-between text-xs text-charcoal-muted">
+                        <span>
+                          Used: {formatBytes(slot.info.usedBytes)} ({slot.info.objectCount} files)
+                        </span>
+                        <span>Limit: {formatBytes(slot.info.limitBytes)}</span>
                       </div>
                     </div>
-                  )}
-                </div>
-              ))}
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="mt-4 rounded-sm bg-cream p-4 text-xs text-charcoal-muted">
+                Live storage usage metrics unavailable in offline cache mode.
+              </p>
+            )}
+          </div>
+
+          {/* 7-Day Post-Delivery Proof Video Cleanup */}
+          <div className="rounded-sm border border-charcoal/15 bg-white p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="font-display text-2xl font-bold text-charcoal">
+                  Expiring 360° Proof Videos (&gt;7 Days Post-Delivery)
+                </h2>
+                <p className="mt-1 text-xs text-charcoal-muted">
+                  Videos from orders delivered more than 7 days ago are automatically cleared daily at 03:00 UTC or via manual run below.
+                </p>
+              </div>
+              <GoldButton
+                type="button"
+                disabled={busy}
+                onClick={handleRun7DayVideoCleanup}
+              >
+                {busy ? "Running Cleanup..." : "Run 7-Day Video Cleanup"}
+              </GoldButton>
             </div>
+
+            {expiredVideos.length === 0 ? (
+              <p className="mt-4 rounded-sm bg-cream p-4 text-xs text-charcoal-muted">
+                No expired proof videos waiting for cleanup right now.
+              </p>
+            ) : (
+              <ul className="mt-4 divide-y divide-charcoal/10">
+                {expiredVideos.map((o) => (
+                  <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
+                    <div>
+                      <p className="font-bold text-charcoal">
+                        #{o.id} · {o.title}
+                      </p>
+                      <p className="text-charcoal-muted">
+                        {o.customerName} · Delivered {o.deliveredAt ? new Date(o.deliveredAt).toLocaleDateString("en-IN") : "7+ days ago"}
+                      </p>
+                    </div>
+                    <Link
+                      href={`/admin/orders/${o.id}`}
+                      className="inline-flex min-h-[44px] items-center rounded-full border border-charcoal/20 px-4 py-2 font-bold text-charcoal"
+                    >
+                      Inspect Order
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* 30-Day Reference Photos Cleanup */}
+          <div className="rounded-sm border border-charcoal/15 bg-white p-6">
+            <h2 className="font-display text-2xl font-bold text-charcoal">
+              Orders &gt;30 Days Old with Extra Reference Photos
+            </h2>
+            <p className="mt-1 text-xs text-charcoal-muted">
+              Purge extra uploaded photos while keeping the 1st main recognition photo and emailing the customer.
+            </p>
+
+            {purgeablePhotos.length === 0 ? (
+              <p className="mt-4 rounded-sm bg-cream p-4 text-xs text-charcoal-muted">
+                No orders older than 30 days currently hold extra reference photos.
+              </p>
+            ) : (
+              <ul className="mt-4 divide-y divide-charcoal/10">
+                {purgeablePhotos.map((o) => {
+                  const isPurging = confirmPurgeOrderId === o.id;
+                  return (
+                    <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
+                      <div>
+                        <p className="font-bold text-charcoal">
+                          #{o.id} · {o.title} ({o.photos?.length || 0} photos)
+                        </p>
+                        <p className="text-charcoal-muted">
+                          {o.customerName} ({o.customerEmail || "No email"}) · Created{" "}
+                          {new Date(o.createdAt).toLocaleDateString("en-IN")}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {!isPurging ? (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmPurgeOrderId(o.id)}
+                            className="min-h-[44px] rounded-full border border-rosegold bg-blush px-4 py-2 font-bold text-rosegold-dark hover:bg-rosegold hover:text-white"
+                          >
+                            Notify &amp; Purge Extra Photos
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handlePurgeOrderPhotos(o.id)}
+                              className="min-h-[44px] rounded-full bg-red-700 px-4 py-2 font-bold text-white"
+                            >
+                              Confirm Purge (Keep Main Photo)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmPurgeOrderId(null)}
+                              className="min-h-[44px] rounded-full border border-charcoal/20 px-4 py-2 font-bold text-charcoal"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Email Customer Modal */}
+      {emailModalOrder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-email-modal-title"
+        >
+          <div className="w-full max-w-lg rounded-sm border border-charcoal/20 bg-white p-6">
+            <div className="flex items-start justify-between gap-3 border-b border-charcoal/10 pb-4">
+              <div>
+                <h2 id="admin-email-modal-title" className="font-display text-2xl font-bold text-charcoal">
+                  Email Customer
+                </h2>
+                <p className="text-xs text-charcoal-muted">
+                  Order #{emailModalOrder.id} · {emailModalOrder.customerName} (
+                  {emailModalOrder.customerEmail || "No email on file"})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEmailModalOrder(null)}
+                className="min-h-[44px] rounded-sm px-3 text-xs font-bold uppercase tracking-wider text-charcoal-muted hover:text-charcoal"
+              >
+                Close
+              </button>
+            </div>
+
+            {emailModalError && (
+              <p className="mt-4 rounded-sm border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-900">
+                {emailModalError}
+              </p>
+            )}
+
+            <form onSubmit={handleSendCustomEmail} className="mt-4 space-y-4">
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-charcoal">Subject</span>
+                <input
+                  type="text"
+                  value={emailSubject}
+                  onChange={(e) => setEmailSubject(e.target.value)}
+                  className={`${inputCls} min-h-[44px] text-xs`}
+                  required
+                />
+              </label>
+
+              <label className="block">
+                <span className="mb-1 block text-xs font-semibold text-charcoal">Message</span>
+                <textarea
+                  rows={4}
+                  value={emailMessage}
+                  onChange={(e) => setEmailMessage(e.target.value)}
+                  className={`${inputCls} text-xs`}
+                  required
+                />
+              </label>
+
+              <div className="flex flex-wrap justify-end gap-2.5 pt-2">
+                <GhostButton type="button" onClick={() => setEmailModalOrder(null)}>
+                  Cancel
+                </GhostButton>
+                <GoldButton
+                  type="submit"
+                  disabled={sendingEmail || !emailModalOrder.customerEmail}
+                >
+                  {sendingEmail ? "Sending..." : "Send Email via Resend"}
+                </GoldButton>
+              </div>
+            </form>
           </div>
         </div>
       )}

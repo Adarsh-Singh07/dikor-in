@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { db, type OrderStatus } from "@/lib/store";
 import { getSessionUser, json, err } from "@/lib/api-lib";
 import { sendEmail, sendStatusUpdateEmail, generateInvoiceEmailHtml } from "@/lib/email";
+import { deleteMediaObject } from "@/lib/storage";
 
 const STATUSES: OrderStatus[] = [
   "photos_received",
@@ -20,7 +21,7 @@ const STATUSES: OrderStatus[] = [
 
 type Ctx = { params: { id: string } };
 
-// GET /api/orders/[id]: supports user session or query token
+// GET /api/orders/[id]: supports admin, owner session, or exact query token
 export async function GET(req: NextRequest, { params }: Ctx) {
   const me = await getSessionUser(req);
   const token = req.nextUrl.searchParams.get("token");
@@ -28,7 +29,6 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   const order = await db.getOrder(params.id);
   if (!order) return err("Order not found", 404);
 
-  // Allow access if admin, or signed-in owner, or exact trackingToken match
   const isAdmin = me?.role === "admin";
   const isOwner = Boolean(
     me &&
@@ -60,7 +60,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 
   if (body.price !== undefined) {
     const p = Number(body.price);
-    if (!Number.isFinite(p) || p < 100) return err("Enter a valid price (min ₹100)", 400);
+    if (!Number.isFinite(p) || p < 0) return err("Enter a valid price (0 or higher)", 400);
     patch.totalPrice = Math.round(p);
   }
   if (body.advancePct !== undefined) {
@@ -75,7 +75,15 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     patch.timelineDays = Math.round(t);
   }
 
-  if (typeof body.approvalVideoUrl === "string") patch.approvalVideoUrl = body.approvalVideoUrl;
+  if (body.approvalVideoUrl === null || typeof body.approvalVideoUrl === "string") {
+    patch.approvalVideoUrl = body.approvalVideoUrl;
+  }
+  if (body.proofVideoPath === null || typeof body.proofVideoPath === "string") {
+    patch.proofVideoPath = body.proofVideoPath;
+  }
+  if (body.proofVideoProvider === null || typeof body.proofVideoProvider === "string") {
+    patch.proofVideoProvider = body.proofVideoProvider;
+  }
   if (typeof body.studioNotes === "string") patch.studioNotes = body.studioNotes.slice(0, 1000);
   if (typeof body.trackingNumber === "string") patch.trackingNumber = body.trackingNumber;
   if (typeof body.courierPartner === "string") patch.courierPartner = body.courierPartner;
@@ -86,14 +94,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (body.status !== undefined) {
     if (!STATUSES.includes(body.status)) return err("Invalid status", 400);
     patch.status = body.status as OrderStatus;
+    if (body.status === "delivered" && order.status !== "delivered") {
+      patch.deliveredAt = new Date().toISOString();
+    }
   }
 
-  const updated = await db.updateOrder(
-    params.id,
-    patch,
-    typeof body.note === "string" ? body.note.slice(0, 300) : undefined,
-    "admin"
-  );
+  const eventNote = typeof body.note === "string" ? body.note.slice(0, 300) : undefined;
+  const updated = await db.updateOrder(params.id, patch, eventNote, me.name || "admin");
 
   if (!updated) return err("Failed to update order", 500);
 
@@ -112,15 +119,15 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       customerName: updated.customerName,
       orderId: updated.id,
       title: updated.title,
-      status: patch.status,
-      note: typeof body.note === "string" ? body.note.slice(0, 300) : undefined,
+      status: patch.status as string,
+      note: eventNote,
       courierPartner: updated.courierPartner,
       trackingNumber: updated.trackingNumber,
       trackingUrl,
     }).catch((mailErr) => console.error("Status notification email failed:", mailErr));
   }
 
-  // AUTOMATED INVOICE GENERATION & DISPATCH ON DELIVERY
+  // Automated invoice generation & dispatch on delivery
   if (patch.status === "delivered" && order.status !== "delivered") {
     try {
       const invoice = await db.createInvoice(updated);
@@ -139,7 +146,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 
         await sendEmail({
           to: updated.customerEmail,
-          subject: `Your DIKOR Keepsake is Delivered! Official Tax Invoice ${invoice.invoiceNumber}`,
+          subject: `Your DIKOR Keepsake is Delivered. Tax Invoice ${invoice.invoiceNumber}`,
           html: emailHtml,
         });
       }
@@ -149,4 +156,37 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   }
 
   return json({ order: updated });
+}
+
+// DELETE /api/orders/[id]: admin-only order cleanup
+export async function DELETE(req: NextRequest, { params }: Ctx) {
+  const me = await getSessionUser(req);
+  if (!me) return err("Not signed in", 401);
+  if (me.role !== "admin") return err("Admin only", 403);
+
+  const order = await db.getOrder(params.id);
+  if (!order) return err("Order not found", 404);
+
+  // Best-effort cleanup of stored media files
+  if (order.proofVideoPath && order.proofVideoProvider !== "external") {
+    try {
+      await deleteMediaObject(order.proofVideoProvider || null, order.proofVideoPath);
+    } catch {
+      // Ignore storage delete errors during order removal
+    }
+  }
+  if (Array.isArray(order.photoKeys)) {
+    for (const key of order.photoKeys) {
+      if (!key) continue;
+      try {
+        await deleteMediaObject(null, key);
+      } catch {
+        // Ignore storage delete errors during order removal
+      }
+    }
+  }
+
+  const deleted = await db.deleteOrder(params.id);
+  if (!deleted) return err("Failed to delete order", 500);
+  return json({ success: true });
 }

@@ -5,29 +5,121 @@ import Link from "next/link";
 import { Reveal } from "@/components/Reveal";
 import OrderTimeline from "@/components/OrderTimeline";
 import { StatusPill, GoldButton, GhostButton, Field, inputCls } from "@/components/ui";
-import { api, fileToDataURL } from "@/lib/client";
-import { inr, type Order, type OrderStatus } from "@/lib/types";
+import { api } from "@/lib/client";
+import { inr, STATUS_LABELS, type Order, type OrderEvent, type OrderStatus } from "@/lib/types";
+
+const MAX_VIDEO_BYTES = 75 * 1024 * 1024; // 75 MB
 
 const NEXT: { from: OrderStatus[]; to: OrderStatus; label: string; note: string }[] = [
-  { from: ["photos_received", "advance_pending"], to: "advance_paid", label: "Mark Advance Paid (75%)", note: "Advance received" },
-  { from: ["advance_paid"], to: "in_production", label: "Start Printing & Painting", note: "3D CAD modeling complete, SLA printing started" },
-  { from: ["in_production"], to: "approval_shared", label: "Share Craft Video Proof", note: "360° approval video shared for review" },
-  { from: ["approval_shared", "changes_requested"], to: "approved", label: "Client Approved", note: "Customer approved craft finish" },
+  { from: ["photos_received", "advance_pending"], to: "advance_paid", label: "Mark Advance Paid (75%)", note: "Advance payment confirmed" },
+  { from: ["advance_paid"], to: "in_production", label: "Start PLA Print & Painting", note: "3D sculpting complete, PLA printing & hand-painting started" },
+  { from: ["in_production", "changes_requested"], to: "approval_shared", label: "Share Craft Video Proof", note: "360-degree approval video shared for review" },
+  { from: ["approval_shared", "changes_requested"], to: "approved", label: "Mark Approved by Client", note: "Customer approved craft finish" },
   { from: ["approved", "balance_pending"], to: "balance_paid", label: "Mark Balance Paid (25%)", note: "Final 25% balance payment confirmed" },
-  { from: ["balance_paid"], to: "shipped", label: "Dispatch & Mark Shipped", note: "Packed in velvet box and handed over to courier" },
-  { from: ["shipped"], to: "delivered", label: "Mark Delivered (Generates Tax Invoice)", note: "Delivered to customer doorstep" },
+  { from: ["balance_paid"], to: "shipped", label: "Dispatch & Mark Shipped", note: "Packed in insured cushioned packaging and handed over to courier" },
+  { from: ["shipped"], to: "delivered", label: "Mark Delivered & Send Invoice", note: "Delivered to customer doorstep" },
 ];
+
+function formatDateTime(iso?: string | null): string {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+function normalizePhoneForWa(phone?: string | null): string {
+  if (!phone) return "";
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return "";
+  return digits.length === 10 ? `91${digits}` : digits;
+}
+
+async function triggerFileDownload(url: string, filename: string) {
+  if (!url) return;
+  if (url.startsWith("data:")) {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return;
+  }
+  try {
+    const res = await fetch(url, { mode: "cors" });
+    if (!res.ok) throw new Error("CORS blocked");
+    const blob = await res.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
+  } catch {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+}
 
 export default function AdminOrderDetail({ id }: { id: string }) {
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+
+  // Form fields
   const [price, setPrice] = useState("");
+  const [advancePct, setAdvancePct] = useState("75");
+  const [timelineDays, setTimelineDays] = useState("14");
+  const [advancePaid, setAdvancePaid] = useState(false);
+  const [balancePaid, setBalancePaid] = useState(false);
+
   const [trackingNumber, setTrackingNumber] = useState("");
   const [courierPartner, setCourierPartner] = useState("BlueDart Express");
-  const [approvalVideoUrl, setApprovalVideoUrl] = useState("");
+  const [videoLinkInput, setVideoLinkInput] = useState("");
   const [studioNotes, setStudioNotes] = useState("");
+
+  // Custom Email Form
+  const [emailSubject, setEmailSubject] = useState("");
+  const [emailMessage, setEmailMessage] = useState("");
+  const [sendingEmail, setSendingEmail] = useState(false);
+
+  // Inline Purge Confirm
+  const [confirmPurge, setConfirmPurge] = useState(false);
+
+  const syncFromOrder = (o: Order) => {
+    setOrder(o);
+    setPrice(o.totalPrice ? String(o.totalPrice) : "0");
+    setAdvancePct(String(o.advancePct || 75));
+    setTimelineDays(String(o.timelineDays || 14));
+    setAdvancePaid(Boolean(o.advancePaid));
+    setBalancePaid(Boolean(o.balancePaid));
+    setTrackingNumber(o.trackingNumber || "");
+    setCourierPartner(o.courierPartner || "BlueDart Express");
+    setVideoLinkInput(o.approvalVideoUrl || "");
+    setStudioNotes(o.studioNotes || "");
+    if (!emailSubject) {
+      setEmailSubject(`Update on your DIKOR Order #${o.id} (${o.title})`);
+    }
+  };
 
   useEffect(() => {
     let live = true;
@@ -35,12 +127,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
       try {
         const d = await api(`/api/orders/${id}`);
         if (!live) return;
-        setOrder(d.order);
-        if (d.order.totalPrice) setPrice(String(d.order.totalPrice));
-        if (d.order.trackingNumber) setTrackingNumber(d.order.trackingNumber);
-        if (d.order.courierPartner) setCourierPartner(d.order.courierPartner);
-        if (d.order.approvalVideoUrl) setApprovalVideoUrl(d.order.approvalVideoUrl);
-        if (d.order.studioNotes) setStudioNotes(d.order.studioNotes);
+        syncFromOrder(d.order);
       } catch (e) {
         if (live) setError(e instanceof Error ? e.message : "Could not load order");
       } finally {
@@ -50,15 +137,17 @@ export default function AdminOrderDetail({ id }: { id: string }) {
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const patch = async (body: Record<string, unknown>, okMsg?: string) => {
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const d = await api(`/api/orders/${id}`, { method: "PATCH", body: JSON.stringify(body) });
-      setOrder(d.order);
-      if (okMsg) alert(okMsg);
+      syncFromOrder(d.order);
+      if (okMsg) setNotice(okMsg);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Update failed");
     } finally {
@@ -66,53 +155,262 @@ export default function AdminOrderDetail({ id }: { id: string }) {
     }
   };
 
-  const onVideoFile = async (f: File | null) => {
-    if (!f) return;
+  const onVideoFile = async (file: File | null) => {
+    if (!file) return;
+    if (file.size > MAX_VIDEO_BYTES) {
+      setError("Video file exceeds the 75 MB limit. Please compress or paste a public shareable link.");
+      return;
+    }
+    const allowedTypes = ["video/mp4", "video/webm", "video/quicktime"];
+    const mime = file.type || "video/mp4";
+    if (!allowedTypes.includes(mime)) {
+      setError("Supported video formats are MP4, WebM, and MOV (QuickTime).");
+      return;
+    }
+
+    setUploadingVideo(true);
     setBusy(true);
     setError("");
+    setNotice("");
+
     try {
-      const url = await fileToDataURL(f, 25 * 1024 * 1024);
-      await patch(
-        {
-          approvalVideoUrl: url,
-          studioNotes: studioNotes || "Fresh from the paint booth, inspect your 3D likeness!",
+      const presignRes = await fetch("/api/media/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: file.name,
+          contentType: mime,
+          sizeBytes: file.size,
+          folder: "proof-videos",
+        }),
+      });
+      const presignData = await presignRes.json().catch(() => ({}));
+      if (!presignRes.ok) {
+        throw new Error(presignData.error || "Could not prepare video upload.");
+      }
+
+      let finalUrl = presignData.publicUrl || presignData.url || "";
+      let finalKey = presignData.key || "";
+      let finalProvider = presignData.provider || "";
+
+      if (presignData.uploadUrl) {
+        const putRes = await fetch(presignData.uploadUrl, {
+          method: presignData.method || "PUT",
+          headers: {
+            "Content-Type": mime,
+            ...(presignData.headers || {}),
+          },
+          body: file,
+        });
+
+        if (!putRes.ok) {
+          if (file.size <= 4.5 * 1024 * 1024) {
+            const fd = new FormData();
+            fd.append("file", file);
+            fd.append("folder", "proof-videos");
+            const fallbackRes = await fetch(presignData.fallbackUrl || "/api/media/upload", {
+              method: "POST",
+              body: fd,
+            });
+            const fallbackData = await fallbackRes.json().catch(() => ({}));
+            if (!fallbackRes.ok) {
+              throw new Error(fallbackData.error || `Upload failed (${fallbackRes.status})`);
+            }
+            finalUrl = fallbackData.publicUrl || fallbackData.url;
+            finalKey = fallbackData.key;
+            finalProvider = fallbackData.provider;
+          } else {
+            throw new Error(`Direct upload failed (${putRes.status}). Try pasting a shareable video link.`);
+          }
+        }
+      } else {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("folder", "proof-videos");
+        const directRes = await fetch("/api/media/upload", { method: "POST", body: fd });
+        const directData = await directRes.json().catch(() => ({}));
+        if (!directRes.ok) {
+          throw new Error(directData.error || "Direct upload failed.");
+        }
+        finalUrl = directData.publicUrl || directData.url;
+        finalKey = directData.key;
+        finalProvider = directData.provider;
+      }
+
+      const d = await api(`/api/orders/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          approvalVideoUrl: finalUrl,
+          proofVideoPath: finalKey || null,
+          proofVideoProvider: finalProvider || null,
+          studioNotes: studioNotes || "Fresh from the studio, inspect your 360-degree craft finish.",
           status: "approval_shared",
-          note: "360° approval video uploaded for customer review",
-        },
-        "Approval video shared with customer!"
-      );
+          note: "360-degree craft proof video uploaded and shared with customer",
+        }),
+      });
+      syncFromOrder(d.order);
+      setNotice("360-degree video uploaded (storage) and shared with customer.");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not process video");
+      setError(e instanceof Error ? e.message : "Could not upload video");
+    } finally {
+      setUploadingVideo(false);
       setBusy(false);
     }
   };
 
-  if (loading) return <div className="mx-auto max-w-5xl px-5 pb-28 pt-40 text-center text-charcoal-muted">Loading order details...</div>;
-  if (!order) return <div className="mx-auto max-w-5xl px-5 pb-28 pt-40 text-center"><p className="text-charcoal-muted">{error || "Order not found"}</p><Link href="/admin" className="mt-4 inline-block text-rosegold-dark underline">Back to studio panel</Link></div>;
+  const handleSaveVideoLink = async (shareWithCustomer: boolean) => {
+    const cleanUrl = videoLinkInput.trim();
+    if (!cleanUrl) {
+      setError("Paste a valid public shareable video URL first.");
+      return;
+    }
+    await patch(
+      {
+        approvalVideoUrl: cleanUrl,
+        proofVideoPath: null,
+        proofVideoProvider: "external",
+        studioNotes: studioNotes || "Fresh from the studio, inspect your 360-degree craft finish.",
+        ...(shareWithCustomer ? { status: "approval_shared" } : {}),
+        note: shareWithCustomer
+          ? "360-degree shareable video link saved and shared for approval"
+          : "360-degree video link updated",
+      },
+      shareWithCustomer ? "Video link saved and shared with customer." : "Video link saved."
+    );
+  };
 
-  const customerPhone = order.customerPhone ? order.customerPhone.replace(/\D/g, "") : "";
-  const waUpdateUrl = `https://wa.me/${customerPhone ? `91${customerPhone}` : "919878070123"}?text=${encodeURIComponent(
-    `Hi ${order.customerName}! Update on your DIKOR 3D order #${order.id} (${order.title}): Status is now "${order.status.replace("_", " ").toUpperCase()}". View live craft progress: ${typeof window !== "undefined" ? window.location.origin : ""}/dashboard/orders/${order.id}?token=${order.trackingToken}`
-  )}`;
+  const handlePurgeExtraPhotos = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/admin/orders/${id}/purge-photos`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Failed to purge extra photos.");
+        return;
+      }
+      if (data.order) syncFromOrder(data.order);
+      setConfirmPurge(false);
+      setNotice(
+        `Purged ${data.purgedCount ?? 0} extra photo(s). Main image preserved and customer notified.`
+      );
+    } catch {
+      setError("Network error while purging photos.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSendCustomEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!order?.customerEmail) {
+      setError("Customer email is missing on this order.");
+      return;
+    }
+    setSendingEmail(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/admin/orders/${id}/notify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subject: emailSubject, message: emailMessage }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Failed to send email.");
+        return;
+      }
+      if (data.order) syncFromOrder(data.order);
+      setEmailMessage("");
+      setNotice(`Custom email sent to ${order.customerEmail}.`);
+    } catch {
+      setError("Network error while sending custom email.");
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-5xl px-5 pb-28 pt-40 text-center text-charcoal-muted">
+        Loading order details...
+      </div>
+    );
+  }
+  if (!order) {
+    return (
+      <div className="mx-auto max-w-5xl px-5 pb-28 pt-40 text-center">
+        <p className="text-charcoal-muted">{error || "Order not found"}</p>
+        <Link href="/admin" className="mt-4 inline-flex min-h-[44px] items-center text-rosegold-dark underline">
+          Back to studio panel
+        </Link>
+      </div>
+    );
+  }
+
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://dikor.in";
+  const trackUrl = `${origin}/dashboard/orders/${order.id}?token=${order.trackingToken}`;
+
+  // Tailored WhatsApp message based on current order status
+  let waMessage = `Hi ${order.customerName}, update on your DIKOR 3D order #${order.id} (${order.title}): Current status is "${STATUS_LABELS[order.status] || order.status}". View live progress: ${trackUrl}`;
+  if (!order.advancePaid && order.totalPrice > 0) {
+    waMessage = `Hi ${order.customerName}, your DIKOR order #${order.id} (${order.title}) is queued. Complete the 75% advance (${inr(order.advanceAmount)}) here so we can begin sculpting: ${trackUrl}`;
+  } else if (order.status === "approval_shared") {
+    waMessage = `Hi ${order.customerName}, your 360-degree craft proof video for Order #${order.id} (${order.title}) is ready for review. Please inspect & approve here: ${trackUrl}`;
+  } else if (order.status === "changes_requested") {
+    waMessage = `Hi ${order.customerName}, our studio received your tweak request for Order #${order.id} (${order.title}) and is refining the hand-painted finish now. Track here: ${trackUrl}`;
+  } else if (order.status === "approved" && !order.balancePaid) {
+    waMessage = `Hi ${order.customerName}, thank you for approving Order #${order.id}. Clear the 25% balance (${inr(order.balanceAmount)}) here to dispatch: ${trackUrl}`;
+  } else if (order.status === "shipped") {
+    waMessage = `Hi ${order.customerName}, Order #${order.id} (${order.title}) has shipped via ${order.courierPartner || "BlueDart Express"} (AWB: ${order.trackingNumber || "updating"}). Track: ${trackUrl}`;
+  }
+
+  const waDigits = normalizePhoneForWa(order.customerPhone);
+  const waUpdateUrl = waDigits
+    ? `https://wa.me/${waDigits}?text=${encodeURIComponent(waMessage)}`
+    : `https://wa.me/?text=${encodeURIComponent(waMessage)}`;
+
+  // 7-day video retention indicator
+  let videoExpiryStatus = "Auto-deletes 7 days after delivery";
+  if (order.proofVideoDeletedAt) {
+    videoExpiryStatus = `Auto-removed on ${formatDateTime(order.proofVideoDeletedAt)}`;
+  } else if (order.deliveredAt) {
+    const expiryDate = new Date(new Date(order.deliveredAt).getTime() + 7 * 24 * 60 * 60 * 1000);
+    const msLeft = expiryDate.getTime() - Date.now();
+    const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
+    videoExpiryStatus =
+      daysLeft <= 0
+        ? "Expired (>7 days post-delivery), eligible for cleanup"
+        : `Auto-expires on ${expiryDate.toLocaleDateString("en-IN")} (${daysLeft} day(s) left)`;
+  }
+
+  const events = Array.isArray(order.events) ? [...order.events].reverse() : [];
 
   return (
-    <div className="mx-auto max-w-6xl px-5 pb-28 pt-32 md:px-8">
+    <div className="mx-auto max-w-6xl px-5 pb-28 pt-28 md:px-8 md:pt-32">
       <Reveal>
-        <div className="flex items-center justify-between">
-          <Link href="/admin" className="text-sm text-charcoal-muted hover:text-rosegold-dark">All orders</Link>
-          <div className="flex gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/admin"
+            className="inline-flex min-h-[44px] items-center text-sm font-semibold text-charcoal-muted hover:text-rosegold-dark"
+          >
+            Back to Admin Center
+          </Link>
+          <div className="flex flex-wrap gap-2">
             <a
               href={waUpdateUrl}
               target="_blank"
               rel="noreferrer"
-              className="px-4 py-2 rounded-full bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
+              className="inline-flex min-h-[44px] items-center rounded-full bg-emerald-700 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
             >
               WhatsApp Customer
             </a>
             <Link
               href={`/invoice/${order.id}`}
               target="_blank"
-              className="px-4 py-2 rounded-full border border-gold text-xs font-bold text-charcoal hover:bg-gold/20"
+              className="inline-flex min-h-[44px] items-center rounded-full border border-gold-dark px-5 py-2 text-xs font-bold text-charcoal hover:bg-cream"
             >
               Tax Invoice
             </Link>
@@ -121,36 +419,261 @@ export default function AdminOrderDetail({ id }: { id: string }) {
 
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.24em] text-gold-dark">{order.category} &bull; #{order.id}</p>
-            <h1 className="mt-1 font-display text-4xl text-charcoal">{order.title}</h1>
-            <p className="text-xs text-charcoal-muted mt-1">Client: <strong>{order.customerName}</strong> ({order.customerPhone || order.customerEmail || "Guest"}) &bull; Placed via {order.source || "web"}</p>
+            <p className="text-xs font-bold uppercase tracking-[0.24em] text-gold-dark">
+              {order.category} · #{order.id}
+            </p>
+            <h1 className="mt-1 font-display text-3xl text-charcoal md:text-4xl">{order.title}</h1>
+            <p className="mt-1 text-xs text-charcoal-muted">
+              Client: <strong>{order.customerName}</strong> ({order.customerPhone || order.customerEmail || "Guest"}) ·
+              Placed via {order.source || "web"}
+            </p>
           </div>
           <StatusPill status={order.status} />
         </div>
       </Reveal>
-      {error && <p className="mt-4 rounded-sm bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+
+      {notice && (
+        <div
+          role="status"
+          className="mt-5 flex items-center justify-between gap-4 rounded-sm border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900"
+        >
+          <span>{notice}</span>
+          <button
+            type="button"
+            onClick={() => setNotice("")}
+            className="min-h-[44px] px-2 text-xs uppercase tracking-wider underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="mt-5 flex items-center justify-between gap-4 rounded-sm border border-red-300 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError("")}
+            className="min-h-[44px] px-2 text-xs uppercase tracking-wider underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          {/* Photos and Customer brief */}
+          {/* Reference Photos & Cleanup */}
           <Reveal>
             <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
-              <h2 className="mb-4 font-display text-2xl text-charcoal">Reference Photos & Specs</h2>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {order.photos && order.photos.length > 0 ? (
-                  order.photos.map((p, i) => (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img key={i} src={p} alt={`Reference ${i + 1}`} className="aspect-square w-full rounded-sm border border-charcoal/10 object-cover" />
-                  ))
-                ) : (
-                  <p className="text-xs text-charcoal-muted col-span-4">No uploaded photos. Customer communicating on WhatsApp.</p>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-2xl text-charcoal">
+                  Reference Photos ({order.photos?.length || 0})
+                </h2>
+                {order.photos && order.photos.length > 1 && !order.photosPurgedAt && (
+                  !confirmPurge ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setConfirmPurge(true)}
+                      className="min-h-[44px] rounded-full border border-rosegold bg-blush px-4 py-2 text-xs font-bold text-rosegold-dark hover:bg-rosegold hover:text-white"
+                    >
+                      Notify Customer &amp; Purge Extra Photos (Keep Main Image)
+                    </button>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handlePurgeExtraPhotos}
+                        className="min-h-[44px] rounded-full bg-red-700 px-4 py-2 text-xs font-bold text-white"
+                      >
+                        Confirm Purge &amp; Email Customer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmPurge(false)}
+                        className="min-h-[44px] rounded-full border border-charcoal/20 px-4 py-2 text-xs font-bold text-charcoal"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )
                 )}
               </div>
-              <div className="mt-4 space-y-1 text-xs text-charcoal-soft bg-cream/40 p-4 rounded-sm">
-                <p><strong>Engraved Brass Plaque:</strong> &ldquo;{order.tagText || order.subjectName || "DIKOR"}&rdquo;</p>
-                <p><strong>Scale & Size:</strong> {order.size}</p>
-                <p><strong>Shipping City:</strong> {order.city || "Pan India"}</p>
-                {order.description && <p><strong>Notes:</strong> {order.description}</p>}
+
+              {order.photosPurgedAt && (
+                <p className="mb-4 rounded-sm border border-charcoal/15 bg-cream-dark px-4 py-2.5 text-xs text-charcoal-soft">
+                  Extra photos purged on {formatDateTime(order.photosPurgedAt)}. Main recognition image retained.
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {order.photos && order.photos.length > 0 ? (
+                  order.photos.map((p, i) => (
+                    <div key={i} className="overflow-hidden rounded-sm border border-charcoal/15 bg-cream/30">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={p}
+                        alt={`Reference ${i + 1}`}
+                        className="aspect-square w-full object-cover"
+                      />
+                      <div className="flex items-center justify-between gap-2 p-3">
+                        <span className="text-xs font-semibold text-charcoal">
+                          {i === 0 ? "Main Recognition Image" : `Angle #${i + 1}`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => triggerFileDownload(p, `${order.id}-ref-${i + 1}.jpg`)}
+                          className="min-h-[44px] rounded-full border border-charcoal/20 bg-white px-4 py-1.5 text-xs font-bold text-charcoal hover:border-charcoal"
+                        >
+                          Download
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="col-span-2 text-xs text-charcoal-muted">
+                    No uploaded photos. Customer sharing photos on WhatsApp.
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-4 space-y-1 rounded-sm bg-cream/50 p-4 text-xs text-charcoal-soft">
+                <p>
+                  <strong>Free Personalised Name:</strong> &ldquo;{order.tagText || order.subjectName || "None specified"}&rdquo;
+                </p>
+                <p>
+                  <strong>Scale &amp; Size:</strong> {order.size}
+                </p>
+                <p>
+                  <strong>Craft Spec:</strong> {order.material || "PLA 3D Print + Hand-Painted Finish"}
+                </p>
+                <p>
+                  <strong>Shipping City:</strong> {order.city || "Pan India"}
+                </p>
+                {order.description && (
+                  <p>
+                    <strong>Customer Notes:</strong> {order.description}
+                  </p>
+                )}
+              </div>
+            </div>
+          </Reveal>
+
+          {/* 360° Craft Approval Video (75 MB Upload + Public Link) */}
+          <Reveal>
+            <div className="rounded-sm border border-gold/40 bg-white p-6 md:p-8">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-2xl text-charcoal">360° Craft Approval Video</h2>
+                {order.approvalVideoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => triggerFileDownload(order.approvalVideoUrl!, `${order.id}-360-proof.mp4`)}
+                    className="min-h-[44px] rounded-full border border-charcoal/20 bg-cream px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+                  >
+                    Download Video
+                  </button>
+                )}
+              </div>
+
+              <div className="mb-4 rounded-sm border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-950">
+                7-Day Post-Delivery Auto-Expiry: {videoExpiryStatus}
+                {order.proofVideoProvider ? ` · Provider: ${order.proofVideoProvider}` : ""}
+              </div>
+
+              {order.approvalVideoUrl ? (
+                <video
+                  src={order.approvalVideoUrl}
+                  controls
+                  playsInline
+                  className="aspect-video w-full rounded-sm bg-charcoal"
+                />
+              ) : (
+                <p className="rounded-sm bg-cream-dark px-5 py-4 text-xs text-charcoal-muted">
+                  No approval video shared yet. Upload a video file (up to 75 MB) or paste a public link below.
+                </p>
+              )}
+
+              <div className="mt-5 space-y-5">
+                {/* Option 1: Direct Upload up to 75 MB */}
+                <div className="rounded-sm border border-charcoal/15 bg-cream/40 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wider text-charcoal">
+                    Option 1: Direct Storage Upload (Up to 75 MB · MP4, WebM, MOV)
+                  </p>
+                  <label className="mt-2 block">
+                    <span className="sr-only">Choose 360 proof video file</span>
+                    <input
+                      type="file"
+                      accept="video/mp4,video/webm,video/quicktime"
+                      className="min-h-[44px] w-full cursor-pointer text-xs file:mr-3 file:min-h-[44px] file:cursor-pointer file:rounded-full file:border-0 file:bg-charcoal file:px-4 file:py-2 file:text-xs file:font-bold file:text-cream"
+                      onChange={(e) => onVideoFile(e.target.files?.[0] || null)}
+                      disabled={busy || uploadingVideo}
+                    />
+                  </label>
+                  {uploadingVideo && (
+                    <p className="mt-2 text-xs font-semibold text-rosegold-dark">
+                      Uploading video to storage and notifying customer...
+                    </p>
+                  )}
+                </div>
+
+                {/* Option 2: Paste Public Shareable Video Link */}
+                <div className="rounded-sm border border-charcoal/15 bg-cream/40 p-4 space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-charcoal">
+                    Option 2: Paste Public Shareable Video Link (Saves Storage)
+                  </p>
+                  <input
+                    type="url"
+                    value={videoLinkInput}
+                    onChange={(e) => setVideoLinkInput(e.target.value)}
+                    placeholder="https://... (direct MP4 or public shareable video URL)"
+                    className={`${inputCls} min-h-[44px] text-xs`}
+                  />
+                  <div className="flex flex-wrap gap-2.5">
+                    <GoldButton
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleSaveVideoLink(true)}
+                      className="px-5 py-2 text-xs"
+                    >
+                      Save &amp; Share Link with Customer
+                    </GoldButton>
+                    <GhostButton
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleSaveVideoLink(false)}
+                      className="px-5 py-2 text-xs"
+                    >
+                      Save Link Only
+                    </GhostButton>
+                  </div>
+                </div>
+
+                {/* Standalone Studio Notes */}
+                <div className="space-y-3 border-t border-charcoal/10 pt-4">
+                  <Field label="Studio Notes for Customer">
+                    <textarea
+                      rows={2}
+                      className={`${inputCls} text-xs`}
+                      value={studioNotes}
+                      onChange={(e) => setStudioNotes(e.target.value)}
+                      placeholder="e.g. Captured in natural daylight, check fur shading and personalised name..."
+                    />
+                  </Field>
+                  <GhostButton
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      patch({ studioNotes, note: "Studio notes updated" }, "Studio notes saved.")
+                    }
+                  >
+                    Save Studio Notes
+                  </GhostButton>
+                </div>
               </div>
             </div>
           </Reveal>
@@ -158,90 +681,103 @@ export default function AdminOrderDetail({ id }: { id: string }) {
           {/* Pricing & Split Payment Overrides */}
           <Reveal>
             <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
-              <h2 className="mb-4 font-display text-2xl text-charcoal">Pricing & Payment Split</h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Total Price (₹)">
+              <h2 className="mb-4 font-display text-2xl text-charcoal">
+                Price, Timeline &amp; Payment Overrides
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field label="Total Price (INR)">
                   <input
                     type="number"
-                    min={100}
-                    className={inputCls}
+                    min={0}
+                    className={`${inputCls} min-h-[44px]`}
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
                   />
                 </Field>
-                <div className="flex items-end gap-3">
-                  <div className="flex-1">
-                    <Field label="Advance Status">
-                      <select
-                        className={inputCls}
-                        value={order.advancePaid ? "paid" : "pending"}
-                        onChange={(e) => patch({ advancePaid: e.target.value === "paid" }, "Advance status updated")}
-                      >
-                        <option value="pending">Pending (75%)</option>
-                        <option value="paid">Paid (75%)</option>
-                      </select>
-                    </Field>
-                  </div>
-                  <div className="flex-1">
-                    <Field label="Balance Status">
-                      <select
-                        className={inputCls}
-                        value={order.balancePaid ? "paid" : "pending"}
-                        onChange={(e) => patch({ balancePaid: e.target.value === "paid" }, "Balance status updated")}
-                      >
-                        <option value="pending">Pending (25%)</option>
-                        <option value="paid">Paid (25%)</option>
-                      </select>
-                    </Field>
-                  </div>
-                </div>
+                <Field label="Advance %">
+                  <input
+                    type="number"
+                    min={10}
+                    max={100}
+                    className={`${inputCls} min-h-[44px]`}
+                    value={advancePct}
+                    onChange={(e) => setAdvancePct(e.target.value)}
+                  />
+                </Field>
+                <Field label="Timeline (Days)">
+                  <input
+                    type="number"
+                    min={1}
+                    max={90}
+                    className={`${inputCls} min-h-[44px]`}
+                    value={timelineDays}
+                    onChange={(e) => setTimelineDays(e.target.value)}
+                  />
+                </Field>
               </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Field label="Advance Status">
+                  <select
+                    className={`${inputCls} min-h-[44px]`}
+                    value={advancePaid ? "paid" : "pending"}
+                    onChange={(e) => setAdvancePaid(e.target.value === "paid")}
+                  >
+                    <option value="pending">Pending (75%)</option>
+                    <option value="paid">Paid (75%)</option>
+                  </select>
+                </Field>
+                <Field label="Balance Status">
+                  <select
+                    className={`${inputCls} min-h-[44px]`}
+                    value={balancePaid ? "paid" : "pending"}
+                    onChange={(e) => setBalancePaid(e.target.value === "paid")}
+                  >
+                    <option value="pending">Pending (25%)</option>
+                    <option value="paid">Paid (25%)</option>
+                  </select>
+                </Field>
+              </div>
+
               <GoldButton
+                type="button"
                 disabled={busy}
                 className="mt-5"
-                onClick={() => patch({ price: Number(price), note: `Price updated to ₹${Number(price).toLocaleString("en-IN")}` }, "Price updated live.")}
+                onClick={() =>
+                  patch(
+                    {
+                      price: Number(price) || 0,
+                      advancePct: Number(advancePct) || 75,
+                      timelineDays: Number(timelineDays) || 14,
+                      advancePaid,
+                      balancePaid,
+                      note: `Pricing/payment overrides saved (Total: ${inr(Number(price) || 0)})`,
+                    },
+                    "Price & payment overrides saved."
+                  )
+                }
               >
-                Save Price ({price ? inr(Number(price) || 0) : ""})
+                Save Price &amp; Payment Overrides ({price ? inr(Number(price) || 0) : "Quote"})
               </GoldButton>
-            </div>
-          </Reveal>
-
-          {/* Approval Video Proof */}
-          <Reveal>
-            <div className="rounded-sm border border-gold/30 bg-white p-6 md:p-8">
-              <h2 className="mb-4 font-display text-2xl text-charcoal">360° Craft Approval Video</h2>
-              {order.approvalVideoUrl ? (
-                <video src={order.approvalVideoUrl} controls className="aspect-video w-full rounded-sm bg-charcoal" />
-              ) : (
-                <p className="rounded-sm bg-cream-dark px-5 py-4 text-xs text-charcoal-muted">No approval video shared yet.</p>
-              )}
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field label="Upload Video (≤25MB)">
-                  <input type="file" accept="video/*" className="text-xs" onChange={(e) => onVideoFile(e.target.files?.[0] || null)} disabled={busy} />
-                </Field>
-                <Field label="Notes for Client">
-                  <input className={inputCls} value={studioNotes} onChange={(e) => setStudioNotes(e.target.value)} placeholder="Turn on your sound to hear the plinth resonance..." />
-                </Field>
-              </div>
             </div>
           </Reveal>
 
           {/* Shipping Details */}
           <Reveal>
             <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
-              <h2 className="mb-4 font-display text-2xl text-charcoal">Shipping & Dispatch Details</h2>
+              <h2 className="mb-4 font-display text-2xl text-charcoal">Courier &amp; AWB Details</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Courier Partner">
                   <input
-                    className={inputCls}
+                    className={`${inputCls} min-h-[44px]`}
                     value={courierPartner}
                     onChange={(e) => setCourierPartner(e.target.value)}
-                    placeholder="BlueDart Express / DTDC"
+                    placeholder="BlueDart Express / Delhivery"
                   />
                 </Field>
                 <Field label="Air Waybill (AWB) / Tracking Number">
                   <input
-                    className={inputCls}
+                    className={`${inputCls} min-h-[44px]`}
                     value={trackingNumber}
                     onChange={(e) => setTrackingNumber(e.target.value)}
                     placeholder="BLUEDART-84920492"
@@ -249,12 +785,56 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                 </Field>
               </div>
               <GhostButton
+                type="button"
                 disabled={busy}
                 className="mt-4"
-                onClick={() => patch({ trackingNumber, courierPartner, note: `Courier tracking updated: ${trackingNumber}` }, "Shipping details updated.")}
+                onClick={() =>
+                  patch(
+                    {
+                      trackingNumber,
+                      courierPartner,
+                      note: `Courier/AWB updated: ${courierPartner} (${trackingNumber || "pending"})`,
+                    },
+                    "Courier & AWB saved."
+                  )
+                }
               >
-                Save Shipping Info
+                Save Courier / AWB
               </GhostButton>
+            </div>
+          </Reveal>
+
+          {/* Send Custom Email to Customer */}
+          <Reveal>
+            <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
+              <h2 className="mb-2 font-display text-2xl text-charcoal">Send Custom Email to Customer</h2>
+              <p className="mb-4 text-xs text-charcoal-muted">
+                Recipient: <strong>{order.customerEmail || "No email on file"}</strong>
+              </p>
+              <form onSubmit={handleSendCustomEmail} className="space-y-4">
+                <Field label="Subject">
+                  <input
+                    type="text"
+                    value={emailSubject}
+                    onChange={(e) => setEmailSubject(e.target.value)}
+                    className={`${inputCls} min-h-[44px] text-xs`}
+                    required
+                  />
+                </Field>
+                <Field label="Message">
+                  <textarea
+                    rows={3}
+                    value={emailMessage}
+                    onChange={(e) => setEmailMessage(e.target.value)}
+                    placeholder="Write a personal studio update or follow-up for the customer..."
+                    className={`${inputCls} text-xs`}
+                    required
+                  />
+                </Field>
+                <GoldButton type="submit" disabled={sendingEmail || !order.customerEmail}>
+                  {sendingEmail ? "Sending Email..." : "Send Custom Email"}
+                </GoldButton>
+              </form>
             </div>
           </Reveal>
 
@@ -266,37 +846,77 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                 {NEXT.filter((n) => n.from.includes(order.status)).map((n) => (
                   <GoldButton
                     key={n.to}
+                    type="button"
                     disabled={busy}
-                    onClick={() => patch({ status: n.to, note: n.note }, `Order updated to ${n.label}`)}
+                    onClick={() => patch({ status: n.to, note: n.note }, `Order updated to ${n.label}.`)}
                   >
                     {n.label}
                   </GoldButton>
                 ))}
                 {NEXT.every((n) => !n.from.includes(order.status)) && (
                   <p className="text-sm text-charcoal-muted">
-                    {order.status === "delivered" ? "This order is complete." : "Waiting on the customer for the next step."}
+                    {order.status === "delivered"
+                      ? "This order is delivered and complete."
+                      : "Waiting on the next milestone or customer action."}
                   </p>
                 )}
               </div>
             </div>
           </Reveal>
+
+          {/* Audit Log */}
+          <Reveal>
+            <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
+              <h2 className="mb-4 font-display text-2xl text-charcoal">Event Audit Log</h2>
+              {events.length === 0 ? (
+                <p className="text-xs text-charcoal-muted">No events recorded yet.</p>
+              ) : (
+                <ol className="divide-y divide-charcoal/10">
+                  {events.map((ev: OrderEvent, idx: number) => (
+                    <li key={idx} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <span className="rounded-full bg-cream-dark px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-charcoal">
+                          {STATUS_LABELS[ev.status as OrderStatus] || ev.status}
+                        </span>
+                        <span className="ml-2 text-xs font-semibold text-charcoal-soft">
+                          by {ev.by || "admin"}
+                        </span>
+                        {ev.note && <p className="mt-1 text-xs text-charcoal">{ev.note}</p>}
+                      </div>
+                      <time className="text-xs text-charcoal-muted">{formatDateTime(ev.at)}</time>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          </Reveal>
         </div>
 
         {/* Sidebar Journey */}
-        <div className="lg:sticky lg:top-28 lg:self-start space-y-6">
+        <div className="space-y-6 lg:sticky lg:top-28 lg:self-start">
           <Reveal delay={0.1}>
             <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
               <h2 className="mb-5 font-display text-2xl text-charcoal">Journey</h2>
               <OrderTimeline status={order.status} />
-              <div className="mt-6 border-t border-charcoal/10 pt-5 text-xs space-y-2">
+              <div className="mt-6 space-y-2 border-t border-charcoal/10 pt-5 text-xs">
                 <div className="flex justify-between">
                   <span className="text-charcoal-muted">75% Advance:</span>
-                  <span className="font-bold">{order.advancePaid ? "✓ Paid" : "Pending"}</span>
+                  <span className="font-bold">{order.advancePaid ? "Paid" : "Pending"}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-charcoal-muted">25% Balance:</span>
-                  <span className="font-bold">{order.balancePaid ? "✓ Paid" : "Pending"}</span>
+                  <span className="font-bold">{order.balancePaid ? "Paid" : "Pending"}</span>
                 </div>
+              </div>
+              <div className="mt-5 border-t border-charcoal/10 pt-4">
+                <a
+                  href={waUpdateUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-full bg-emerald-700 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white hover:bg-emerald-800"
+                >
+                  WhatsApp Customer
+                </a>
               </div>
             </div>
           </Reveal>

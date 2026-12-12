@@ -79,17 +79,28 @@ export default function InvoicePage() {
     year: "numeric",
   });
 
+  const advPaidAmt = order.advancePaid ? order.advanceAmount : 0;
+  const balPaidAmt = order.balancePaid ? order.balanceAmount : 0;
+  const balanceDue = Math.max(0, (order.totalPrice || 0) - advPaidAmt - balPaidAmt);
+  const statusBadge =
+    order.advancePaid && order.balancePaid
+      ? "Paid in Full · Tax Invoice"
+      : order.advancePaid
+        ? "75% Advance Paid · Tax Invoice"
+        : "Order Invoice";
+
   return (
-    <div className="min-h-screen bg-[#F4EFE6] py-10 px-4 print:p-0 print:bg-white text-charcoal">
+    <div className="min-h-screen bg-[#FAF7F2] py-8 px-4 print:p-0 print:bg-white text-charcoal">
       {/* Action Bar (hidden when printing) */}
-      <div className="max-w-3xl mx-auto mb-6 flex items-center justify-between print:hidden">
+      <div className="max-w-3xl mx-auto mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <button
+          type="button"
           onClick={() => router.back()}
-          className="text-xs font-semibold uppercase tracking-wider text-charcoal-muted hover:text-charcoal"
+          className="inline-flex min-h-[44px] items-center px-3 text-xs font-semibold uppercase tracking-wider text-charcoal-muted hover:text-charcoal"
         >
-          ← Back
+          Back to Order
         </button>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <GhostButton onClick={() => window.print()} className="py-2 px-5 text-xs">
             Print Invoice
           </GhostButton>
@@ -100,7 +111,7 @@ export default function InvoicePage() {
       </div>
 
       {/* Printable Invoice Sheet */}
-      <div className="max-w-3xl mx-auto bg-white border border-charcoal/20 p-8 sm:p-12 print:border-none print:p-0 relative overflow-hidden">
+      <div className="max-w-3xl mx-auto bg-white border border-charcoal/20 p-6 sm:p-12 print:border-none print:p-0 relative overflow-hidden">
         {/* Subtle Watermark Seal */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.03] pointer-events-none">
           <DikorSeal size={480} />
@@ -111,17 +122,17 @@ export default function InvoicePage() {
           <div>
             <BrandLogo size="lg" theme="print" variant="full" href="" />
             <div className="mt-4 text-xs text-charcoal-soft space-y-0.5">
-              <p className="font-semibold text-charcoal">DIKOR 3D Atelier &bull; Custom Keepsakes</p>
-              <p>By Rajat Saini & Sheetal</p>
-              <p>Studio: Jalandhar, Punjab, India &bull; PIN 144001</p>
-              <p>Email: Dikorgifts@gmail.com &bull; WhatsApp: +91 98780 70123</p>
-              <p className="text-[11px] text-charcoal-muted mt-1">GSTIN: 03AAACD1234F1Z5 (Composition Scheme)</p>
+              <p className="font-semibold text-charcoal">DIKOR · A Brand of Qanimo</p>
+              <p>Custom 3D Keepsakes &amp; Hand-Painted Miniatures</p>
+              <p>Crafted by Rajat Saini &amp; Sheetal</p>
+              <p>Studio: Jalandhar, Punjab, India · PIN 144001</p>
+              <p>Email: Dikorgifts@gmail.com · WhatsApp: +91 98780 70123</p>
             </div>
           </div>
 
           <div className="sm:text-right space-y-1">
             <span className="inline-block px-3 py-1 border border-charcoal/20 bg-cream text-xs font-bold uppercase tracking-wider text-charcoal mb-2">
-              Paid in Full · Tax Invoice
+              {statusBadge}
             </span>
             <h1 className="font-display text-2xl font-bold text-charcoal">TAX INVOICE</h1>
             <p className="text-xs text-charcoal-soft">Invoice No: <strong className="text-charcoal">{invoiceNumber}</strong></p>
@@ -131,7 +142,7 @@ export default function InvoicePage() {
         </div>
 
         {/* Bill To & Ship To */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 my-8 text-xs leading-relaxed">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 my-8 text-xs leading-relaxed">
           <div className="p-4 bg-cream/50 border border-charcoal/15">
             <h4 className="font-semibold text-charcoal uppercase tracking-wider text-[11px] mb-2">
               Billed To
@@ -144,25 +155,25 @@ export default function InvoicePage() {
 
           <div className="p-4 bg-cream/50 border border-charcoal/15">
             <h4 className="font-semibold text-charcoal uppercase tracking-wider text-[11px] mb-2">
-              Shipping & Courier Details
+              Shipping &amp; Packaging Details
             </h4>
-            <p className="font-bold text-sm text-charcoal">Pan-India Insured Express Delivery</p>
+            <p className="font-bold text-sm text-charcoal">Insured Pan-India Express Delivery (11-17 days)</p>
             <p className="text-charcoal-soft">Carrier: {order.courierPartner || "BlueDart Express"}</p>
             <p className="text-charcoal-soft">
-              Tracking AWB: {order.trackingNumber ? <strong>{order.trackingNumber}</strong> : "Delivered / Handcrafted"}
+              Tracking AWB: {order.trackingNumber ? <strong>{order.trackingNumber}</strong> : "Assigned at dispatch"}
             </p>
-            <p className="text-charcoal-soft">Packaging: Shockproof Velvet Wooden Keepsake Box</p>
+            <p className="text-charcoal-soft">Packaging: Insured cushioned protective packaging (no wooden box, no plinth base)</p>
           </div>
         </div>
 
         {/* Itemized Table */}
         <div className="my-8 overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left border-collapse text-xs min-w-[540px]">
             <thead>
               <tr className="border-b-2 border-charcoal/80 text-charcoal font-semibold uppercase tracking-wider text-[11px]">
                 <th className="py-3 px-2">Item Description</th>
                 <th className="py-3 px-2">Scale / Size</th>
-                <th className="py-3 px-2">Brass Plaque Engraving</th>
+                <th className="py-3 px-2">Free Personalised Name</th>
                 <th className="py-3 px-2 text-right">Amount (INR)</th>
               </tr>
             </thead>
@@ -171,16 +182,20 @@ export default function InvoicePage() {
                 <td className="py-4 px-2">
                   <p className="font-bold text-sm text-charcoal">{order.title}</p>
                   <p className="text-[11px] text-charcoal-muted">
-                    Precision 3D SLA modeling, handcrafted acrylic detailing, and artisan UV protective coating.
+                    PLA 3D Print + Hand-Painted Finish in acrylic, sealed with protective studio coat. Base sold separately under Gifting.
                   </p>
                 </td>
                 <td className="py-4 px-2 font-medium">{order.size}</td>
-                <td className="py-4 px-2 italic text-charcoal-soft">&ldquo;{order.tagText || order.subjectName || "DIKOR"}&rdquo;</td>
-                <td className="py-4 px-2 text-right font-bold text-sm">₹{order.totalPrice.toLocaleString("en-IN")}</td>
+                <td className="py-4 px-2 italic text-charcoal-soft">
+                  {order.tagText || order.subjectName ? `"${order.tagText || order.subjectName}" (Included free)` : "Included free"}
+                </td>
+                <td className="py-4 px-2 text-right font-bold text-sm">
+                  {order.totalPrice ? `₹${order.totalPrice.toLocaleString("en-IN")}` : "Quoted on WhatsApp"}
+                </td>
               </tr>
               <tr>
-                <td className="py-3 px-2 font-medium">Pan-India Express Shipping & Protective Wooden Crate</td>
-                <td className="py-3 px-2">Insured Delivery</td>
+                <td className="py-3 px-2 font-medium">Insured Pan-India Courier &amp; Cushioned Packaging</td>
+                <td className="py-3 px-2">11-17 days</td>
                 <td className="py-3 px-2">Complimentary</td>
                 <td className="py-3 px-2 text-right font-bold text-emerald-700">FREE (₹0.00)</td>
               </tr>
@@ -191,28 +206,30 @@ export default function InvoicePage() {
         {/* Payment Breakdown */}
         <div className="flex flex-col sm:flex-row justify-between items-start gap-8 pt-4 border-t border-charcoal/15">
           <div className="max-w-xs text-[11px] text-charcoal-soft space-y-1">
-            <p className="font-semibold text-charcoal uppercase tracking-wider text-[10px]">Payment Terms & Guarantee</p>
-            <p>1. Split payment model: 75% advance reservation deposit + 25% balance post 360° craft video approval.</p>
-            <p>2. Handcrafted to order from client reference photos. Non-transferable original artwork.</p>
+            <p className="font-semibold text-charcoal uppercase tracking-wider text-[10px]">Payment Terms &amp; Craft Guarantee</p>
+            <p>1. Split payment model: 75% advance reservation deposit + 25% balance after 360-degree craft video approval.</p>
+            <p>2. Crafted in PLA and hand-painted to order from client reference photos. 48-hour unboxing damage replacement covered.</p>
           </div>
 
           <div className="w-full sm:w-72 bg-cream/50 p-4 border border-charcoal/15 space-y-2 text-xs">
             <div className="flex justify-between text-charcoal">
               <span>Gross Total:</span>
-              <span className="font-semibold">₹{order.totalPrice.toLocaleString("en-IN")}</span>
+              <span className="font-semibold">₹{(order.totalPrice || 0).toLocaleString("en-IN")}</span>
             </div>
             <div className="flex justify-between text-emerald-800">
-              <span>75% Advance Paid:</span>
-              <span className="font-semibold">-₹{order.advanceAmount.toLocaleString("en-IN")}</span>
+              <span>75% Advance {order.advancePaid ? "Paid" : "Pending"}:</span>
+              <span className="font-semibold">{order.advancePaid ? `-₹${advPaidAmt.toLocaleString("en-IN")}` : `₹${(order.advanceAmount || 0).toLocaleString("en-IN")}`}</span>
             </div>
             <div className="flex justify-between text-emerald-800">
-              <span>25% Balance Paid:</span>
-              <span className="font-semibold">-₹{order.balanceAmount.toLocaleString("en-IN")}</span>
+              <span>25% Balance {order.balancePaid ? "Paid" : "Pending"}:</span>
+              <span className="font-semibold">{order.balancePaid ? `-₹${balPaidAmt.toLocaleString("en-IN")}` : `₹${(order.balanceAmount || 0).toLocaleString("en-IN")}`}</span>
             </div>
             <hr className="border-charcoal/15 my-2" />
             <div className="flex justify-between text-base font-bold text-charcoal">
               <span>Balance Due:</span>
-              <span className="text-emerald-700">₹0.00 (PAID)</span>
+              <span className={balanceDue === 0 ? "text-emerald-700" : "text-charcoal"}>
+                {balanceDue === 0 ? "₹0.00 (PAID)" : `₹${balanceDue.toLocaleString("en-IN")}`}
+              </span>
             </div>
           </div>
         </div>
@@ -222,8 +239,8 @@ export default function InvoicePage() {
           <div className="flex items-center gap-3">
             <DikorSeal size={48} theme="print" />
             <div>
-              <p className="font-bold text-charcoal">DIKOR ATELIER CERTIFIED</p>
-              <p className="text-[10px] text-charcoal-muted">Verified Authentic 3D Handcrafted Artwork</p>
+              <p className="font-bold text-charcoal">DIKOR · A Brand of Qanimo</p>
+              <p className="text-[10px] text-charcoal-muted">Verified Authentic PLA 3D Hand-Painted Keepsake</p>
             </div>
           </div>
 
@@ -231,7 +248,7 @@ export default function InvoicePage() {
             <div className="font-display text-lg text-charcoal font-bold mb-1">
               Rajat Saini &amp; Sheetal
             </div>
-            <p className="text-[10px] uppercase tracking-widest text-charcoal-muted">Authorized Signatory · DIKOR</p>
+            <p className="text-[10px] uppercase tracking-widest text-charcoal-muted">Authorized Signatory · DIKOR (Qanimo)</p>
           </div>
         </div>
       </div>
