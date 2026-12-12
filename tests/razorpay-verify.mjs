@@ -746,11 +746,24 @@ async function runTests() {
           filename: "qa-front.png",
           contentType: "image/png",
           sizeBytes: png1x1.byteLength,
-          folder: "qa-tests",
+          folder: "orders",
         }),
       });
       assert.equal(signRes.status, 200, `Presign should return 200, got ${signRes.status}`);
       const signed = await signRes.json();
+
+      const bogusFolder = await fetch(`${baseUrl}/api/media/upload-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: "qa-front.png",
+          contentType: "image/png",
+          sizeBytes: png1x1.byteLength,
+          folder: "../../etc",
+        }),
+      });
+      assert.equal(bogusFolder.status, 400, "Unknown upload folder must be rejected");
+      console.log("PASS: Upload folder allowlist rejects unknown folders");
       assert.equal(signed.maxBytes, 78643200);
       assert.ok(signed.provider === "r2" || signed.provider === "supabase");
       assert.ok(signed.uploadUrl && signed.key && signed.publicUrl);

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { err, json } from "@/lib/api-lib";
+import { clientIpFrom, rateLimit } from "@/lib/rate-limit";
 import {
   MAX_MEDIA_SIZE_BYTES,
   createMediaUploadUrl,
@@ -9,8 +10,27 @@ import {
 
 export const dynamic = "force-dynamic";
 
+// Guests order before they sign in, so photo uploads stay open. The folder is
+// pinned to a small allowlist and the endpoint is throttled per IP so the free
+// storage tier cannot be filled by a script.
+const ALLOWED_FOLDERS = ["uploads", "orders", "proof-videos", "references", "gifting"];
+
 // POST /api/media/upload-url
 export async function POST(req: NextRequest) {
+  const limited = rateLimit(`upload-url:${clientIpFrom(req.headers)}`, 40, 10 * 60_000);
+  if (!limited.allowed) {
+    return new Response(
+      JSON.stringify({ error: "Too many upload requests. Please wait a moment and try again." }),
+      {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          "Retry-After": String(limited.retryAfterSeconds),
+        },
+      }
+    );
+  }
+
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;
@@ -26,6 +46,9 @@ export async function POST(req: NextRequest) {
 
   if (!filename) {
     return err("filename is required", 400);
+  }
+  if (!ALLOWED_FOLDERS.includes(folder)) {
+    return err("Unknown upload folder", 400);
   }
   if (!isAllowedMediaType(contentType)) {
     return err(
