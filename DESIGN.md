@@ -1,63 +1,37 @@
-# DIKOR DESIGN SYSTEM & ATELIER IDENTITY
-**Dikor.in | Bespoke 3D Pet & Human Miniatures**
+# DIKOR DESIGN SYSTEM & BRAND DIRECTION
 
----
+**dikor.in · A Brand of Qanimo**
 
-## 1. Brand Soul & Purpose
-DIKOR is an artisan 3D miniature studio based in Jalandhar, Punjab, founded by Rajat Saini and Sheetal. We sculpt and hand-paint custom 3D figurines exclusively for:
-1. **Dogs** (Slim breeds and bulky breeds, 5" and 7" scales)
-2. **Cats** (Indie and pedigree breeds, 5" and 7" scales)
-3. **Humans** (Individual portraits, children, cherished milestones, 5" and 7" scales)
+## 1. Brand Identity
+DIKOR crafts bespoke hand-painted 3D miniatures and custom 3D gifts in Jalandhar, Punjab (founded by Rajat Saini and Sheetal).
+Active product categories:
+1. **Dogs**: 5-inch (₹2,600) and 6-inch (₹3,300), PLA 3D print + hand-painted finish, free personalised name included.
+2. **Cats**: 5-inch (₹2,600) and 6-inch (₹3,300), PLA 3D print + hand-painted finish, free personalised name included.
+3. **Gifting**: Custom 3D gifts, name pieces, and standalone pet Display Base pedestals (price confirmed on WhatsApp).
 
-**Explicit Exclusion**: DIKOR does NOT sell religious idols, wedding couple plinths, or generic home decor. All catalogue items and configuration flows reflect only Dogs, Cats, and Humans.
+**Packaging & Base Rules**:
+- Figurines print in **PLA** and are hand-painted in acrylic.
+- Base is **not** included with pet miniatures (`* Base sold separately under Gifting`).
+- Ships in insured cushioned packaging (no wooden keepsake box).
+- Delivery turnaround: **8 days** studio crafting + **3–9 days** pan-India transit (**11–17 days** total).
 
-### Visual & Emotional Tone
-- **Tactile Atelier E-Commerce**: Product-first, editorial, grounded in physical craft (resin sculpture, hand acrylic detailing, brass engraving).
-- **Anti-Slop Restraint**: Zero bento grids, zero card soup, zero floating gradient blobs, zero decorative sparkle glyphs, zero fake carousel cylinders.
-- **Craftsman Precision**: Direct product customizer above the fold inspired by physical atelier studios like MakeDoppel.
+## 2. Liveliness & Anti-Slop Dials
+- **ENERGY: 2 / 5** (Restrained gallery luxury, porcelain canvas, deep charcoal contrast)
+- **RHYTHM: 2 / 5** (Editorial product bands, clean tabular specs, interactive scale & ETA tools)
+- **MOTION: 1 / 5** (Crisp 150–200ms state transitions, non-jumping forms across breakpoints)
 
----
+## 3. Color Palette (WCAG AA+)
+- `bg-primary`: `#FAF7F2` (Porcelain Cream)
+- `bg-surface`: `#FFFFFF` (Gallery White)
+- `bg-atelier`: `#F4EFEA` (Soft Buff)
+- `text-primary`: `#1C1917` (Deep Charcoal Ink)
+- `text-secondary`: `#57534E` (Warm Slate)
+- `accent-rose`: `#B76E79` (Terracotta Rose)
+- `accent-brass`: `#9E7B34` (Brushed Brass)
 
-## 2. Liveliness Dials
-- **ENERGY: 2 / 5** (Quiet luxury, gallery restraint, intentional breathing room, zero neon clutter)
-- **RHYTHM: 2 / 5** (Editorial product page: live studio customizer, visual photo guide, atelier proof, verbatim client monograph, direct FAQ)
-- **MOTION: 1 / 5** (Calm and stable: interactive 3D turntable viewer with user drag controls, zero endless bouncy loops or floating cards)
-
----
-
-## 3. Color Palette & WCAG AA Contrast Tokens
-
-### Foundations
-| Token | Hex | Role & Contrast |
-|---|---|---|
-| `bg-primary` | `#FAF7F2` | Warm Porcelain White (canvas background) |
-| `bg-surface` | `#FFFFFF` | Gallery White (content panels) |
-| `bg-atelier` | `#F4EFEA` | Soft Buff Ivory (secondary background) |
-| `border-subtle` | `#E7E2DA` | Warm Stone Border (1px crisp structural division) |
-| `border-focus` | `#B76E79` | Terracotta Accent Ring (accessible 3:1 focus indicator) |
-
-### Typography & Ink
-| Token | Hex | Role & Contrast |
-|---|---|---|
-| `text-primary` | `#1C1917` | Deep Charcoal Ink (14.2:1 against `#FAF7F2` - WCAG AAA) |
-| `text-secondary` | `#57534E` | Warm Slate Charcoal (5.8:1 against `#FAF7F2` - WCAG AA) |
-| `text-tertiary` | `#78716C` | Muted Studio Stone (4.6:1 against `#FAF7F2` - WCAG AA) |
-| `text-inverse` | `#FFFFFF` | Crisp White on dark buttons/badges |
-
-### Atelier Accents
-| Token | Hex | Role |
-|---|---|---|
-| `terracotta-base` | `#B76E79` | Signature Dikor Terracotta Rose (primary actions) |
-| `terracotta-hover` | `#A45864` | Deep Antique Rose (interactive hover state) |
-| `brass-gold` | `#9E7B34` | Brushed Atelier Brass (insignia accents, verified badges) |
-| `brass-light` | `#F7F3EB` | Champagne Tint (subtle highlight backdrops) |
-
----
-
-## 4. Anti-Slop Architectural Rules
-- **Rule R-02 (Zero Em Dashes)**: Absolutely no `—` anywhere in copy.
-- **Rule R-03 (Mobile Responsiveness & 44px Tap Targets)**: Every button, toggle, and selector chip has a minimum touch target of 44px by 44px.
-- **Rule R-05 (Zero Bento Grids / Card Soup)**: Layout is driven by real e-commerce product needs, not arbitrary card mosaics.
-- **Rules R-17 & R-18 (Verbatim Authentic Proof Only)**: 100% verified customer quotes from `@dikor_in` Instagram archive with real pet names (Babu, Dido, Anna, Chivas, Gappu, Bruno).
-- **Rule R-24 (Zero Dead Links)**: All navigation paths lead to live routes or verified WhatsApp/Instagram connections.
-- **Rule R-25 & R-32 (Accessibility & Keyboard Control)**: Visible focus rings, accessible labels for all inputs, keyboard operable dialogs.
+## 4. Non-Negotiable Rules
+- Zero em dashes anywhere in UI copy or transactional emails.
+- Minimum 44x44px interactive touch targets on phone, iPad, and desktop.
+- Zero layout jumping across multi-step forms or auth tabs.
+- Zero exposed demo credentials, tokens, or internal test artifacts.
+- Authentic `@dikor_in` reviews only.

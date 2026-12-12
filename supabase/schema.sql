@@ -1,5 +1,5 @@
 -- DIKOR Production PostgreSQL Schema (Supabase)
--- Safe idempotent setup for users, products, orders, payments, and invoices
+-- Safe idempotent setup for users, products, orders, payments, invoices, otps
 
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
@@ -37,8 +37,9 @@ CREATE TABLE IF NOT EXISTS orders (
   category TEXT NOT NULL,
   description TEXT DEFAULT '',
   photos JSONB NOT NULL DEFAULT '[]'::jsonb,
+  photo_keys JSONB NOT NULL DEFAULT '[]'::jsonb,
   size TEXT NOT NULL,
-  material TEXT DEFAULT 'Precision SLA Resin + Hand-Paint',
+  material TEXT DEFAULT 'PLA 3D Print + Hand-Painted Finish',
   city TEXT DEFAULT 'Pan India',
   pincode TEXT DEFAULT '',
   address TEXT DEFAULT '',
@@ -47,8 +48,13 @@ CREATE TABLE IF NOT EXISTS orders (
   status TEXT NOT NULL DEFAULT 'photos_received',
   price INTEGER NOT NULL DEFAULT 2600,
   advance_pct INTEGER NOT NULL DEFAULT 75,
-  timeline_days INTEGER NOT NULL DEFAULT 10,
+  timeline_days INTEGER NOT NULL DEFAULT 14,
   demo_video TEXT,
+  proof_video_path TEXT,
+  proof_video_provider TEXT,
+  delivered_at TIMESTAMPTZ,
+  proof_video_deleted_at TIMESTAMPTZ,
+  photos_purged_at TIMESTAMPTZ,
   demo_note TEXT DEFAULT '',
   revision_count INTEGER NOT NULL DEFAULT 0,
   production_stage TEXT DEFAULT '',
@@ -67,9 +73,27 @@ CREATE TABLE IF NOT EXISTS orders (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS photo_keys JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS proof_video_path TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS proof_video_provider TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS proof_video_deleted_at TIMESTAMPTZ;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS photos_purged_at TIMESTAMPTZ;
+
 CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders (user_id);
 CREATE INDEX IF NOT EXISTS idx_orders_tracking_token ON orders (tracking_token);
 CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders (status);
+
+CREATE TABLE IF NOT EXISTS otps (
+  email TEXT PRIMARY KEY,
+  code_hash TEXT NOT NULL,
+  expires_at BIGINT NOT NULL,
+  last_sent_at BIGINT NOT NULL DEFAULT 0,
+  attempts INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_otps_email ON otps (LOWER(email));
 
 CREATE TABLE IF NOT EXISTS payments (
   txnid TEXT PRIMARY KEY,
