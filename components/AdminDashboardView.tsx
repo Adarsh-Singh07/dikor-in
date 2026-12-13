@@ -58,14 +58,102 @@ function buildAdminWhatsAppUrl(o: DBOrder): string {
     : `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
+function normalizeImageMime(file: File): string {
+  const raw = (file.type || "").split(";")[0].trim().toLowerCase();
+  if (raw === "image/jpg") return "image/jpeg";
+  if (raw) return raw;
+  const lower = (file.name || "").toLowerCase();
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".gif")) return "image/gif";
+  return "";
+}
+
+const MAX_PRODUCT_IMAGE_BYTES = 75 * 1024 * 1024;
+const ALLOWED_PRODUCT_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const ADVANCE_PRESETS = [70, 75, 100] as const;
+
+async function uploadProductImageFile(file: File): Promise<string> {
+  const mime = normalizeImageMime(file);
+  if (!ALLOWED_PRODUCT_IMAGE_TYPES.includes(mime)) {
+    throw new Error("Unsupported image format. Please choose a JPG, PNG, WebP, or GIF file.");
+  }
+  if (file.size <= 0) {
+    throw new Error("Selected image file is empty.");
+  }
+  if (file.size > MAX_PRODUCT_IMAGE_BYTES) {
+    throw new Error("Image exceeds the 75 MB maximum upload limit.");
+  }
+
+  let fallbackUrl = "/api/media/upload";
+  try {
+    const presignRes = await fetch("/api/media/upload-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        filename: file.name || "product.jpg",
+        contentType: mime,
+        sizeBytes: file.size,
+        folder: "gifting",
+      }),
+    });
+    const presignData = await presignRes.json().catch(() => ({}));
+    if (typeof presignData.fallbackUrl === "string" && presignData.fallbackUrl) {
+      fallbackUrl = presignData.fallbackUrl;
+    }
+
+    if (presignRes.ok && presignData.uploadUrl) {
+      const finalUrl = presignData.publicUrl || presignData.url || "";
+      const putRes = await fetch(presignData.uploadUrl, {
+        method: presignData.method || "PUT",
+        headers: {
+          "Content-Type": mime,
+          ...(presignData.headers || {}),
+        },
+        body: file,
+      });
+
+      if (putRes.ok && finalUrl) {
+        return finalUrl;
+      }
+    }
+  } catch {
+    // Fall back to direct multipart upload below
+  }
+
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("folder", "gifting");
+  const fallbackRes = await fetch(fallbackUrl, {
+    method: "POST",
+    body: fd,
+  });
+  const fallbackData = await fallbackRes.json().catch(() => ({}));
+  if (!fallbackRes.ok) {
+    throw new Error(fallbackData.error || `Image upload failed (${fallbackRes.status}).`);
+  }
+  const uploadedUrl = fallbackData.publicUrl || fallbackData.url || "";
+  if (!uploadedUrl) {
+    throw new Error("Upload completed without returning an image URL.");
+  }
+  return uploadedUrl;
+}
+
 function getActionReason(o: DBOrder): string | null {
   if (o.status === "cancelled" || o.status === "delivered") return null;
+  const advPct = o.advancePct || 75;
+  const balPct = Math.max(0, 100 - advPct);
   if (o.status === "changes_requested") return "Revision requested by customer";
   if (o.status === "balance_paid") return "Balance paid, ready to ship";
   if (o.status === "approval_shared") return "360° video awaiting customer approval";
-  if (o.status === "approved" || o.status === "balance_pending") return "Approved, awaiting 25% balance";
+  if (o.status === "approved" || o.status === "balance_pending") {
+    return balPct > 0 ? `Approved, awaiting ${balPct}% balance` : "Approved, ready to ship";
+  }
   if (o.totalPrice === 0) return "Gifting quote needed";
-  if (!o.advancePaid) return "75% advance unpaid";
+  if (!o.advancePaid) {
+    return advPct === 100 ? "100% upfront payment unpaid" : `${advPct}% advance unpaid`;
+  }
   return null;
 }
 
@@ -96,7 +184,7 @@ export default function AdminDashboardView({
 
   // Inline delete confirmation
   const [confirmDeleteOrderId, setConfirmDeleteOrderId] = useState<string | null>(null);
-  const [confirmArchiveProductId, setConfirmArchiveProductId] = useState<string | null>(null);
+  const [confirmDeleteProductId, setConfirmDeleteProductId] = useState<string | null>(null);
   const [confirmPurgeOrderId, setConfirmPurgeOrderId] = useState<string | null>(null);
 
   // Email Customer Modal State
@@ -138,9 +226,12 @@ export default function AdminDashboardView({
   const [newProdImage, setNewProdImage] = useState("/images/decor.webp");
   const [newProdPrice, setNewProdPrice] = useState("0");
   const [newProdAdvPct, setNewProdAdvPct] = useState("75");
+  const [newProdActive, setNewProdActive] = useState(true);
   const [newProdSizes, setNewProdSizes] = useState<DBProductSize[]>([
     { id: "standard", label: "Standard Custom Piece", price: null },
   ]);
+  const [uploadingNewImage, setUploadingNewImage] = useState(false);
+  const [uploadingProductImages, setUploadingProductImages] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (!emailModalOrder) return;
@@ -360,6 +451,12 @@ export default function AdminDashboardView({
   const handleSaveProduct = async (productId: string) => {
     const draft = productDrafts[productId];
     if (!draft) return;
+    if (!draft.title.trim()) {
+      showError("Product title cannot be empty.");
+      return;
+    }
+    const clampedPrice = Math.max(0, Math.round(Number(draft.basePrice) || 0));
+    const clampedAdv = Math.min(100, Math.max(10, Math.round(Number(draft.advancePct) || 75)));
     setBusy(true);
     setError("");
     setNotice("");
@@ -369,13 +466,13 @@ export default function AdminDashboardView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: productId,
-          title: draft.title,
+          title: draft.title.trim(),
           category: draft.category,
           tagline: draft.tagline,
           description: draft.description,
-          imageUrl: draft.imageUrl,
-          basePrice: Number(draft.basePrice),
-          advancePct: Number(draft.advancePct),
+          imageUrl: draft.imageUrl.trim() || "/images/decor.webp",
+          basePrice: clampedPrice,
+          advancePct: clampedAdv,
           sizes: draft.sizes,
           isActive: draft.isActive,
         }),
@@ -402,6 +499,7 @@ export default function AdminDashboardView({
       showError("Enter a product title.");
       return;
     }
+    const clampedAdv = Math.min(100, Math.max(10, Math.round(Number(newProdAdvPct) || 75)));
     setBusy(true);
     setError("");
     setNotice("");
@@ -415,10 +513,10 @@ export default function AdminDashboardView({
           tagline: newProdTagline.trim(),
           description: newProdDesc.trim(),
           imageUrl: newProdImage.trim() || "/images/decor.webp",
-          basePrice: Number(newProdPrice) || 0,
-          advancePct: Number(newProdAdvPct) || 75,
+          basePrice: Math.max(0, Math.round(Number(newProdPrice) || 0)),
+          advancePct: clampedAdv,
           sizes: newProdSizes,
-          isActive: true,
+          isActive: newProdActive,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -432,7 +530,11 @@ export default function AdminDashboardView({
       setNewProdTitle("");
       setNewProdTagline("");
       setNewProdDesc("");
+      setNewProdImage("/images/decor.webp");
       setNewProdPrice("0");
+      setNewProdAdvPct("75");
+      setNewProdActive(true);
+      setNewProdSizes([{ id: "standard", label: "Standard Custom Piece", price: null }]);
       setShowNewProduct(false);
       showFeedback(`Added "${created.title}" to catalog.`);
     } catch {
@@ -442,28 +544,98 @@ export default function AdminDashboardView({
     }
   };
 
-  const handleArchiveProduct = async (productId: string) => {
+  const handleUploadNewProductImage = async (file: File | null) => {
+    if (!file) return;
+    setUploadingNewImage(true);
+    setError("");
+    setNotice("");
+    try {
+      const url = await uploadProductImageFile(file);
+      setNewProdImage(url);
+      showFeedback("New product image uploaded.");
+    } catch (e) {
+      showError(e instanceof Error ? e.message : "Could not upload product image.");
+    } finally {
+      setUploadingNewImage(false);
+    }
+  };
+
+  const handleUploadExistingProductImage = async (productId: string, file: File | null) => {
+    if (!file) return;
+    setUploadingProductImages((prev) => ({ ...prev, [productId]: true }));
+    setError("");
+    setNotice("");
+    try {
+      const url = await uploadProductImageFile(file);
+      updateDraft(productId, { imageUrl: url });
+      showFeedback("Product image uploaded. Click Save Changes to publish.");
+    } catch (e) {
+      showError(e instanceof Error ? e.message : "Could not upload product image.");
+    } finally {
+      setUploadingProductImages((prev) => ({ ...prev, [productId]: false }));
+    }
+  };
+
+  const handleToggleProductActive = async (productId: string) => {
+    const currentDraft = productDrafts[productId] || products.find((p) => p.id === productId);
+    if (!currentDraft) return;
+    const nextActive = !currentDraft.isActive;
+    updateDraft(productId, { isActive: nextActive });
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const res = await fetch(`/api/admin/products?id=${encodeURIComponent(productId)}`, {
-        method: "DELETE",
+      const res = await fetch("/api/admin/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: productId, isActive: nextActive }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showError(data.error || "Failed to archive product.");
+        updateDraft(productId, { isActive: !nextActive });
+        showError(data.error || "Failed to update product visibility.");
         return;
       }
-      setProducts((prev) => prev.map((p) => (p.id === productId ? { ...p, isActive: false } : p)));
-      setProductDrafts((prev) => ({
-        ...prev,
-        [productId]: { ...prev[productId], isActive: false },
-      }));
-      setConfirmArchiveProductId(null);
-      showFeedback("Product archived (inactive).");
+      setProducts((prev) =>
+        prev.map((p) => (p.id === productId ? { ...p, isActive: nextActive } : p))
+      );
+      showFeedback(
+        nextActive
+          ? `"${currentDraft.title}" is now Active on storefront & gallery.`
+          : `"${currentDraft.title}" is now Paused (hidden from storefront).`
+      );
     } catch {
-      showError("Network error while archiving product.");
+      updateDraft(productId, { isActive: !nextActive });
+      showError("Network error while updating product visibility.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteProductPermanent = async (productId: string) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(
+        `/api/admin/products?id=${encodeURIComponent(productId)}&permanent=1`,
+        { method: "DELETE" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showError(data.error || "Failed to permanently delete product.");
+        return;
+      }
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+      setProductDrafts((prev) => {
+        const next = { ...prev };
+        delete next[productId];
+        return next;
+      });
+      setConfirmDeleteProductId(null);
+      showFeedback("Product permanently deleted from catalog.");
+    } catch {
+      showError("Network error while deleting product.");
     } finally {
       setBusy(false);
     }
@@ -574,6 +746,30 @@ export default function AdminDashboardView({
                   </p>
                 )}
 
+                {Array.isArray(o.items) && o.items.length > 0 && (
+                  <div className="rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-3 text-xs">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-charcoal-muted">
+                      Order Items ({o.items.length} {o.items.length === 1 ? "item" : "items"})
+                    </p>
+                    <ul className="mt-1.5 space-y-1">
+                      {o.items.map((it, idx) => (
+                        <li
+                          key={`${it.id || idx}-${idx}`}
+                          className="flex items-start justify-between gap-2 text-charcoal-soft"
+                        >
+                          <span className="min-w-0 break-words">
+                            <strong className="text-charcoal">{it.quantity}x</strong> {it.title} ({it.sizeLabel})
+                            {it.tagText || it.subjectName ? ` · "${it.tagText || it.subjectName}"` : ""}
+                          </span>
+                          <span className="shrink-0 font-semibold text-charcoal">
+                            {it.unitPrice > 0 ? inr(it.unitPrice * it.quantity) : "Quote"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-3 gap-2 rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-3 text-xs">
                   <div className="min-w-0">
                     <span className="block text-[10px] uppercase text-charcoal-muted">Total</span>
@@ -680,6 +876,19 @@ export default function AdminDashboardView({
                       <p className="text-[11px] text-charcoal-muted">
                         #{o.id} · {o.size} · {new Date(o.createdAt).toLocaleDateString("en-IN")}
                       </p>
+                      {Array.isArray(o.items) && o.items.length > 0 && (
+                        <div className="mt-1.5 space-y-0.5 rounded-sm border border-charcoal/10 bg-[#FAF7F2] px-2.5 py-1.5 text-[11px] text-charcoal-soft">
+                          <p className="font-bold uppercase tracking-wider text-charcoal">
+                            {o.items.length} {o.items.length === 1 ? "item" : "items"}
+                          </p>
+                          {o.items.map((it, idx) => (
+                            <p key={`${it.id || idx}-${idx}`} className="truncate">
+                              {it.quantity}x {it.title} ({it.sizeLabel}) ·{" "}
+                              {it.unitPrice > 0 ? inr(it.unitPrice * it.quantity) : "Quote"}
+                            </p>
+                          ))}
+                        </div>
+                      )}
                       {reason && (
                         <p className="mt-1 inline-block rounded-sm border border-[#C9A227]/45 bg-[#F9F3E4] px-2 py-0.5 text-[11px] font-semibold text-[#6D5218]">
                           {reason}
@@ -871,9 +1080,17 @@ export default function AdminDashboardView({
           <p className="text-xs font-bold uppercase tracking-[0.24em] text-rosegold-dark">
             DIKOR · A Brand of Qanimo · Studio HQ
           </p>
-          <h1 className="mt-1 font-display text-3xl font-bold text-charcoal md:text-4xl">
-            Admin Command Center
-          </h1>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <h1 className="font-display text-3xl font-bold text-charcoal md:text-4xl">
+              Admin Command Center
+            </h1>
+            <Link
+              href="/profile"
+              className="inline-flex min-h-[44px] items-center rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-charcoal transition-colors hover:border-charcoal hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
+            >
+              Edit Admin Profile
+            </Link>
+          </div>
           <p className="mt-1 text-xs text-charcoal-muted">
             Signed in as {adminName} · Jalandhar PLA Craft Studio &amp; Fulfillment
           </p>
@@ -1277,11 +1494,25 @@ export default function AdminDashboardView({
             {showNewProduct && (
               <form
                 onSubmit={handleCreateProduct}
-                className="mt-6 space-y-4 rounded-sm border border-gold/40 bg-cream/60 p-5"
+                className="mt-6 space-y-5 rounded-sm border border-gold/40 bg-cream/60 p-5"
               >
-                <h3 className="font-display text-xl font-bold text-charcoal">
-                  New Catalog / Gifting Item
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="font-display text-xl font-bold text-charcoal">
+                    New Catalog / Gifting Item
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setNewProdActive((v) => !v)}
+                    className={`min-h-[44px] cursor-pointer rounded-sm border px-4 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark ${
+                      newProdActive
+                        ? "border-[#1D4E32]/25 bg-[#EFF5F0] text-[#1D4E32] hover:bg-[#E1ECE3]"
+                        : "border-charcoal/20 bg-white text-charcoal-muted hover:border-charcoal"
+                    }`}
+                  >
+                    {newProdActive ? "Status: Active (Click to Pause)" : "Status: Paused (Click to Activate)"}
+                  </button>
+                </div>
+
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <label className="block">
                     <span className="mb-1 block text-xs font-semibold text-charcoal">Title</span>
@@ -1320,7 +1551,7 @@ export default function AdminDashboardView({
                   </label>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="block">
                     <span className="mb-1 block text-xs font-semibold text-charcoal">Tagline</span>
                     <input
@@ -1331,26 +1562,88 @@ export default function AdminDashboardView({
                       className={`${inputCls} min-h-[44px] text-xs`}
                     />
                   </label>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-semibold text-charcoal">Image URL</span>
-                    <input
-                      type="text"
-                      value={newProdImage}
-                      onChange={(e) => setNewProdImage(e.target.value)}
-                      className={`${inputCls} min-h-[44px] text-xs`}
+
+                  <div>
+                    <label htmlFor="new-prod-adv-pct" className="mb-1 block text-xs font-semibold text-charcoal">
+                      Minimum Advance % (10 to 100)
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        id="new-prod-adv-pct"
+                        type="number"
+                        min={10}
+                        max={100}
+                        value={newProdAdvPct}
+                        onChange={(e) => setNewProdAdvPct(e.target.value)}
+                        className={`${inputCls} min-h-[44px] w-28 text-xs font-bold`}
+                      />
+                      {ADVANCE_PRESETS.map((pct) => {
+                        const isSelected = Number(newProdAdvPct) === pct;
+                        return (
+                          <button
+                            key={pct}
+                            type="button"
+                            onClick={() => setNewProdAdvPct(String(pct))}
+                            className={`min-h-[44px] cursor-pointer rounded-sm border px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark ${
+                              isSelected
+                                ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
+                                : "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
+                            }`}
+                          >
+                            {pct}%
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Product Image Upload + Preview + Editable URL */}
+                <div className="grid grid-cols-1 gap-4 rounded-sm border border-charcoal/10 bg-white p-4 sm:grid-cols-[180px_1fr]">
+                  <div className="overflow-hidden rounded-sm border border-charcoal/10 bg-[#F3ECE1] p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={newProdImage || "/images/decor.webp"}
+                      alt={newProdTitle || "New product preview"}
+                      width={400}
+                      height={300}
+                      className="aspect-[4/3] w-full bg-[#F3ECE1] object-contain"
                     />
-                  </label>
-                  <label className="block">
-                    <span className="mb-1 block text-xs font-semibold text-charcoal">Advance %</span>
-                    <input
-                      type="number"
-                      min={10}
-                      max={100}
-                      value={newProdAdvPct}
-                      onChange={(e) => setNewProdAdvPct(e.target.value)}
-                      className={`${inputCls} min-h-[44px] text-xs`}
-                    />
-                  </label>
+                  </div>
+                  <div className="space-y-3">
+                    <div>
+                      <label htmlFor="new-prod-file" className="mb-1 block text-xs font-semibold text-charcoal">
+                        Upload Product Photo (folder: gifting)
+                      </label>
+                      <input
+                        id="new-prod-file"
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingNewImage || busy}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0] || null;
+                          e.target.value = "";
+                          void handleUploadNewProductImage(f);
+                        }}
+                        className="min-h-[44px] w-full cursor-pointer text-xs file:mr-3 file:min-h-[44px] file:cursor-pointer file:rounded-sm file:border-0 file:bg-[#1C1917] file:px-4 file:py-2 file:text-xs file:font-bold file:text-[#FAF5EC] hover:file:bg-black disabled:cursor-not-allowed disabled:opacity-60"
+                      />
+                      {uploadingNewImage && (
+                        <p className="mt-1 text-xs font-semibold text-rosegold-dark">
+                          Uploading image to studio storage...
+                        </p>
+                      )}
+                    </div>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-semibold text-charcoal">Image URL</span>
+                      <input
+                        type="text"
+                        value={newProdImage}
+                        onChange={(e) => setNewProdImage(e.target.value)}
+                        placeholder="/images/decor.webp or uploaded URL"
+                        className={`${inputCls} min-h-[44px] text-xs`}
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 <label className="block">
@@ -1372,16 +1665,20 @@ export default function AdminDashboardView({
                       onClick={() =>
                         setNewProdSizes((prev) => [
                           ...prev,
-                          { id: `size-${prev.length + 1}`, label: "New Size", price: 2600 },
+                          {
+                            id: `size-${Date.now().toString(36)}-${prev.length + 1}`,
+                            label: "New Size",
+                            price: 2600,
+                          },
                         ])
                       }
-                      className="min-h-[44px] px-3 text-xs font-bold text-rosegold-dark underline"
+                      className="min-h-[44px] cursor-pointer px-3 text-xs font-bold text-rosegold-dark underline"
                     >
                       + Add Size Option
                     </button>
                   </div>
                   {newProdSizes.map((sz, idx) => (
-                    <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <div key={`${sz.id}-${idx}`} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                       <input
                         type="text"
                         value={sz.label}
@@ -1396,6 +1693,7 @@ export default function AdminDashboardView({
                       />
                       <input
                         type="number"
+                        min={0}
                         value={sz.price ?? ""}
                         aria-label={`New size option ${idx + 1} price in INR`}
                         onChange={(e) =>
@@ -1413,7 +1711,7 @@ export default function AdminDashboardView({
                       <button
                         type="button"
                         onClick={() => setNewProdSizes((prev) => prev.filter((_, i) => i !== idx))}
-                        className="min-h-[44px] rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-3 text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF]"
+                        className="min-h-[44px] cursor-pointer rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-3 text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF]"
                       >
                         Remove Size
                       </button>
@@ -1421,8 +1719,8 @@ export default function AdminDashboardView({
                   ))}
                 </div>
 
-                <div className="flex gap-3">
-                  <GoldButton type="submit" disabled={busy}>
+                <div className="flex flex-wrap gap-3">
+                  <GoldButton type="submit" disabled={busy || uploadingNewImage}>
                     {busy ? "Adding..." : "Create Product"}
                   </GoldButton>
                   <GhostButton type="button" onClick={() => setShowNewProduct(false)}>
@@ -1435,29 +1733,92 @@ export default function AdminDashboardView({
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
               {products.map((p) => {
                 const draft = productDrafts[p.id] || p;
-                const isArchiving = confirmArchiveProductId === p.id;
+                const isDeleting = confirmDeleteProductId === p.id;
+                const isImgUploading = Boolean(uploadingProductImages[p.id]);
                 return (
                   <div
                     key={p.id}
                     className={`space-y-4 rounded-sm border p-5 ${
-                      draft.isActive ? "border-charcoal/15 bg-cream/30" : "border-charcoal/10 bg-cream/70 opacity-80"
+                      draft.isActive ? "border-charcoal/15 bg-cream/30" : "border-charcoal/10 bg-cream/70 opacity-85"
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-charcoal-muted">
-                        ID: {p.id}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-charcoal-muted">
+                          ID: {p.id}
+                        </span>
+                        <span
+                          className={`rounded-sm border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            draft.isActive
+                              ? "border-[#1D4E32]/25 bg-[#EFF5F0] text-[#1D4E32]"
+                              : "border-charcoal/20 bg-white text-charcoal-muted"
+                          }`}
+                        >
+                          {draft.isActive ? "Active" : "Paused"}
+                        </span>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => updateDraft(p.id, { isActive: !draft.isActive })}
-                        className={`min-h-[44px] rounded-sm border px-4 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark ${
+                        disabled={busy}
+                        onClick={() => void handleToggleProductActive(p.id)}
+                        className={`min-h-[44px] cursor-pointer rounded-sm border px-4 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark disabled:cursor-not-allowed disabled:opacity-50 ${
                           draft.isActive
-                            ? "border-[#1D4E32]/25 bg-[#EFF5F0] text-[#1D4E32] hover:bg-[#E1ECE3]"
-                            : "border-charcoal/20 bg-white text-charcoal-muted hover:border-charcoal"
+                            ? "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
+                            : "border-[#1D4E32]/25 bg-[#EFF5F0] text-[#1D4E32] hover:bg-[#E1ECE3]"
                         }`}
                       >
-                        {draft.isActive ? "Active (Click to Pause)" : "Inactive (Click to Activate)"}
+                        {draft.isActive ? "Pause Product" : "Activate Product"}
                       </button>
+                    </div>
+
+                    {/* Product Photo Upload + Preview + URL */}
+                    <div className="grid grid-cols-1 gap-3 rounded-sm border border-charcoal/10 bg-white p-3.5 sm:grid-cols-[136px_1fr]">
+                      <div className="overflow-hidden rounded-sm border border-charcoal/10 bg-[#F3ECE1] p-1.5">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={draft.imageUrl || "/images/decor.webp"}
+                          alt={draft.title || p.title}
+                          width={320}
+                          height={240}
+                          className="aspect-[4/3] w-full bg-[#F3ECE1] object-contain"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <div>
+                          <label
+                            htmlFor={`prod-img-file-${p.id}`}
+                            className="mb-1 block text-[11px] font-semibold text-charcoal-muted"
+                          >
+                            Upload Photo (gifting folder)
+                          </label>
+                          <input
+                            id={`prod-img-file-${p.id}`}
+                            type="file"
+                            accept="image/*"
+                            disabled={isImgUploading || busy}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0] || null;
+                              e.target.value = "";
+                              void handleUploadExistingProductImage(p.id, f);
+                            }}
+                            className="min-h-[44px] w-full cursor-pointer text-[11px] file:mr-2.5 file:min-h-[44px] file:cursor-pointer file:rounded-sm file:border-0 file:bg-[#1C1917] file:px-3 file:py-1.5 file:text-[11px] file:font-bold file:text-[#FAF5EC] hover:file:bg-black disabled:cursor-not-allowed disabled:opacity-60"
+                          />
+                          {isImgUploading && (
+                            <p className="mt-1 text-[11px] font-semibold text-rosegold-dark">
+                              Uploading photo...
+                            </p>
+                          )}
+                        </div>
+                        <label className="block">
+                          <span className="mb-1 block text-[11px] font-semibold text-charcoal-muted">Image URL</span>
+                          <input
+                            type="text"
+                            value={draft.imageUrl}
+                            onChange={(e) => updateDraft(p.id, { imageUrl: e.target.value })}
+                            className={`${inputCls} min-h-[44px] text-xs`}
+                          />
+                        </label>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1484,7 +1845,7 @@ export default function AdminDashboardView({
                       </label>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <label className="block">
                         <span className="mb-1 block text-[11px] font-semibold text-charcoal-muted">Base Price (INR)</span>
                         <input
@@ -1495,17 +1856,42 @@ export default function AdminDashboardView({
                           className={`${inputCls} min-h-[44px] text-xs font-bold`}
                         />
                       </label>
-                      <label className="block">
-                        <span className="mb-1 block text-[11px] font-semibold text-charcoal-muted">Advance %</span>
-                        <input
-                          type="number"
-                          min={10}
-                          max={100}
-                          value={draft.advancePct}
-                          onChange={(e) => updateDraft(p.id, { advancePct: Number(e.target.value) })}
-                          className={`${inputCls} min-h-[44px] text-xs font-bold`}
-                        />
-                      </label>
+                      <div>
+                        <label
+                          htmlFor={`prod-adv-pct-${p.id}`}
+                          className="mb-1 block text-[11px] font-semibold text-charcoal-muted"
+                        >
+                          Minimum Advance % (10 to 100)
+                        </label>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <input
+                            id={`prod-adv-pct-${p.id}`}
+                            type="number"
+                            min={10}
+                            max={100}
+                            value={draft.advancePct}
+                            onChange={(e) => updateDraft(p.id, { advancePct: Number(e.target.value) })}
+                            className={`${inputCls} min-h-[44px] w-20 text-xs font-bold`}
+                          />
+                          {ADVANCE_PRESETS.map((pct) => {
+                            const selected = Number(draft.advancePct) === pct;
+                            return (
+                              <button
+                                key={pct}
+                                type="button"
+                                onClick={() => updateDraft(p.id, { advancePct: pct })}
+                                className={`min-h-[44px] cursor-pointer rounded-sm border px-2.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark ${
+                                  selected
+                                    ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
+                                    : "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
+                                }`}
+                              >
+                                {pct}%
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
 
                     <label className="block">
@@ -1518,10 +1904,21 @@ export default function AdminDashboardView({
                       />
                     </label>
 
+                    <label className="block">
+                      <span className="mb-1 block text-[11px] font-semibold text-charcoal-muted">Description</span>
+                      <textarea
+                        rows={2}
+                        value={draft.description}
+                        onChange={(e) => updateDraft(p.id, { description: e.target.value })}
+                        placeholder="PLA craft details, dimensions, or customisation notes..."
+                        className={`${inputCls} text-xs`}
+                      />
+                    </label>
+
                     <div className="space-y-2 pt-1">
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-charcoal">
-                          Size Prices
+                          Size Options &amp; Prices
                         </span>
                         <button
                           type="button"
@@ -1530,20 +1927,20 @@ export default function AdminDashboardView({
                               sizes: [
                                 ...(draft.sizes || []),
                                 {
-                                  id: `sz-${(draft.sizes?.length || 0) + 1}`,
+                                  id: `sz-${Date.now().toString(36)}-${(draft.sizes?.length || 0) + 1}`,
                                   label: "Custom Size",
                                   price: 2600,
                                 },
                               ],
                             })
                           }
-                          className="min-h-[44px] px-2 text-xs font-bold text-rosegold-dark underline"
+                          className="min-h-[44px] cursor-pointer px-2 text-xs font-bold text-rosegold-dark underline"
                         >
                           + Add Size
                         </button>
                       </div>
                       {(draft.sizes || []).map((sz, idx) => (
-                        <div key={sz.id + idx} className="grid grid-cols-12 items-center gap-2">
+                        <div key={`${sz.id}-${idx}`} className="grid grid-cols-12 items-center gap-2">
                           <input
                             type="text"
                             value={sz.label}
@@ -1558,6 +1955,7 @@ export default function AdminDashboardView({
                           />
                           <input
                             type="number"
+                            min={0}
                             value={sz.price ?? ""}
                             placeholder="Price (INR)"
                             aria-label={`${draft.title || p.title} ${sz.label || `size ${idx + 1}`} price in INR`}
@@ -1577,7 +1975,7 @@ export default function AdminDashboardView({
                               const next = (draft.sizes || []).filter((_, i) => i !== idx);
                               updateDraft(p.id, { sizes: next });
                             }}
-                            className="col-span-4 min-h-[44px] rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark sm:col-span-2"
+                            className="col-span-4 min-h-[44px] cursor-pointer rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark sm:col-span-2"
                             aria-label={`Remove ${sz.label}`}
                           >
                             Del
@@ -1589,35 +1987,35 @@ export default function AdminDashboardView({
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-charcoal/10 pt-3">
                       <GoldButton
                         type="button"
-                        disabled={busy}
+                        disabled={busy || isImgUploading}
                         onClick={() => handleSaveProduct(p.id)}
                         className="px-5 py-2 text-xs"
                       >
                         Save Changes
                       </GoldButton>
 
-                      {!isArchiving ? (
+                      {!isDeleting ? (
                         <button
                           type="button"
-                          onClick={() => setConfirmArchiveProductId(p.id)}
-                          className="min-h-[44px] rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-2 text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
+                          onClick={() => setConfirmDeleteProductId(p.id)}
+                          className="min-h-[44px] cursor-pointer rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-2 text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                         >
-                          Archive Product
+                          Delete Permanently
                         </button>
                       ) : (
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => handleArchiveProduct(p.id)}
-                            className="min-h-[44px] rounded-sm bg-[#7D2B33] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#622026] disabled:cursor-not-allowed disabled:opacity-50"
+                            onClick={() => void handleDeleteProductPermanent(p.id)}
+                            className="min-h-[44px] cursor-pointer rounded-sm bg-[#7D2B33] px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-[#622026] disabled:cursor-not-allowed disabled:opacity-50"
                           >
-                            Confirm Archive
+                            Confirm Delete
                           </button>
                           <button
                             type="button"
-                            onClick={() => setConfirmArchiveProductId(null)}
-                            className="min-h-[44px] rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
+                            onClick={() => setConfirmDeleteProductId(null)}
+                            className="min-h-[44px] cursor-pointer rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold text-charcoal hover:border-charcoal"
                           >
                             Cancel
                           </button>

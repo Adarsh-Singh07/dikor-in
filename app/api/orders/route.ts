@@ -35,20 +35,48 @@ export async function POST(req: NextRequest) {
     subjectName,
     tagText,
     advancePct,
+    items,
   } = body;
 
   if (!title || !String(title).trim()) return err("Give your keepsake a title", 400);
   if (!CATS.includes(category)) return err("Pick a valid category", 400);
 
-  const priceNum = Number(price);
+  const cleanItems = Array.isArray(items)
+    ? items
+        .filter((it: unknown) => it && typeof it === "object")
+        .slice(0, 20)
+        .map((raw: Record<string, unknown>, idx: number) => ({
+          id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : `item_${idx + 1}`,
+          productId: typeof raw.productId === "string" ? raw.productId : undefined,
+          title: typeof raw.title === "string" && raw.title.trim() ? raw.title.trim().slice(0, 100) : "Custom Keepsake",
+          category: CATS.includes(raw.category as Category) ? (raw.category as Category) : category,
+          sizeId: typeof raw.sizeId === "string" ? raw.sizeId : undefined,
+          sizeLabel: typeof raw.sizeLabel === "string" && raw.sizeLabel.trim() ? raw.sizeLabel.trim() : "Standard",
+          quantity: Math.max(1, Math.min(20, Math.round(Number(raw.quantity) || 1))),
+          unitPrice: Math.max(0, Math.round(Number(raw.unitPrice) || 0)),
+          advancePct: Math.min(100, Math.max(10, Math.round(Number(raw.advancePct) || 75))),
+          subjectName: typeof raw.subjectName === "string" ? raw.subjectName.trim().slice(0, 60) : "",
+          tagText: typeof raw.tagText === "string" ? raw.tagText.trim().slice(0, 40) : "",
+          notes: typeof raw.notes === "string" ? raw.notes.trim().slice(0, 400) : "",
+          imageUrl: typeof raw.imageUrl === "string" ? raw.imageUrl : undefined,
+        }))
+    : [];
+
+  const cartSum = cleanItems.reduce((sum, it) => sum + it.unitPrice * it.quantity, 0);
+  const priceNum = cleanItems.length > 0 ? cartSum : Number(price);
+  const hasAnyPricedItem = cleanItems.some((it) => it.unitPrice >= 100);
   const validPrice =
     category === "Gifting" || category === "Decor"
-      ? Number.isFinite(priceNum) && priceNum >= 100
+      ? Number.isFinite(priceNum) && (priceNum >= 100 || hasAnyPricedItem)
         ? Math.round(priceNum)
         : 0
       : Number.isFinite(priceNum) && priceNum >= 100
         ? Math.round(priceNum)
         : 2600;
+
+  // Enforce advancePct within [10..100] (respecting admin minimum or customer chosen 70-100%)
+  const reqAdv = Number(advancePct);
+  const validAdvPct = Number.isFinite(reqAdv) ? Math.min(100, Math.max(10, Math.round(reqAdv))) : 75;
 
   // Determine owner details
   const name = customerName || (me ? me.name : "Guest Customer");
@@ -78,8 +106,9 @@ export async function POST(req: NextRequest) {
     photoKeys: cleanPhotoKeys,
     size: String(size || '5" · Custom Keepsake'),
     price: validPrice,
-    advancePct: Number.isFinite(Number(advancePct)) ? Math.round(Number(advancePct)) : 75,
+    advancePct: validAdvPct,
     city: String(city || "Pan India").slice(0, 80),
+    items: cleanItems,
   });
 
   if (order.customerEmail) {

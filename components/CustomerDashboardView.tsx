@@ -76,11 +76,19 @@ export default function CustomerDashboardView({
     setNotice("");
     try {
       const amountInr = type === "advance" ? advanceAmount(order) : balanceAmount(order);
+      const advPct = order.advancePct || 75;
+      const balPct = Math.max(0, 100 - advPct);
+      const label =
+        type === "advance"
+          ? advPct === 100
+            ? "Full Payment"
+            : `${advPct}% Advance`
+          : `${balPct}% Balance`;
       const result = await startRazorpayCheckout({
         amountPaise: Math.round(amountInr * 100),
         currency: "INR",
         receipt: `${order.id}_${type}`,
-        description: `DIKOR 3D Keepsake ${type === "advance" ? "75% Advance" : "25% Balance"} - ${order.title}`,
+        description: `DIKOR 3D Keepsake ${label} - ${order.title}`,
         orderId: order.id,
         paymentType: type,
         trackingToken: order.trackingToken,
@@ -135,12 +143,20 @@ export default function CustomerDashboardView({
             Track your hand-painted PLA keepsakes from sculpting to doorstep delivery ({DELIVERY_WINDOW_TEXT}).
           </p>
         </div>
-        <Link
-          href="/order#order-builder"
-          className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center rounded-sm bg-[#1C1917] px-7 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF5EC] transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 sm:w-auto"
-        >
-          + New Order
-        </Link>
+        <div className="flex w-full flex-wrap gap-2.5 sm:w-auto">
+          <Link
+            href="/profile"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-sm border border-charcoal/20 bg-white px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-charcoal transition-colors hover:border-charcoal hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 sm:flex-initial"
+          >
+            Edit Profile
+          </Link>
+          <Link
+            href="/order#order-builder"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-sm bg-[#1C1917] px-7 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF5EC] transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 sm:flex-initial"
+          >
+            + New Order
+          </Link>
+        </div>
       </div>
 
       {notice && (
@@ -279,20 +295,24 @@ export default function CustomerDashboardView({
                   ["approved", "in_production", "balance_pending"].includes(o.status);
                 const showInvoice = o.status === "delivered" || o.balancePaid;
 
+                const advPct = o.advancePct || 75;
+                const balPct = Math.max(0, 100 - advPct);
                 const paidPct = o.totalPrice
-                  ? o.advancePaid && o.balancePaid
+                  ? o.advancePaid && (o.balancePaid || balPct === 0)
                     ? 100
                     : o.advancePaid
-                      ? o.advancePct || 75
+                      ? advPct
                       : 0
                   : 0;
 
                 const actionCue = needsVideoReview
                   ? "Next step: inspect and approve your 360° craft video"
                   : needsBal
-                    ? "Next step: clear final 25% balance for insured dispatch"
+                    ? `Next step: clear final ${balPct}% balance for insured dispatch`
                     : needsAdv
-                      ? "Next step: pay 75% advance to begin studio sculpting"
+                      ? advPct === 100
+                        ? "Next step: complete 100% payment to begin studio crafting"
+                        : `Next step: pay ${advPct}% advance to begin studio sculpting`
                       : null;
 
                 const origin = typeof window !== "undefined" ? window.location.origin : "https://dikor.in";
@@ -349,11 +369,31 @@ export default function CustomerDashboardView({
                         </div>
                       )}
 
-                      {/* Visual Split-Payment Progress */}
+                      {Array.isArray(o.items) && o.items.length > 0 && (
+                        <div className="mt-4 rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-3.5 text-xs">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-charcoal-muted">
+                            Items ({o.items.length})
+                          </p>
+                          <ul className="mt-1.5 space-y-1">
+                            {o.items.map((it, idx) => (
+                              <li key={`${it.id || idx}-${idx}`} className="flex items-start justify-between gap-2 text-charcoal-soft">
+                                <span className="min-w-0 break-words">
+                                  <strong className="text-charcoal">{it.quantity}x</strong> {it.title} ({it.sizeLabel})
+                                </span>
+                                <span className="shrink-0 font-semibold text-charcoal">
+                                  {it.unitPrice > 0 ? inr(it.unitPrice * it.quantity) : "Quote"}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {/* Visual Payment Progress */}
                       {o.totalPrice > 0 ? (
                         <div className="mt-4 rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-4">
                           <div className="flex items-center justify-between text-xs font-semibold text-charcoal">
-                            <span>Split Payment Progress</span>
+                            <span>{balPct === 0 ? "Payment Status" : "Payment Progress"}</span>
                             <span>{paidPct}% Cleared</span>
                           </div>
                           <div
@@ -372,7 +412,7 @@ export default function CustomerDashboardView({
                           <div className="mt-2.5 grid grid-cols-2 gap-3 text-xs">
                             <div className="text-charcoal-soft">
                               <span className="block text-[11px] uppercase tracking-wider text-charcoal-muted">
-                                75% Advance
+                                {balPct === 0 ? "100% Upfront" : `${advPct}% Advance`}
                               </span>
                               <span className={o.advancePaid ? "font-bold text-[#1D4E32]" : "font-semibold text-[#6D5218]"}>
                                 {inr(adv)} ({o.advancePaid ? "Paid" : "Pending"})
@@ -380,10 +420,10 @@ export default function CustomerDashboardView({
                             </div>
                             <div className="text-right text-charcoal-soft">
                               <span className="block text-[11px] uppercase tracking-wider text-charcoal-muted">
-                                25% Balance
+                                {balPct === 0 ? "Remaining Balance" : `${balPct}% Balance`}
                               </span>
-                              <span className={o.balancePaid ? "font-bold text-[#1D4E32]" : "font-semibold text-charcoal"}>
-                                {inr(bal)} ({o.balancePaid ? "Paid" : "After Video Approval"})
+                              <span className={o.balancePaid || balPct === 0 ? "font-bold text-[#1D4E32]" : "font-semibold text-charcoal"}>
+                                {balPct === 0 ? "₹0 (None)" : `${inr(bal)} (${o.balancePaid ? "Paid" : "After Video Approval"})`}
                               </span>
                             </div>
                           </div>
@@ -413,7 +453,11 @@ export default function CustomerDashboardView({
                           onClick={() => handlePay(o, "advance")}
                           className="w-full px-5 py-2.5 text-xs sm:w-auto"
                         >
-                          {busyId === o.id ? "Opening Razorpay..." : `Pay 75% Advance (${inr(adv)})`}
+                          {busyId === o.id
+                            ? "Opening Razorpay..."
+                            : advPct === 100
+                              ? `Pay 100% (${inr(adv)})`
+                              : `Pay ${advPct}% Advance (${inr(adv)})`}
                         </GoldButton>
                       )}
 
@@ -424,7 +468,7 @@ export default function CustomerDashboardView({
                           onClick={() => handlePay(o, "balance")}
                           className="w-full px-5 py-2.5 text-xs sm:w-auto"
                         >
-                          {busyId === o.id ? "Opening Razorpay..." : `Pay 25% Balance (${inr(bal)})`}
+                          {busyId === o.id ? "Opening Razorpay..." : `Pay ${balPct}% Balance (${inr(bal)})`}
                         </GoldButton>
                       )}
 

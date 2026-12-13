@@ -109,7 +109,9 @@ async function runTests() {
     for (const route of [
       "/",
       "/order",
+      "/how-to-order",
       "/how-it-works",
+      "/profile",
       "/gallery",
       "/testimonials",
       "/contact",
@@ -653,6 +655,25 @@ async function runTests() {
       const meAfterOtp = await fetch(`${baseUrl}/api/auth/me`, { headers: { Cookie: otpCookie } });
       const meJson = await meAfterOtp.json();
       assert.equal(meJson.user?.email, otpEmail, "/api/auth/me should return OTP-verified user");
+
+      // Test Customer /api/profile GET & PATCH
+      const profPatch = await fetch(`${baseUrl}/api/profile`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: otpCookie },
+        body: JSON.stringify({
+          name: "OTP Updated Buyer",
+          phone: "9876543210",
+          city: "Chandigarh",
+          pincode: "160001",
+          address: "Sector 17 Plaza",
+        }),
+      });
+      assert.equal(profPatch.status, 200, "Customer PATCH /api/profile should return 200");
+      const profJson = await profPatch.json();
+      assert.equal(profJson.profile?.name, "OTP Updated Buyer");
+      assert.equal(profJson.profile?.city, "Chandigarh");
+      assert.equal(profJson.profile?.pincode, "160001");
+      console.log("PASS: Customer GET/PATCH /api/profile verified");
     }
     console.log("PASS: Email OTP request, 45s cooldown, invalid-attempt rejection, and session verification passed");
 
@@ -686,13 +707,23 @@ async function runTests() {
           title: "QA Display Pedestal",
           category: "Gifting",
           basePrice: 850,
-          advancePct: 75,
+          advancePct: 80,
           sizes: [{ id: "std", label: "Standard", price: 850, popular: true }],
         }),
       });
       assert.equal(createProdRes.status, 201, "Admin POST /api/admin/products should return 201");
       const { product } = await createProdRes.json();
       assert.equal(product.title, "QA Display Pedestal");
+      assert.equal(product.advancePct, 80, "advancePct must persist in PostgreSQL");
+
+      // Verify public /api/products exposes the newly created Gifting product
+      const pubProdRes = await fetch(`${baseUrl}/api/products`);
+      assert.equal(pubProdRes.status, 200, "Public GET /api/products should return 200");
+      const pubProdData = await pubProdRes.json();
+      assert.ok(
+        Array.isArray(pubProdData.products) && pubProdData.products.some((p) => p.id === product.id && p.advancePct === 80),
+        "Public GET /api/products must include live Admin product with persisted advancePct"
+      );
 
       const listAfterRes = await fetch(`${baseUrl}/api/admin/products`, { headers: { Cookie: adminCookie } });
       const listAfter = await listAfterRes.json();
@@ -704,20 +735,65 @@ async function runTests() {
       const patchProdRes = await fetch(`${baseUrl}/api/admin/products`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Cookie: adminCookie },
-        body: JSON.stringify({ id: product.id, basePrice: 950, isActive: false }),
+        body: JSON.stringify({ id: product.id, basePrice: 950, advancePct: 90, isActive: false }),
       });
       assert.equal(patchProdRes.status, 200);
       const patched = await patchProdRes.json();
       assert.equal(patched.product.basePrice, 950);
+      assert.equal(patched.product.advancePct, 90);
       assert.equal(patched.product.isActive, false);
 
-      const delProdRes = await fetch(`${baseUrl}/api/admin/products?id=${encodeURIComponent(product.id)}`, {
+      const delProdRes = await fetch(`${baseUrl}/api/admin/products?id=${encodeURIComponent(product.id)}&permanent=1`, {
         method: "DELETE",
         headers: { Cookie: adminCookie },
       });
       assert.equal(delProdRes.status, 200);
+
+      // Multi-item Cart order creation with custom 85% advance split
+      const cartOrderRes = await fetch(`${baseUrl}/api/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({
+          title: "2 items: QA Dog Miniature + QA Display Pedestal",
+          category: "Dogs",
+          customerName: "Cart QA Buyer",
+          size: "5-inch + Standard",
+          price: 3450,
+          advancePct: 85,
+          items: [
+            {
+              id: "ci_1",
+              productId: "prod_dogs",
+              title: "Custom Dog Miniature",
+              category: "Dogs",
+              sizeLabel: "5-inch",
+              quantity: 1,
+              unitPrice: 2600,
+              advancePct: 75,
+            },
+            {
+              id: "ci_2",
+              productId: "prod_base",
+              title: "Display Base Pedestal",
+              category: "Gifting",
+              sizeLabel: "Standard",
+              quantity: 1,
+              unitPrice: 850,
+              advancePct: 80,
+            },
+          ],
+        }),
+      });
+      assert.equal(cartOrderRes.status, 201, "Multi-item cart order should return 201");
+      const { order: cartOrder } = await cartOrderRes.json();
+      assert.equal(cartOrder.totalPrice, 3450);
+      assert.equal(cartOrder.advancePct, 85);
+      assert.equal(cartOrder.advanceAmount, Math.round(3450 * 0.85));
+      assert.equal(cartOrder.items?.length, 2);
+      await fetch(`${baseUrl}/api/orders/${cartOrder.id}`, { method: "DELETE", headers: { Cookie: adminCookie } });
+      console.log("PASS: Multi-item Cart order with custom 85% advance split verified");
     }
-    console.log("PASS: /api/admin/products GET/POST/PATCH/DELETE CRUD verified");
+    console.log("PASS: /api/admin/products CRUD + public /api/products + permanent delete verified");
 
     // 12. Media auth guard, 75 MB presign, direct upload, purge-photos, and cron cleanup-media
     {

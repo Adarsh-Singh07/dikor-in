@@ -6,7 +6,8 @@ import { SectionHeading } from "@/components/ui";
 import { scrollToId } from "@/components/LenisProvider";
 import FaqAccordion from "@/components/FaqAccordion";
 import DeliveryEstimator from "@/components/DeliveryEstimator";
-import { CATEGORIES, DELIVERY_WINDOW_TEXT } from "@/lib/catalog";
+import { CATEGORIES, DELIVERY_WINDOW_TEXT, inr } from "@/lib/catalog";
+import type { DBProduct } from "@/lib/db";
 import { REVIEWS } from "@/lib/reviews";
 
 /* ---------- Hero: full 100dvh espresso stage so Scene 2 never peeks ---------- */
@@ -76,8 +77,68 @@ function Hero() {
   );
 }
 
-/* ---------- Categories: Dogs, Cats, Gifting only ---------- */
-function CategoryRows() {
+/* ---------- Categories / Live Studio Catalog: Dogs, Cats, Gifting ---------- */
+const FALLBACK_PRODUCT_IDS: Record<string, string> = {
+  Dogs: "prod_dogs",
+  Cats: "prod_cats",
+  Gifting: "prod_gifting",
+};
+
+function CategoryRows({ products }: { products: DBProduct[] | null }) {
+  const items =
+    products && products.length > 0
+      ? products.map((p) => {
+          const pricedSizes = (p.sizes || []).filter(
+            (s) => typeof s.price === "number" && Number.isFinite(s.price) && s.price > 0
+          );
+          const minPrice =
+            pricedSizes.length > 0 ? Math.min(...pricedSizes.map((s) => Number(s.price))) : p.basePrice;
+          const maxPrice =
+            pricedSizes.length > 0 ? Math.max(...pricedSizes.map((s) => Number(s.price))) : p.basePrice;
+          const hasPriced = pricedSizes.length > 0 || p.basePrice > 0;
+          const priceLabel =
+            pricedSizes.length > 0
+              ? minPrice === maxPrice
+                ? inr(minPrice)
+                : `${inr(minPrice)} - ${inr(maxPrice)}`
+              : p.basePrice > 0
+                ? inr(p.basePrice)
+                : "Price confirmed on WhatsApp";
+          const priceSub =
+            pricedSizes.length > 0
+              ? `${pricedSizes.map((s) => `${s.label} ${inr(Number(s.price))}`).join(" · ")}${
+                  p.category === "Dogs" || p.category === "Cats" ? " · Free name & insured delivery" : ""
+                }`
+              : p.basePrice > 0
+                ? p.tagline || "Free personalised name & insured delivery"
+                : p.tagline || "Custom 3D gifts, name pieces & standalone Display Base pedestals";
+
+          return {
+            id: p.id,
+            category: p.category,
+            title: p.title,
+            copy: p.description || p.tagline || "Handcrafted in our Jalandhar PLA studio.",
+            image: p.imageUrl || "/images/decor.webp",
+            priceLabel,
+            priceSub,
+            showBaseNote: p.category === "Dogs" || p.category === "Cats",
+            hasPriced,
+          };
+        })
+      : CATEGORIES.map((c) => ({
+          id: FALLBACK_PRODUCT_IDS[c.key] || c.key.toLowerCase(),
+          category: c.key,
+          title: c.tagline,
+          copy: c.copy,
+          image: c.image,
+          priceLabel: c.priceConfirmed ? `${c.fromPrice} - ₹3,300` : "Price confirmed on WhatsApp",
+          priceSub: c.priceConfirmed
+            ? "5-inch ₹2,600 · 6-inch ₹3,300 · Free name & insured delivery"
+            : "Custom 3D gifts, name pieces & standalone Display Base pedestals",
+          showBaseNote: c.priceConfirmed,
+          hasPriced: c.priceConfirmed,
+        }));
+
   return (
     <section
       id="categories-scene"
@@ -85,54 +146,45 @@ function CategoryRows() {
     >
       <SectionHeading
         title="Sculpted from your photos"
-        sub="Fixed pricing for PLA 3D printed dogs and cats in 5-inch or 6-inch with free personalised name included, plus custom gifting and display bases on WhatsApp."
+        sub="Fixed pricing for PLA 3D printed dogs and cats in 5-inch or 6-inch with free personalised name included, plus custom gifting and display bases."
       />
       <div className="space-y-16 md:space-y-24">
-        {CATEGORIES.map((c, i) => (
+        {items.map((item, i) => (
           <div
-            key={c.key}
+            key={item.id}
             className="grid items-center gap-8 md:grid-cols-2 md:gap-14"
           >
             <div className={`${i % 2 ? "md:order-2" : ""}`}>
-              <div className="overflow-hidden border border-charcoal/10 bg-[#F3ECE1] p-3 sm:p-4">
+              <div className="overflow-hidden rounded-sm border border-charcoal/10 bg-[#F3ECE1] p-3 sm:p-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={c.image}
-                  alt={`${c.key} by DIKOR`}
-                  className="aspect-[4/3] w-full object-contain"
+                  src={item.image}
+                  alt={`${item.title} (${item.category}) by DIKOR`}
+                  width={800}
+                  height={600}
+                  className="aspect-[4/3] w-full bg-[#F3ECE1] object-contain"
                   loading="lazy"
                 />
               </div>
-              {c.priceConfirmed && (
+              {item.showBaseNote && (
                 <p className="mt-2 text-[11px] text-[#57534E]">* Base sold separately under Gifting</p>
               )}
             </div>
             <div className={i % 2 ? "md:order-1" : ""}>
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rosegold-dark">{c.key}</p>
-              <h3 className="mt-2 font-display text-3xl text-charcoal md:text-5xl">{c.tagline}</h3>
-              <p className="mt-3 max-w-md leading-relaxed text-[#57534E]">{c.copy}</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rosegold-dark">
+                {item.category}
+              </p>
+              <h3 className="mt-2 font-display text-3xl text-charcoal md:text-5xl">{item.title}</h3>
+              <p className="mt-3 max-w-md leading-relaxed text-[#57534E]">{item.copy}</p>
               <p className="mt-4">
-                {c.priceConfirmed ? (
-                  <>
-                    <span className="font-display text-2xl text-gold-dark">{c.fromPrice} - ₹3,300</span>
-                    <span className="block text-xs text-[#57534E]">
-                      5-inch ₹2,600 · 6-inch ₹3,300 · Free name &amp; insured delivery
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="font-display text-2xl text-gold-dark">Price confirmed on WhatsApp</span>
-                    <span className="block text-xs text-[#57534E]">
-                      Custom 3D gifts, name pieces &amp; standalone Display Base pedestals
-                    </span>
-                  </>
-                )}
+                <span className="font-display text-2xl text-gold-dark">{item.priceLabel}</span>
+                <span className="mt-0.5 block text-xs text-[#57534E]">{item.priceSub}</span>
               </p>
               <Link
-                href={`/order?category=${encodeURIComponent(c.key)}`}
+                href={`/order?product=${encodeURIComponent(item.id)}`}
                 className="mt-6 inline-flex min-h-[44px] cursor-pointer items-center rounded-sm bg-charcoal px-7 py-3 text-xs font-bold uppercase tracking-[0.14em] text-cream transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
               >
-                {c.cta}
+                Order Now
               </Link>
             </div>
           </div>
@@ -183,12 +235,14 @@ function BestPieces() {
       <div className="grid gap-10 sm:grid-cols-3">
         {BEST_PIECES.map((p) => (
           <div key={p.name}>
-            <div className="overflow-hidden border border-charcoal/10 bg-[#F3ECE1] p-3 sm:p-4">
+            <div className="overflow-hidden rounded-sm border border-charcoal/10 bg-[#F3ECE1] p-3 sm:p-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={p.src}
                 alt={p.alt}
-                className="aspect-square w-full object-contain"
+                width={600}
+                height={600}
+                className="aspect-square w-full bg-[#F3ECE1] object-contain"
                 loading="lazy"
               />
             </div>
@@ -304,7 +358,28 @@ const PRICES = [
   { label: "Gifting (custom gifts & Display Base pedestals)", price: "Confirmed on WhatsApp" },
 ];
 
-function PricesAndFaq() {
+function PricesAndFaq({ products }: { products: DBProduct[] | null }) {
+  const rows =
+    products && products.length > 0
+      ? products.map((p) => {
+          const pricedSizes = (p.sizes || []).filter(
+            (s) => typeof s.price === "number" && Number.isFinite(s.price) && s.price > 0
+          );
+          if (pricedSizes.length > 0) {
+            const min = Math.min(...pricedSizes.map((s) => Number(s.price)));
+            const max = Math.max(...pricedSizes.map((s) => Number(s.price)));
+            return {
+              label: `${p.title} (${pricedSizes.map((s) => s.label).join(" / ")})`,
+              price: min === max ? inr(min) : `${inr(min)} - ${inr(max)}`,
+            };
+          }
+          if (p.basePrice > 0) {
+            return { label: p.title, price: inr(p.basePrice) };
+          }
+          return { label: p.title, price: "Confirmed on WhatsApp" };
+        })
+      : PRICES;
+
   return (
     <section id="faq" className="mx-auto max-w-7xl scroll-mt-24 px-5 py-20 md:px-8 md:py-[7rem]">
       <SectionHeading
@@ -314,7 +389,7 @@ function PricesAndFaq() {
       <div className="grid gap-10 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <dl className="divide-y divide-charcoal/10 border-y border-charcoal/15">
-            {PRICES.map((p) => (
+            {rows.map((p) => (
               <div key={p.label} className="flex items-baseline justify-between gap-4 py-4">
                 <dt className="text-sm font-medium text-charcoal">{p.label}</dt>
                 <dd
@@ -328,7 +403,7 @@ function PricesAndFaq() {
             ))}
           </dl>
           <p className="mt-4 text-xs text-[#57534E]">
-            Split payment: 75% advance to start sculpting, 25% balance after 360° video approval. Ships in insured cushioned packaging.
+            Starting prices in INR with free personalised name included &amp; insured pan-India delivery.
           </p>
         </div>
 
@@ -383,14 +458,33 @@ function StickyBuyBar() {
 }
 
 export default function HomePage() {
+  const [liveProducts, setLiveProducts] = useState<DBProduct[] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/products", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data || !Array.isArray(data.products)) return;
+        const activeOnly = data.products.filter((p: DBProduct) => p && p.isActive !== false);
+        setLiveProducts(activeOnly);
+      })
+      .catch(() => {
+        // Keep SSR fallback categories on network error
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <>
       <Hero />
-      <CategoryRows />
+      <CategoryRows products={liveProducts} />
       <BestPieces />
       <CraftLine />
       <Reviews />
-      <PricesAndFaq />
+      <PricesAndFaq products={liveProducts} />
       <StickyBuyBar />
     </>
   );

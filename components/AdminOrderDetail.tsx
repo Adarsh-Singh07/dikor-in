@@ -350,19 +350,25 @@ export default function AdminOrderDetail({ id }: { id: string }) {
     );
   }
 
+  const advPct = order.advancePct || 75;
+  const balPct = Math.max(0, 100 - advPct);
+
   const origin = typeof window !== "undefined" ? window.location.origin : "https://dikor.in";
   const trackUrl = `${origin}/dashboard/orders/${order.id}?token=${order.trackingToken}`;
 
   // Tailored WhatsApp message based on current order status
   let waMessage = `Hi ${order.customerName}, update on your DIKOR 3D order #${order.id} (${order.title}): Current status is "${STATUS_LABELS[order.status] || order.status}". View live progress: ${trackUrl}`;
   if (!order.advancePaid && order.totalPrice > 0) {
-    waMessage = `Hi ${order.customerName}, your DIKOR order #${order.id} (${order.title}) is queued. Complete the 75% advance (${inr(order.advanceAmount)}) here so we can begin sculpting: ${trackUrl}`;
+    waMessage =
+      balPct === 0
+        ? `Hi ${order.customerName}, your DIKOR order #${order.id} (${order.title}) is queued. Complete payment (${inr(order.advanceAmount)}) here so we can begin crafting: ${trackUrl}`
+        : `Hi ${order.customerName}, your DIKOR order #${order.id} (${order.title}) is queued. Complete the ${advPct}% advance (${inr(order.advanceAmount)}) here so we can begin sculpting: ${trackUrl}`;
   } else if (order.status === "approval_shared") {
     waMessage = `Hi ${order.customerName}, your 360-degree craft proof video for Order #${order.id} (${order.title}) is ready for review. Please inspect & approve here: ${trackUrl}`;
   } else if (order.status === "changes_requested") {
     waMessage = `Hi ${order.customerName}, our studio received your tweak request for Order #${order.id} (${order.title}) and is refining the hand-painted finish now. Track here: ${trackUrl}`;
-  } else if (order.status === "approved" && !order.balancePaid) {
-    waMessage = `Hi ${order.customerName}, thank you for approving Order #${order.id}. Clear the 25% balance (${inr(order.balanceAmount)}) here to dispatch: ${trackUrl}`;
+  } else if (order.status === "approved" && !order.balancePaid && balPct > 0) {
+    waMessage = `Hi ${order.customerName}, thank you for approving Order #${order.id}. Clear the ${balPct}% balance (${inr(order.balanceAmount)}) here to dispatch: ${trackUrl}`;
   } else if (order.status === "shipped") {
     waMessage = `Hi ${order.customerName}, Order #${order.id} (${order.title}) has shipped via ${order.courierPartner || "BlueDart Express"} (AWB: ${order.trackingNumber || "updating"}). Track: ${trackUrl}`;
   }
@@ -466,6 +472,74 @@ export default function AdminOrderDetail({ id }: { id: string }) {
 
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
+          {/* Itemized Order Breakdown (when order.items is present) */}
+          {Array.isArray(order.items) && order.items.length > 0 && (
+            <Reveal>
+              <div className="rounded-sm border border-charcoal/10 bg-white p-5 sm:p-6 md:p-8">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-display text-2xl text-charcoal">
+                    Order Items ({order.items.length})
+                  </h2>
+                  <span className="font-display text-xl text-gold-dark">
+                    {order.totalPrice ? inr(order.totalPrice) : "WhatsApp Quote"}
+                  </span>
+                </div>
+                <div className="space-y-3">
+                  {order.items.map((it, idx) => (
+                    <div
+                      key={`${it.id || idx}-${idx}`}
+                      className="flex flex-col gap-3 rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        {it.imageUrl && (
+                          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-sm border border-charcoal/10 bg-[#F3ECE1] p-1">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={it.imageUrl}
+                              alt={it.title}
+                              width={64}
+                              height={64}
+                              className="h-full w-full bg-[#F3ECE1] object-contain"
+                            />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-rosegold-dark">
+                            {it.category} · Qty {it.quantity} · Adv {it.advancePct || advPct}%
+                          </p>
+                          <p className="break-words font-display text-lg font-bold text-charcoal">
+                            {it.title}
+                          </p>
+                          <p className="text-xs text-charcoal-muted">{it.sizeLabel}</p>
+                          {(it.tagText || it.subjectName) && (
+                            <p className="mt-0.5 text-xs text-charcoal-soft">
+                              Name / Text: <strong>&ldquo;{it.tagText || it.subjectName}&rdquo;</strong>
+                            </p>
+                          )}
+                          {it.notes && (
+                            <p className="mt-0.5 break-words text-xs text-charcoal-muted">
+                              Notes: {it.notes}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-left sm:text-right">
+                        <p className="font-display text-lg font-bold text-charcoal">
+                          {it.unitPrice > 0 ? inr(it.unitPrice * it.quantity) : "WhatsApp Quote"}
+                        </p>
+                        {it.unitPrice > 0 && it.quantity > 1 && (
+                          <p className="text-[11px] text-charcoal-muted">
+                            {inr(it.unitPrice)} each
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </Reveal>
+          )}
+
           {/* Reference Photos & Cleanup */}
           <Reveal>
             <div className="rounded-sm border border-charcoal/10 bg-white p-5 sm:p-6 md:p-8">
@@ -724,8 +798,8 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                     value={advancePaid ? "paid" : "pending"}
                     onChange={(e) => setAdvancePaid(e.target.value === "paid")}
                   >
-                    <option value="pending">Pending (75%)</option>
-                    <option value="paid">Paid (75%)</option>
+                    <option value="pending">Pending ({advancePct || 75}%)</option>
+                    <option value="paid">Paid ({advancePct || 75}%)</option>
                   </select>
                 </Field>
                 <Field label="Balance Status">
@@ -734,8 +808,12 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                     value={balancePaid ? "paid" : "pending"}
                     onChange={(e) => setBalancePaid(e.target.value === "paid")}
                   >
-                    <option value="pending">Pending (25%)</option>
-                    <option value="paid">Paid (25%)</option>
+                    <option value="pending">
+                      Pending ({Math.max(0, 100 - (Number(advancePct) || 75))}%)
+                    </option>
+                    <option value="paid">
+                      Paid ({Math.max(0, 100 - (Number(advancePct) || 75))}%)
+                    </option>
                   </select>
                 </Field>
               </div>
@@ -844,16 +922,30 @@ export default function AdminOrderDetail({ id }: { id: string }) {
             <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
               <h2 className="mb-4 font-display text-2xl text-charcoal">Advance Order Status</h2>
               <div className="flex flex-wrap gap-3">
-                {NEXT.filter((n) => n.from.includes(order.status)).map((n) => (
-                  <GoldButton
-                    key={n.to}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => patch({ status: n.to, note: n.note }, `Order updated to ${n.label}.`)}
-                  >
-                    {n.label}
-                  </GoldButton>
-                ))}
+                {NEXT.filter((n) => n.from.includes(order.status)).map((n) => {
+                  const label =
+                    n.to === "advance_paid"
+                      ? balPct === 0
+                        ? "Mark Payment Paid (100%)"
+                        : `Mark Advance Paid (${advPct}%)`
+                      : n.to === "balance_paid"
+                        ? `Mark Balance Paid (${balPct}%)`
+                        : n.label;
+                  const note =
+                    n.to === "balance_paid" && balPct > 0
+                      ? `Final ${balPct}% balance payment confirmed`
+                      : n.note;
+                  return (
+                    <GoldButton
+                      key={n.to}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => patch({ status: n.to, note }, `Order updated to ${label}.`)}
+                    >
+                      {label}
+                    </GoldButton>
+                  );
+                })}
                 {NEXT.every((n) => !n.from.includes(order.status)) && (
                   <p className="text-sm text-charcoal-muted">
                     {order.status === "delivered"
@@ -901,13 +993,17 @@ export default function AdminOrderDetail({ id }: { id: string }) {
               <OrderTimeline status={order.status} />
               <div className="mt-6 space-y-2 border-t border-charcoal/10 pt-5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-charcoal-muted">75% Advance:</span>
+                  <span className="text-charcoal-muted">
+                    {balPct === 0 ? "100% Payment:" : `${advPct}% Advance:`}
+                  </span>
                   <span className="font-bold">{order.advancePaid ? "Paid" : "Pending"}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-charcoal-muted">25% Balance:</span>
-                  <span className="font-bold">{order.balancePaid ? "Paid" : "Pending"}</span>
-                </div>
+                {balPct > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-charcoal-muted">{balPct}% Balance:</span>
+                    <span className="font-bold">{order.balancePaid ? "Paid" : "Pending"}</span>
+                  </div>
+                )}
               </div>
               <div className="mt-5 border-t border-charcoal/10 pt-4">
                 <a

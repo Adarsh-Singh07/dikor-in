@@ -128,8 +128,8 @@ export const FAQS: Faq[] = [
     a: "No. Miniatures are delivered standalone with a free personalised name in insured cushioned protective packaging. Optional display base pedestals are sold separately under Gifting and quoted on WhatsApp.",
   },
   {
-    q: "How does split payment work?",
-    a: "Sign in to pay 75% advance when placing your order to start sculpting and PLA 3D printing. Once you approve the 360-degree video of the finished piece, clear the remaining 25% balance before dispatch.",
+    q: "How do studio payments work?",
+    a: "Online orders support instant checkout via Razorpay (UPI, cards, netbanking). For custom-sculpted keepsakes where a partial advance option applies at checkout, your studio crafting slot opens upon confirmation and our Terms & Conditions govern balance settlement prior to dispatch.",
   },
   {
     q: "How long does crafting and delivery take?",
@@ -153,11 +153,11 @@ export interface FlowStep {
 }
 
 export const FLOW_STEPS: FlowStep[] = [
-  { n: 1, title: "Upload 4+ clear photos", copy: "Eye-level front, left side, right side, and tail view showing coat markings and posture." },
-  { n: 2, title: "Pick 5\" or 6\" & pay 75%", copy: "Choose fixed 5-inch (₹2,600) or 6-inch (₹3,300) for Dogs & Cats with free personalised name, or confirm Gifting & bases on WhatsApp." },
+  { n: 1, title: "Share 4+ craft angles", copy: "Eye-level front, left side, right side, and tail view showing coat markings and posture." },
+  { n: 2, title: "Select product & size", copy: "Pick your dog/cat scale or custom gifting piece and configure your free personalised name." },
   { n: 3, title: "Sculpt, PLA print & paint", copy: "3D sculpted and PLA 3D printed layer by layer, then hand-painted in our Jalandhar studio.", eta: "8 days to dispatch" },
   { n: 4, title: "Approve 360° video", copy: "Inspect every angle on video and request tweaks free of charge until it feels right." },
-  { n: 5, title: "Insured courier to your door", copy: "Clear the 25% balance and track your insured cushioned parcel across India.", eta: "11-17 days total" },
+  { n: 5, title: "Insured courier to your door", copy: "Ships from Jalandhar (144001) in insured cushioned packaging across India.", eta: "11-17 days total" },
 ];
 
 export function catalogKeyToStoreCategory(key: string): string {
@@ -187,9 +187,10 @@ export function priceFor(categoryKey: string, sizeId?: string): number | null {
 
 export const inr = (n: number) => "₹" + (n || 0).toLocaleString("en-IN");
 
-export function splitFor(total: number) {
-  const advance = Math.round((total * ADVANCE_PCT) / 100);
-  return { advance, balance: total - advance };
+export function splitFor(total: number, pct = ADVANCE_PCT) {
+  const safePct = Math.min(100, Math.max(10, Math.round(Number(pct) || ADVANCE_PCT)));
+  const advance = Math.round((total * safePct) / 100);
+  return { advance, balance: Math.max(0, total - advance), advancePct: safePct };
 }
 
 export function whatsappOrderLink(summary: string) {

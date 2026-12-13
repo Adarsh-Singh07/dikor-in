@@ -1,5 +1,6 @@
 import { query } from "./pg";
 import { hashPassword } from "./crypto-auth";
+import type { OrderItem } from "./types";
 
 export type Role = "customer" | "admin";
 export type Category = "Dogs" | "Cats" | "Gifting" | "Humans" | "Pets" | "Kids" | "Decor";
@@ -23,6 +24,9 @@ export interface DBUser {
   name: string;
   email: string | null;
   phone: string | null;
+  city?: string;
+  pincode?: string;
+  address?: string;
   password?: string;
   role: Role;
   createdAt: string;
@@ -114,6 +118,7 @@ export interface DBOrder {
   revisionCount: number;
   trackingNumber: string | null;
   courierPartner: string | null;
+  items?: OrderItem[];
   events: DBOrderEvent[];
   createdAt: string;
   updatedAt: string;
@@ -259,7 +264,7 @@ export const dikorDB = {
       : `WHERE active = true AND LOWER(COALESCE(category, '')) <> 'kids'`;
 
     const res = await query(
-      `SELECT id, slug, name, category, tagline, description, image, price, sizes, photo_hint, active
+      `SELECT id, slug, name, category, tagline, description, image, price, advance_pct, sizes, photo_hint, active
        FROM products
        ${whereClause}
        ORDER BY sort ASC, created_at ASC`
@@ -296,16 +301,17 @@ export const dikorDB = {
       .replace(/^-+|-+$/g, "");
     const slug = input.slug?.trim() || `${baseSlug || "item"}-${Date.now().toString(36)}`;
     const basePrice = Number.isFinite(Number(input.basePrice)) ? Math.max(0, Math.round(Number(input.basePrice))) : 0;
-    const advancePct = Number.isFinite(Number(input.advancePct)) ? Math.round(Number(input.advancePct)) : 75;
+    const rawAdv = Number(input.advancePct);
+    const advancePct = Number.isFinite(rawAdv) ? Math.min(100, Math.max(10, Math.round(rawAdv))) : 75;
     const sizes = Array.isArray(input.sizes) ? input.sizes : [];
     const imageUrl = input.imageUrl?.trim() || "/images/decor.webp";
     const isActive = input.isActive !== false;
     const sort = Number.isFinite(Number(input.sort)) ? Math.round(Number(input.sort)) : 50;
 
     const res = await query(
-      `INSERT INTO products (id, slug, name, category, tagline, description, image, price, sizes, photo_hint, active, sort, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, NOW())
-       RETURNING id, slug, name, category, tagline, description, image, price, sizes, photo_hint, active`,
+      `INSERT INTO products (id, slug, name, category, tagline, description, image, price, advance_pct, sizes, photo_hint, active, sort, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, NOW())
+       RETURNING id, slug, name, category, tagline, description, image, price, advance_pct, sizes, photo_hint, active`,
       [
         id,
         slug,
@@ -315,6 +321,7 @@ export const dikorDB = {
         input.description?.trim() || "",
         imageUrl,
         basePrice,
+        advancePct,
         JSON.stringify(sizes),
         input.photoHint?.trim() || "",
         isActive,
@@ -324,7 +331,6 @@ export const dikorDB = {
 
     if (res && res.rows.length > 0) {
       const mapped = mapRowToProduct(res.rows[0]);
-      mapped.advancePct = advancePct;
       localCache.products.set(mapped.id, mapped);
       return mapped;
     }
@@ -376,6 +382,10 @@ export const dikorDB = {
       sets.push(`price = $${idx++}`);
       vals.push(patch.basePrice);
     }
+    if (patch.advancePct !== undefined) {
+      sets.push(`advance_pct = $${idx++}`);
+      vals.push(Math.min(100, Math.max(10, Math.round(Number(patch.advancePct) || 75))));
+    }
     if (patch.sizes !== undefined) {
       sets.push(`sizes = $${idx++}::jsonb`);
       vals.push(JSON.stringify(patch.sizes));
@@ -397,7 +407,13 @@ export const dikorDB = {
     return Boolean(p || sets.length === 0);
   },
 
-  async deleteProduct(id: string): Promise<boolean> {
+  async deleteProduct(id: string, permanent = false): Promise<boolean> {
+    if (permanent) {
+      const res = await query(`DELETE FROM products WHERE id = $1`, [id]);
+      const existed = localCache.products.delete(id);
+      if (res && res.rowCount !== null) return res.rowCount > 0 || existed;
+      return existed;
+    }
     const res = await query(`UPDATE products SET active = false WHERE id = $1`, [id]);
     const cached = localCache.products.get(id);
     if (cached) cached.isActive = false;
@@ -411,7 +427,7 @@ export const dikorDB = {
   async findUserByEmail(email: string): Promise<DBUser | null> {
     const clean = email.trim().toLowerCase();
     const res = await query(
-      `SELECT id, name, email, phone, role, password_hash, created_at
+      `SELECT id, name, email, phone, city, pincode, address, role, password_hash, created_at
        FROM users
        WHERE email ILIKE $1
        LIMIT 1`,
@@ -432,7 +448,7 @@ export const dikorDB = {
     if (!clean) return null;
     const last10 = clean.length >= 10 ? clean.slice(-10) : clean;
     const res = await query(
-      `SELECT id, name, email, phone, role, password_hash, created_at
+      `SELECT id, name, email, phone, city, pincode, address, role, password_hash, created_at
        FROM users
        WHERE phone = $1
           OR RIGHT(REGEXP_REPLACE(COALESCE(phone, ''), '[^0-9]', '', 'g'), 10) = $2
@@ -454,7 +470,7 @@ export const dikorDB = {
 
   async getUser(id: string): Promise<DBUser | null> {
     const res = await query(
-      `SELECT id, name, email, phone, role, password_hash, created_at
+      `SELECT id, name, email, phone, city, pincode, address, role, password_hash, created_at
        FROM users
        WHERE id = $1
        LIMIT 1`,
@@ -467,6 +483,69 @@ export const dikorDB = {
       if (u.id === id) return u;
     }
     return null;
+  },
+
+  async updateUser(
+    id: string,
+    patch: {
+      name?: string;
+      phone?: string | null;
+      city?: string;
+      pincode?: string;
+      address?: string;
+      email?: string;
+      password?: string;
+    }
+  ): Promise<DBUser | null> {
+    const sets: string[] = [];
+    const vals: any[] = [];
+    let idx = 1;
+
+    if (patch.name !== undefined) {
+      sets.push(`name = $${idx++}`);
+      vals.push(patch.name.trim());
+    }
+    if (patch.phone !== undefined) {
+      sets.push(`phone = $${idx++}`);
+      vals.push(patch.phone ? patch.phone.trim() : null);
+    }
+    if (patch.city !== undefined) {
+      sets.push(`city = $${idx++}`);
+      vals.push(patch.city.trim());
+    }
+    if (patch.pincode !== undefined) {
+      sets.push(`pincode = $${idx++}`);
+      vals.push(patch.pincode.trim());
+    }
+    if (patch.address !== undefined) {
+      sets.push(`address = $${idx++}`);
+      vals.push(patch.address.trim());
+    }
+    if (patch.email !== undefined) {
+      sets.push(`email = $${idx++}`);
+      vals.push(patch.email.trim().toLowerCase());
+    }
+    if (patch.password !== undefined) {
+      sets.push(`password_hash = $${idx++}`);
+      vals.push(patch.password);
+    }
+
+    const cached = localCache.users.get(id);
+    if (cached) Object.assign(cached, patch);
+
+    if (sets.length > 0) {
+      vals.push(id);
+      const res = await query(
+        `UPDATE users SET ${sets.join(", ")} WHERE id = $${idx}
+         RETURNING id, name, email, phone, city, pincode, address, role, password_hash, created_at`,
+        vals
+      );
+      if (res && res.rows.length > 0) {
+        return mapRowToUser(res.rows[0]);
+      }
+    }
+
+    return this.getUser(id);
   },
 
   async createUser(
@@ -782,6 +861,7 @@ export const dikorDB = {
     totalPrice?: number;
     advancePct?: number;
     city?: string;
+    items?: OrderItem[];
   }): Promise<DBOrder> {
     const timestamp = Date.now().toString().slice(-4);
     const orderId = `DKR-${new Date().getFullYear()}-${timestamp}${Math.floor(Math.random() * 90 + 10)}`;
@@ -800,12 +880,13 @@ export const dikorDB = {
         ? Math.round(data.timelineDays)
         : DEFAULT_TIMELINE_DAYS;
     const photoKeys = Array.isArray(data.photoKeys) ? data.photoKeys : [];
+    const cleanItems = Array.isArray(data.items) ? data.items : [];
     const now = new Date().toISOString();
 
     const initialEvent: DBOrderEvent = {
       at: now,
       status: "photos_received",
-      note: `Order ${orderId} initiated (${data.source || "web"}). Reference photos registered.`,
+      note: `Order ${orderId} initiated (${data.source || "web"}).`,
       by: data.customerName,
     };
 
@@ -815,10 +896,10 @@ export const dikorDB = {
         pincode, address, phone, source, status, price, advance_pct, timeline_days,
         demo_video, demo_note, revision_count, production_stage, advance_paid, balance_paid,
         courier, tracking_id, invoice_no, events, tracking_token, customer_name, customer_email,
-        subject_name, tag_text, created_at, updated_at
+        subject_name, tag_text, items, created_at, updated_at
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-        $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, NOW(), NOW()
+        $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34::jsonb, NOW(), NOW()
       ) RETURNING *`,
       [
         orderId,
@@ -854,6 +935,7 @@ export const dikorDB = {
         data.customerEmail || null,
         data.subjectName || "",
         data.tagText || "",
+        JSON.stringify(cleanItems),
       ]
     );
 
@@ -898,6 +980,7 @@ export const dikorDB = {
       revisionCount: 0,
       trackingNumber: null,
       courierPartner: "BlueDart Express",
+      items: cleanItems,
       events: [initialEvent],
       createdAt: now,
       updatedAt: now,
@@ -1310,6 +1393,9 @@ function mapRowToProduct(r: Record<string, any>): DBProduct {
     ];
   }
 
+  const rawAdv = Number(r.advance_pct);
+  const advancePct = Number.isFinite(rawAdv) && rawAdv >= 10 && rawAdv <= 100 ? Math.round(rawAdv) : 75;
+
   return {
     id: r.id,
     title: r.name || r.title || "Custom 3D Miniature",
@@ -1318,7 +1404,7 @@ function mapRowToProduct(r: Record<string, any>): DBProduct {
     description: r.description || "",
     imageUrl: r.image || "/images/cat-figurine-card.jpg",
     basePrice,
-    advancePct: 75,
+    advancePct,
     isActive: r.active !== false,
     sizes: parsedSizes,
     craftingDays: 8,
@@ -1342,6 +1428,14 @@ function mapRowToOrder(r: Record<string, any>): DBOrder {
     else if (Array.isArray(r.events)) parsedEvents = r.events;
   } catch {
     parsedEvents = [];
+  }
+
+  let parsedItems: OrderItem[] = [];
+  try {
+    if (typeof r.items === "string") parsedItems = JSON.parse(r.items);
+    else if (Array.isArray(r.items)) parsedItems = r.items;
+  } catch {
+    parsedItems = [];
   }
 
   return {
@@ -1381,6 +1475,7 @@ function mapRowToOrder(r: Record<string, any>): DBOrder {
     revisionCount: Number(r.revision_count) || 0,
     trackingNumber: r.tracking_id || null,
     courierPartner: r.courier || "BlueDart Express",
+    items: parsedItems,
     events: parsedEvents,
     createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),
     updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : new Date().toISOString(),
@@ -1393,6 +1488,9 @@ function mapRowToUser(r: Record<string, any>): DBUser {
     name: r.name || "Customer",
     email: r.email || null,
     phone: r.phone || null,
+    city: r.city || "",
+    pincode: r.pincode || "",
+    address: r.address || "",
     password: r.password_hash || r.password || "",
     role: (r.role as Role) || "customer",
     createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString(),

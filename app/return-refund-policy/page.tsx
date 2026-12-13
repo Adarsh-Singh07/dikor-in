@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { SectionHeading } from "@/components/ui";
 import { whatsappOrderLink } from "@/lib/catalog";
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
     "Return, Cancellation & Refund Policy for DIKOR (A Brand of Qanimo): custom PLA miniature rules, 360-degree pre-dispatch video approval, and 48h transit damage replacement.",
 };
 
-const SECTIONS = [
+const SECTIONS: { title: string; body: ReactNode[] }[] = [
   {
     title: "1. Custom Made-to-Order Policy (Non-Returnable)",
     body: [
@@ -20,22 +21,39 @@ const SECTIONS = [
     title: "2. 360-Degree Pre-Dispatch Video Approval Guarantee",
     body: [
       "Nothing leaves our Jalandhar studio without your sign-off. After crafting (approx. 8 days), we upload a 360-degree proof video to your DIKOR order dashboard.",
-      "You inspect the fur markings, facial likeness, posture, and free personalised name before clearing the 25% final balance. If something looks off, you can request paint or detail tweaks free of charge until you approve it for dispatch.",
+      "You inspect the fur markings, facial likeness, posture, and free personalised name before clearing any remaining balance (where applicable). If something looks off, you can request paint or detail tweaks free of charge until you approve it for dispatch.",
     ],
   },
   {
-    title: "3. Order Cancellation & Refund Rules",
+    title: "3. Order Cancellation, Payment & Refund Rules",
     body: [
-      "Before Sculpting Begins: If you cancel before our artists begin 3D sculpting, your 75% advance is eligible for a 100% refund.",
+      "Checkout Payment Terms: Partial advance payments (such as 75% advance upfront with the remaining balance settled after 360-degree video approval) apply only to select bespoke crafted products; for applicable products, customers can choose between the product's minimum advance (70%-100%) and full 100% payment at checkout, while other items may require full payment upfront.",
+      "Before Sculpting Begins: If you cancel before our artists begin 3D sculpting, your upfront or advance payment is eligible for a 100% refund.",
       "During Crafting: Once 3D sculpting, PLA printing, or hand-painting has started, cancellation refunds are calculated based on the studio stage completed and material/artist hours already invested.",
-      "Custom Gifting & Display Base Orders: Quoted and confirmed with you on WhatsApp prior to any payment.",
+      <>
+        Custom Gifting &amp; Display Base Orders: Quoted on WhatsApp or confirmed directly at checkout prior to crafting. See{" "}
+        <Link href="/how-to-order" className="font-semibold text-rosegold-dark underline">
+          How to Order
+        </Link>{" "}
+        for full step-by-step guidance.
+      </>,
     ],
   },
   {
     title: "4. 48-Hour Unboxing Transit Damage Replacement",
     body: [
       "All keepsakes ship in insured cushioned packaging (display base sold separately under Gifting). In the rare event your parcel arrives damaged in transit, DIKOR provides a free studio repair or full replacement.",
-      "To claim a transit damage replacement, please record a continuous, unedited unboxing video showing the sealed shipping label and damaged item, and share it with your Order ID within 48 hours of delivery via WhatsApp (+91 98780 70123) or email at orders@dikor.in (support: dikorgifts@gmail.com).",
+      <>
+        To claim a transit damage replacement, please record a continuous, unedited unboxing video showing the sealed shipping label and damaged item, and share it with your Order ID within 48 hours of delivery via WhatsApp (+91 98780 70123) or email at{" "}
+        <a href="mailto:orders@dikor.in" className="font-semibold text-charcoal underline">
+          orders@dikor.in
+        </a>{" "}
+        (support:{" "}
+        <a href="mailto:dikorgifts@gmail.com" className="font-semibold text-charcoal underline">
+          dikorgifts@gmail.com
+        </a>
+        ).
+      </>,
     ],
   },
   {
@@ -79,6 +97,9 @@ export default function ReturnRefundPolicyPage() {
           >
             WhatsApp Support
           </a>
+          <Link href="/how-to-order" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
+            How to Order
+          </Link>
           <Link href="/terms-and-conditions" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
             Terms &amp; Conditions
           </Link>

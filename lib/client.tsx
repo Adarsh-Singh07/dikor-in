@@ -7,6 +7,10 @@ export interface Me {
   id: string;
   name: string;
   email: string;
+  phone?: string | null;
+  city?: string;
+  pincode?: string;
+  address?: string;
   role: "customer" | "admin";
 }
 
@@ -26,7 +30,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => setMe(null))
       .finally(() => setLoading(false));
   };
-  useEffect(refresh, []);
+  useEffect(() => {
+    // Recover implicit #access_token= fragments if Supabase OAuth landed directly on a page
+    if (typeof window !== "undefined" && window.location.hash.includes("access_token=")) {
+      const params = new URLSearchParams(window.location.hash.slice(1));
+      const accessToken = params.get("access_token");
+      if (accessToken) {
+        fetch("/auth/callback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ access_token: accessToken }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then(() => {
+            window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+          })
+          .catch(() => {})
+          .finally(refresh);
+        return;
+      }
+    }
+    refresh();
+  }, []);
   return <AuthCtx.Provider value={{ me, loading, refresh }}>{children}</AuthCtx.Provider>;
 }
 

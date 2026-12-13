@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -10,9 +10,11 @@ import {
   FileText,
   Layers,
   MessageCircle,
+  Minus,
   Plus,
   Ruler,
   ShieldCheck,
+  ShoppingBag,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -21,26 +23,20 @@ import { supabase } from "@/lib/supabase";
 import { prefetchRazorpayCheckout, startRazorpayCheckout } from "@/lib/razorpay-client";
 import RazorpayCheckoutButton from "@/components/RazorpayCheckoutButton";
 import { GoldButton, GhostButton, Field, inputCls } from "@/components/ui";
-import {
-  CATEGORIES,
-  DELIVERY_WINDOW_TEXT,
-  PRODUCT_SIZES,
-  inr,
-  splitFor,
-  priceFor,
-  whatsappOrderLink,
-  catalogKeyToStoreCategory,
-} from "@/lib/catalog";
+import { DELIVERY_WINDOW_TEXT, inr, whatsappOrderLink } from "@/lib/catalog";
 import { estimateDeliveryByPincode } from "@/lib/pincode";
 import {
   clearDraft,
   createEmptyDraftPhotos,
   loadDraft,
   saveDraft,
+  type DraftCartItem,
   type DraftPhotoItem,
   type DraftPhotos,
   type RequiredAngleKey,
 } from "@/lib/draft-store";
+import type { DBProduct, DBProductSize } from "@/lib/db";
+import type { OrderItem } from "@/lib/types";
 
 export interface BuilderSummary {
   category: string;
@@ -48,8 +44,179 @@ export interface BuilderSummary {
   price: string;
 }
 
+type OrderCategory = "Dogs" | "Cats" | "Gifting";
+type CategoryFilterTab = "All" | OrderCategory;
+
+interface ConfirmedOrderInfo {
+  id: string;
+  trackingToken: string;
+  title: string;
+  totalPrice: number;
+  advancePct: number;
+  payNow: number;
+  requiresPhotos: boolean;
+  photoCount: number;
+  waSummaryText: string;
+}
+
 const MAX_UPLOAD_BYTES = 75 * 1024 * 1024; // 75 MB
 const BUILDER_FLAGS_KEY = "dikor_order_builder_flags_v1";
+
+const CATEGORY_TABS: CategoryFilterTab[] = ["All", "Dogs", "Cats", "Gifting"];
+
+const FALLBACK_PRODUCTS: DBProduct[] = [
+  {
+    id: "prod_dogs",
+    title: "Custom Dog Miniature",
+    category: "Dogs",
+    tagline: "PLA 3D print + hand-painted, free name included",
+    description:
+      "Hand-painted dog keepsake crafted from 4 clear phone photos. Base sold separately under Gifting.",
+    imageUrl: "/images/hero-dog.webp",
+    basePrice: 2600,
+    advancePct: 75,
+    isActive: true,
+    sizes: [
+      { id: "dog-5", label: "5-inch · Custom Dog Miniature", price: 2600, popular: true },
+      { id: "dog-6", label: "6-inch · Collector Dog Miniature", price: 3300 },
+    ],
+    craftingDays: 8,
+    shippingDays: 6,
+  },
+  {
+    id: "prod_cats",
+    title: "Custom Cat Miniature",
+    category: "Cats",
+    tagline: "PLA 3D print + hand-painted, free name included",
+    description:
+      "Lifelike feline keepsake sculpted to match coat patterns and ear tilt. Base sold separately under Gifting.",
+    imageUrl: "/images/cat-figurine-card.jpg",
+    basePrice: 2600,
+    advancePct: 75,
+    isActive: true,
+    sizes: [
+      { id: "cat-5", label: "5-inch · Custom Cat Miniature", price: 2600, popular: true },
+      { id: "cat-6", label: "6-inch · Collector Cat Miniature", price: 3300 },
+    ],
+    craftingDays: 8,
+    shippingDays: 6,
+  },
+  {
+    id: "prod_gifting",
+    title: "Custom Gifting",
+    category: "Gifting",
+    tagline: "Personalised 3D gifts quoted on WhatsApp",
+    description: "Custom sculptural gifts, personalised 3D name pieces, and keepsake trays.",
+    imageUrl: "/images/decor.webp",
+    basePrice: 0,
+    advancePct: 75,
+    isActive: true,
+    sizes: [],
+    craftingDays: 8,
+    shippingDays: 6,
+  },
+  {
+    id: "prod_base",
+    title: "Display Base Pedestal (Add-on)",
+    category: "Gifting",
+    tagline: "Optional standalone pedestal for pet miniatures, quoted on WhatsApp",
+    description: "Standalone display base pedestal sized for 5-inch or 6-inch DIKOR miniatures.",
+    imageUrl: "/images/hero-dog.webp",
+    basePrice: 0,
+    advancePct: 75,
+    isActive: true,
+    sizes: [],
+    craftingDays: 8,
+    shippingDays: 6,
+  },
+];
+
+function normalizeOrderCategory(raw: string): OrderCategory {
+  const lower = (raw || "").trim().toLowerCase();
+  if (lower === "dogs" || lower === "dog") return "Dogs";
+  if (lower === "cats" || lower === "cat") return "Cats";
+  return "Gifting";
+}
+
+function normalizeProduct(raw: DBProduct): DBProduct {
+  const cat = normalizeOrderCategory(raw.category);
+  const fallbackImg =
+    cat === "Dogs"
+      ? "/images/hero-dog.webp"
+      : cat === "Cats"
+        ? "/images/cat-figurine-card.jpg"
+        : "/images/decor.webp";
+  const rawAdv = Number(raw.advancePct);
+  return {
+    ...raw,
+    category: cat,
+    tagline: raw.tagline || "",
+    description: raw.description || "",
+    imageUrl: raw.imageUrl || fallbackImg,
+    basePrice: Math.max(0, Math.round(Number(raw.basePrice) || 0)),
+    advancePct: Number.isFinite(rawAdv) && rawAdv >= 10 && rawAdv <= 100 ? Math.round(rawAdv) : 75,
+    isActive: raw.isActive !== false,
+    sizes: Array.isArray(raw.sizes) ? raw.sizes : [],
+    craftingDays: Number(raw.craftingDays) || 8,
+    shippingDays: Number(raw.shippingDays) || 6,
+  };
+}
+
+function resolveSizePrice(product: DBProduct, size: DBProductSize | null): number {
+  if (size && typeof size.price === "number" && size.price > 0) {
+    return Math.round(size.price);
+  }
+  if (product.basePrice > 0) {
+    return Math.round(product.basePrice);
+  }
+  return 0;
+}
+
+function getDefaultSizeForProduct(product: DBProduct): DBProductSize | null {
+  const sizes = Array.isArray(product.sizes) ? product.sizes : [];
+  if (sizes.length === 0) return null;
+  return sizes.find((s) => s.popular) || sizes[0];
+}
+
+function getProductCardPriceSummary(product: DBProduct): {
+  priced: boolean;
+  priceText: string;
+  sizeMeta: string;
+} {
+  const sizes = Array.isArray(product.sizes) ? product.sizes : [];
+  const pricedValues = sizes
+    .map((s) => (typeof s.price === "number" && s.price > 0 ? Math.round(s.price) : 0))
+    .filter((p) => p > 0);
+
+  if (pricedValues.length > 0) {
+    const min = Math.min(...pricedValues);
+    const max = Math.max(...pricedValues);
+    return {
+      priced: true,
+      priceText: min === max ? inr(min) : `${inr(min)} - ${inr(max)}`,
+      sizeMeta: `${sizes.length} ${sizes.length === 1 ? "size" : "sizes"}`,
+    };
+  }
+
+  if (product.basePrice > 0) {
+    return {
+      priced: true,
+      priceText: inr(Math.round(product.basePrice)),
+      sizeMeta: sizes.length > 0 ? `${sizes.length} ${sizes.length === 1 ? "size" : "sizes"}` : "Fixed price",
+    };
+  }
+
+  return {
+    priced: false,
+    priceText: "Quote on WhatsApp",
+    sizeMeta:
+      sizes.length > 0 ? `${sizes.length} custom ${sizes.length === 1 ? "option" : "options"}` : "Custom quote",
+  };
+}
+
+function makeCartItemId(): string {
+  return `ci_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
 
 function GoogleGlyph() {
   return (
@@ -110,12 +277,18 @@ function InlineAuthPanel({
   return (
     <div className="space-y-3">
       {otpError && (
-        <p role="alert" className="border-l-2 border-red-700 bg-red-50 px-3 py-2 text-xs text-red-900">
+        <p
+          role="alert"
+          className="rounded-sm border-l-2 border-[#7D2B33] bg-[#FAEEEE] px-3 py-2 text-xs text-[#7D2B33]"
+        >
           {otpError}
         </p>
       )}
       {otpMessage && (
-        <p role="status" className="border-l-2 border-emerald-700 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+        <p
+          role="status"
+          className="rounded-sm border-l-2 border-[#1D4E32] bg-[#EFF5F0] px-3 py-2 text-xs text-[#1D4E32]"
+        >
           {otpMessage}
         </p>
       )}
@@ -177,7 +350,7 @@ function InlineAuthPanel({
             placeholder="Enter 6-digit OTP"
             className="min-h-[44px] w-full min-w-0 rounded-sm border border-[#1C1917]/20 bg-white px-3.5 text-sm tracking-widest text-[#1C1917] placeholder:text-[#57534E]/75 focus:border-[#1C1917] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
           />
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
             <button
               type="button"
               disabled={otpBusy || googleBusy}
@@ -190,7 +363,7 @@ function InlineAuthPanel({
               type="button"
               disabled={otpBusy || googleBusy}
               onClick={onResetOtp}
-              className="min-h-[44px] cursor-pointer px-3 text-xs font-semibold text-[#57534E] underline hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+              className="min-h-[44px] cursor-pointer rounded-sm border border-[#1C1917]/15 bg-white px-3 text-xs font-semibold text-[#57534E] underline hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
             >
               Change email
             </button>
@@ -234,11 +407,11 @@ const REQUIRED_SLOTS: {
 ];
 
 const STEP_META = [
-  { label: "Category", Icon: Layers },
-  { label: "Scale", Icon: Ruler },
+  { label: "Product", Icon: Layers },
+  { label: "Customise", Icon: Ruler },
   { label: "Photos", Icon: Camera },
   { label: "Details", Icon: FileText },
-  { label: "Confirm", Icon: ShieldCheck },
+  { label: "Checkout", Icon: ShieldCheck },
 ];
 
 function blobToDataUrl(blob: Blob): Promise<string> {
@@ -469,21 +642,21 @@ function AngleSlotCard({
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="flex h-full flex-col justify-between border border-charcoal/15 bg-cream/40 p-4">
+    <div className="flex h-full flex-col justify-between rounded-sm border border-[#1C1917]/15 bg-[#FAF7F2]/60 p-4">
       <div>
         <div className="flex items-start justify-between gap-2">
-          <p className="text-sm font-bold text-charcoal">{title}</p>
+          <p className="text-sm font-bold text-[#1C1917]">{title}</p>
           <span
-            className={`shrink-0 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+            className={`shrink-0 rounded-sm border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
               item
-                ? "bg-emerald-50 text-emerald-800 border border-emerald-700/20"
-                : "bg-blush text-rosegold-dark border border-rosegold/25"
+                ? "border-[#1D4E32]/30 bg-[#EFF5F0] text-[#1D4E32]"
+                : "border-[#B76E79]/35 bg-[#F7E8E4] text-[#934F5B]"
             }`}
           >
             {item ? "Added" : badge}
           </span>
         </div>
-        <p className="mt-1 text-xs leading-relaxed text-charcoal-muted">{subtitle}</p>
+        <p className="mt-1 text-xs leading-relaxed text-[#57534E]">{subtitle}</p>
       </div>
 
       <div className="mt-3">
@@ -494,6 +667,8 @@ function AngleSlotCard({
               <img
                 src={item.url}
                 alt={title}
+                width={400}
+                height={300}
                 className="h-full w-full object-contain"
               />
             </div>
@@ -504,16 +679,16 @@ function AngleSlotCard({
                 onClick={() => inputRef.current?.click()}
                 className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-sm border border-[#1C1917]/20 bg-white px-3 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Upload className="h-3.5 w-3.5" aria-hidden />
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 Replace
               </button>
               <button
                 type="button"
                 disabled={uploading}
                 onClick={onRemove}
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-sm border border-red-200 bg-white px-3 text-xs font-semibold text-red-700 transition hover:border-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-3 text-xs font-semibold text-[#7D2B33] transition hover:border-[#7D2B33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 Remove
               </button>
             </div>
@@ -525,11 +700,11 @@ function AngleSlotCard({
             onClick={() => inputRef.current?.click()}
             className="flex min-h-[124px] w-full cursor-pointer flex-col items-center justify-center rounded-sm border-2 border-dashed border-[#9E7B34]/60 bg-white/85 p-4 text-center transition hover:border-[#B76E79] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Camera className="h-6 w-6 text-charcoal-muted" aria-hidden />
-            <span className="mt-2 text-xs font-bold uppercase tracking-wider text-charcoal">
+            <Camera className="h-6 w-6 text-[#57534E]" aria-hidden="true" />
+            <span className="mt-2 text-xs font-bold uppercase tracking-wider text-[#1C1917]">
               {uploading ? "Uploading photo..." : "Tap to upload photo"}
             </span>
-            <span className="mt-0.5 text-[11px] text-charcoal-muted">JPG, PNG, WebP up to 75 MB</span>
+            <span className="mt-0.5 text-[11px] text-[#57534E]">JPG, PNG, WebP up to 75 MB</span>
           </button>
         )}
 
@@ -562,27 +737,45 @@ export default function OrderBuilder({
   const [hydrated, setHydrated] = useState(false);
   const [restoredFromDraft, setRestoredFromDraft] = useState(false);
 
+  // Live Admin Catalog state
+  const [products, setProducts] = useState<DBProduct[]>(FALLBACK_PRODUCTS);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState("");
+  const [categoryTab, setCategoryTab] = useState<CategoryFilterTab>("All");
+
   const [step, setStep] = useState(1);
-  const [category, setCategory] = useState<"Dogs" | "Cats" | "Gifting">("Dogs");
+  const [category, setCategory] = useState<OrderCategory>("Dogs");
+  const [productId, setProductId] = useState("prod_dogs");
   const [sizeId, setSizeId] = useState("dog-5");
+  const [quantity, setQuantity] = useState(1);
+  const [cartItems, setCartItems] = useState<DraftCartItem[]>([]);
+  const [composerEngaged, setComposerEngaged] = useState(false);
+  const [highlightCart, setHighlightCart] = useState(false);
+  const [cartNotice, setCartNotice] = useState("");
+
+  const [customerAdvancePct, setCustomerAdvancePct] = useState(75);
+  const [advanceTouched, setAdvanceTouched] = useState(false);
+
   const [photos, setPhotos] = useState<DraftPhotos>(() => createEmptyDraftPhotos());
   const [uploadingSlots, setUploadingSlots] = useState<Record<string, boolean>>({});
   const [skipPhotosForNow, setSkipPhotosForNow] = useState(false);
   const [whatsappGuestMode, setWhatsappGuestMode] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsError, setTermsError] = useState("");
+
   const [name, setName] = useState("");
   const [tagText, setTagText] = useState("");
-  const [ownerName, setOwnerName] = useState(me?.name || "");
+  const [ownerName, setOwnerName] = useState("");
   const [ownerPhone, setOwnerPhone] = useState("");
-  const [ownerEmail, setOwnerEmail] = useState(me?.email || "");
+  const [ownerEmail, setOwnerEmail] = useState("");
   const [city, setCity] = useState("");
   const [pincode, setPincode] = useState("");
   const [notes, setNotes] = useState("");
+
   const [busy, setBusy] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [error, setError] = useState("");
-  const [orderConfirmed, setOrderConfirmed] = useState<{ id: string; trackingToken: string } | null>(null);
+  const [orderConfirmed, setOrderConfirmed] = useState<ConfirmedOrderInfo | null>(null);
 
   // Inline Email OTP + Google sign-in state for Step 3 & Step 5
   const [otpEmail, setOtpEmail] = useState("");
@@ -594,14 +787,53 @@ export default function OrderBuilder({
   const [otpError, setOtpError] = useState("");
 
   const extraInputRef = useRef<HTMLInputElement>(null);
+  const cartPanelRef = useRef<HTMLDivElement>(null);
+  const userPickedProductRef = useRef(false);
+  const urlRequestedCategoryRef = useRef<OrderCategory | null>(null);
+  const urlRequestedProductRef = useRef<string | null>(null);
 
-  // Hydrate from URL params or saved draft
+  const fetchLiveProducts = useCallback(async () => {
+    setCatalogLoading(true);
+    setCatalogError("");
+    try {
+      const res = await fetch("/api/products", { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error(`Could not load studio catalog (${res.status})`);
+      }
+      const data = (await res.json().catch(() => ({}))) as { products?: DBProduct[] };
+      const list = Array.isArray(data.products)
+        ? data.products.filter((p) => p && p.isActive !== false).map(normalizeProduct)
+        : [];
+      if (list.length > 0) {
+        setProducts(list);
+      }
+    } catch (err) {
+      setCatalogError(
+        err instanceof Error ? err.message : "Using fallback studio catalog while offline."
+      );
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchLiveProducts();
+  }, [fetchLiveProducts]);
+
+  // Hydrate from URL params and saved draft
   useEffect(() => {
     let cancelled = false;
     async function init() {
       const params = new URLSearchParams(window.location.search);
       const urlCat = params.get("category");
+      const urlProd = params.get("product");
+      const urlStep = Number(params.get("step"));
       const isResume = params.get("resume") === "1";
+      const isViewCart = params.get("view") === "cart" || window.location.hash === "#cart";
+
+      if (isViewCart) {
+        setHighlightCart(true);
+      }
 
       const draft = await loadDraft();
       if (cancelled) return;
@@ -618,10 +850,16 @@ export default function OrderBuilder({
         restoredFlags = null;
       }
 
-      if (draft && (isResume || !urlCat)) {
+      if (draft && (isResume || (!urlCat && !urlProd))) {
         setCategory(draft.category);
+        setProductId(draft.productId || "");
         setSizeId(draft.sizeId);
         setPhotos(draft.photos);
+        setCartItems(Array.isArray(draft.cartItems) ? draft.cartItems : []);
+        setCustomerAdvancePct(draft.customerAdvancePct || 75);
+        if (draft.customerAdvancePct && draft.customerAdvancePct !== 75) {
+          setAdvanceTouched(true);
+        }
         setName(draft.name);
         setTagText(draft.tagText);
         setOwnerName(draft.ownerName);
@@ -630,8 +868,24 @@ export default function OrderBuilder({
         setCity(draft.city);
         setPincode(draft.pincode);
         setNotes(draft.notes);
-        setStep(draft.step >= 1 && draft.step <= 5 ? draft.step : isResume ? 3 : 1);
+
+        const nextStep =
+          Number.isFinite(urlStep) && urlStep >= 1 && urlStep <= 5
+            ? urlStep
+            : draft.step >= 1 && draft.step <= 5
+              ? draft.step
+              : isResume
+                ? 3
+                : 1;
+        setStep(nextStep);
         setOtpEmail(draft.ownerEmail || "");
+        if (
+          Array.isArray(draft.cartItems) &&
+          draft.cartItems.length > 0 &&
+          (nextStep === 2 || Boolean(draft.name || draft.tagText || draft.notes))
+        ) {
+          setComposerEngaged(true);
+        }
         if (restoredFlags) {
           setSkipPhotosForNow(Boolean(restoredFlags.skipPhotosForNow));
           setWhatsappGuestMode(Boolean(restoredFlags.whatsappGuestMode));
@@ -639,6 +893,7 @@ export default function OrderBuilder({
         }
         if (
           isResume ||
+          draft.cartItems.length > 0 ||
           draft.name ||
           draft.photos.front ||
           draft.photos.leftSide ||
@@ -648,12 +903,44 @@ export default function OrderBuilder({
         ) {
           setRestoredFromDraft(true);
         }
-      } else if (urlCat === "Dogs" || urlCat === "Cats" || urlCat === "Gifting") {
-        setCategory(urlCat);
-        setSizeId(urlCat === "Dogs" ? "dog-5" : urlCat === "Cats" ? "cat-5" : "");
+      } else {
+        if (draft && Array.isArray(draft.cartItems) && draft.cartItems.length > 0) {
+          setCartItems(draft.cartItems);
+          setPhotos(draft.photos);
+          setOwnerName(draft.ownerName);
+          setOwnerEmail(draft.ownerEmail);
+          setOwnerPhone(draft.ownerPhone);
+          setCity(draft.city);
+          setPincode(draft.pincode);
+        }
+
+        if (urlProd) {
+          urlRequestedProductRef.current = urlProd;
+          setProductId(urlProd);
+        } else if (urlCat === "Dogs" || urlCat === "Cats" || urlCat === "Gifting") {
+          urlRequestedCategoryRef.current = urlCat;
+          setCategory(urlCat);
+          setCategoryTab(urlCat);
+          const match = FALLBACK_PRODUCTS.find((p) => p.category === urlCat);
+          if (match) {
+            setProductId(match.id);
+            const defSz = getDefaultSizeForProduct(match);
+            setSizeId(defSz ? defSz.id : "");
+          }
+        }
+
+        if (Number.isFinite(urlStep) && urlStep >= 1 && urlStep <= 5) {
+          setStep(urlStep);
+        }
       }
 
       setHydrated(true);
+
+      if (isViewCart) {
+        window.setTimeout(() => {
+          cartPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }, 120);
+      }
     }
 
     void init();
@@ -662,22 +949,71 @@ export default function OrderBuilder({
     };
   }, []);
 
-  // Pre-fill ownerEmail/ownerName and reconcile guest flags once signed in
+  // Reconcile selected productId & sizeId whenever live products arrive
   useEffect(() => {
-    if (!me) return;
-    setOwnerName((prev) => prev || me.name || "");
-    setOwnerEmail((prev) => prev || me.email || "");
-    if (whatsappGuestMode) {
-      setWhatsappGuestMode(false);
-      if (
-        (category === "Dogs" || category === "Cats") &&
-        step >= 4 &&
-        !(photos.front && photos.leftSide && photos.rightSide && photos.tail)
-      ) {
-        setSkipPhotosForNow(true);
+    if (products.length === 0) return;
+
+    if (urlRequestedProductRef.current && !userPickedProductRef.current) {
+      const target = products.find((p) => p.id === urlRequestedProductRef.current);
+      if (target) {
+        setProductId(target.id);
+        setCategory(normalizeOrderCategory(target.category));
+        setCategoryTab(normalizeOrderCategory(target.category));
+        const defSz = getDefaultSizeForProduct(target);
+        setSizeId((prev) =>
+          target.sizes.some((s) => s.id === prev) ? prev : defSz ? defSz.id : ""
+        );
+        urlRequestedProductRef.current = null;
+        return;
       }
     }
-  }, [me, whatsappGuestMode, category, step, photos]);
+
+    if (urlRequestedCategoryRef.current && !userPickedProductRef.current) {
+      const catTarget = products.find(
+        (p) => normalizeOrderCategory(p.category) === urlRequestedCategoryRef.current
+      );
+      if (catTarget) {
+        setProductId(catTarget.id);
+        setCategory(normalizeOrderCategory(catTarget.category));
+        const defSz = getDefaultSizeForProduct(catTarget);
+        setSizeId((prev) =>
+          catTarget.sizes.some((s) => s.id === prev) ? prev : defSz ? defSz.id : ""
+        );
+        urlRequestedCategoryRef.current = null;
+        return;
+      }
+    }
+
+    const existing = products.find((p) => p.id === productId);
+    if (existing) {
+      const sizes = Array.isArray(existing.sizes) ? existing.sizes : [];
+      if (sizes.length > 0 && !sizes.some((s) => s.id === sizeId)) {
+        const defSz = getDefaultSizeForProduct(existing);
+        if (defSz) setSizeId(defSz.id);
+      } else if (sizes.length === 0 && sizeId !== "") {
+        setSizeId("");
+      }
+      return;
+    }
+
+    const byCat = products.find((p) => normalizeOrderCategory(p.category) === category) || products[0];
+    if (byCat) {
+      setProductId(byCat.id);
+      setCategory(normalizeOrderCategory(byCat.category));
+      const defSz = getDefaultSizeForProduct(byCat);
+      setSizeId(defSz ? defSz.id : "");
+    }
+  }, [products, productId, sizeId, category]);
+
+  // Pre-fill owner details from logged-in `me` (without clobbering user-entered values)
+  useEffect(() => {
+    if (!hydrated || !me) return;
+    setOwnerName((prev) => prev || me.name || "");
+    setOwnerEmail((prev) => prev || me.email || "");
+    setOwnerPhone((prev) => prev || me.phone || "");
+    setCity((prev) => prev || me.city || "");
+    setPincode((prev) => prev || me.pincode || "");
+  }, [hydrated, me]);
 
   // Keep OTP email aligned with ownerEmail until edited
   useEffect(() => {
@@ -685,6 +1021,149 @@ export default function OrderBuilder({
       setOtpEmail(ownerEmail);
     }
   }, [ownerEmail, otpEmail]);
+
+  const selectedProduct = useMemo(() => {
+    return (
+      products.find((p) => p.id === productId) ||
+      products.find((p) => normalizeOrderCategory(p.category) === category) ||
+      products[0] ||
+      FALLBACK_PRODUCTS[0]
+    );
+  }, [products, productId, category]);
+
+  const selectedProductCategory = useMemo(
+    () => normalizeOrderCategory(selectedProduct.category),
+    [selectedProduct]
+  );
+
+  const selectedProductSizes = useMemo(
+    () => (Array.isArray(selectedProduct.sizes) ? selectedProduct.sizes : []),
+    [selectedProduct]
+  );
+
+  const selectedSize = useMemo(() => {
+    if (selectedProductSizes.length === 0) return null;
+    return (
+      selectedProductSizes.find((s) => s.id === sizeId) ||
+      getDefaultSizeForProduct(selectedProduct)
+    );
+  }, [selectedProduct, selectedProductSizes, sizeId]);
+
+  const currentUnitPrice = useMemo(
+    () => resolveSizePrice(selectedProduct, selectedSize),
+    [selectedProduct, selectedSize]
+  );
+
+  const currentSizeLabel = useMemo(() => {
+    if (selectedSize) return selectedSize.label;
+    return currentUnitPrice > 0 ? "Standard Edition" : "Custom Quote";
+  }, [selectedSize, currentUnitPrice]);
+
+  const buildCurrentCartItem = useCallback((): DraftCartItem => {
+    return {
+      id: makeCartItemId(),
+      productId: selectedProduct.id,
+      title: selectedProduct.title,
+      category: selectedProductCategory,
+      sizeId: selectedSize?.id || "",
+      sizeLabel: currentSizeLabel,
+      quantity: Math.max(1, Math.min(10, Math.round(quantity) || 1)),
+      unitPrice: currentUnitPrice,
+      advancePct: selectedProduct.advancePct || 75,
+      subjectName: name.trim(),
+      tagText: tagText.trim(),
+      notes: notes.trim(),
+      imageUrl: selectedProduct.imageUrl,
+    };
+  }, [
+    selectedProduct,
+    selectedProductCategory,
+    selectedSize,
+    currentSizeLabel,
+    quantity,
+    currentUnitPrice,
+    name,
+    tagText,
+    notes,
+  ]);
+
+  // Effective items for order summary, photo checks, pricing, and submission
+  const effectiveItems = useMemo<DraftCartItem[]>(() => {
+    if (cartItems.length > 0) return cartItems;
+    return [buildCurrentCartItem()];
+  }, [cartItems, buildCurrentCartItem]);
+
+  const requiresPetPhotos = useMemo(
+    () => effectiveItems.some((it) => it.category === "Dogs" || it.category === "Cats"),
+    [effectiveItems]
+  );
+
+  // Reconcile WhatsApp guest mode when signed in
+  useEffect(() => {
+    if (!me) return;
+    if (whatsappGuestMode) {
+      setWhatsappGuestMode(false);
+      if (
+        requiresPetPhotos &&
+        step >= 4 &&
+        !(photos.front && photos.leftSide && photos.rightSide && photos.tail)
+      ) {
+        setSkipPhotosForNow(true);
+      }
+    }
+  }, [me, whatsappGuestMode, requiresPetPhotos, step, photos]);
+
+  // Cart & pricing calculations
+  const totalCartUnits = useMemo(
+    () => cartItems.reduce((sum, it) => sum + Math.max(1, it.quantity || 1), 0),
+    [cartItems]
+  );
+
+  const effectiveTotalUnits = useMemo(
+    () => effectiveItems.reduce((sum, it) => sum + Math.max(1, it.quantity || 1), 0),
+    [effectiveItems]
+  );
+
+  const totalPrice = useMemo(
+    () =>
+      effectiveItems.reduce(
+        (sum, it) => sum + Math.max(0, Number(it.unitPrice) || 0) * Math.max(1, Number(it.quantity) || 1),
+        0
+      ),
+    [effectiveItems]
+  );
+
+  const hasQuoteOnlyItems = useMemo(
+    () => effectiveItems.some((it) => (Number(it.unitPrice) || 0) <= 0),
+    [effectiveItems]
+  );
+
+  // Advance % bounds (floored at 70, capped at 100)
+  const minAdv = useMemo(() => {
+    const priced = effectiveItems.filter((it) => it.unitPrice > 0);
+    const pool = priced.length > 0 ? priced : effectiveItems;
+    if (pool.length === 0) return 75;
+    const maxProductAdv = Math.max(...pool.map((it) => Number(it.advancePct) || 75));
+    return Math.max(70, Math.min(100, Math.round(maxProductAdv)));
+  }, [effectiveItems]);
+
+  const chosenAdvancePct = useMemo(() => {
+    if (minAdv >= 100) return 100;
+    const base = advanceTouched ? customerAdvancePct : minAdv;
+    return Math.max(minAdv, Math.min(100, Math.round(base)));
+  }, [minAdv, advanceTouched, customerAdvancePct]);
+
+  const payNow = useMemo(
+    () => (totalPrice > 0 ? Math.round((totalPrice * chosenAdvancePct) / 100) : 0),
+    [totalPrice, chosenAdvancePct]
+  );
+
+  const payRemaining = useMemo(
+    () => (totalPrice > 0 ? Math.max(0, totalPrice - payNow) : 0),
+    [totalPrice, payNow]
+  );
+
+  const deliveryEta = useMemo(() => estimateDeliveryByPincode(pincode), [pincode]);
 
   // Persist draft automatically
   const persistCurrentDraft = useCallback(async () => {
@@ -699,8 +1178,11 @@ export default function OrderBuilder({
     }
     await saveDraft({
       category,
+      productId,
       sizeId,
       photos,
+      cartItems,
+      customerAdvancePct: chosenAdvancePct,
       name,
       tagText,
       ownerName,
@@ -718,8 +1200,11 @@ export default function OrderBuilder({
     whatsappGuestMode,
     acceptedTerms,
     category,
+    productId,
     sizeId,
     photos,
+    cartItems,
+    chosenAdvancePct,
     name,
     tagText,
     ownerName,
@@ -742,22 +1227,6 @@ export default function OrderBuilder({
     }
   }, [step]);
 
-  const isPetCategory = category === "Dogs" || category === "Cats";
-
-  const price = useMemo(() => priceFor(category, sizeId), [category, sizeId]);
-  const split = useMemo(() => (price ? splitFor(price) : null), [price]);
-  const sizeLabel = useMemo(() => {
-    if (!isPetCategory) return "Custom Gifting Quote";
-    return PRODUCT_SIZES.find((s) => s.id === sizeId)?.label || "5-inch · Custom Keepsake";
-  }, [isPetCategory, sizeId]);
-
-  const sizeOptions = useMemo(() => {
-    if (!isPetCategory) return [];
-    return PRODUCT_SIZES.filter((s) => s.category === category);
-  }, [category, isPetCategory]);
-
-  const deliveryEta = useMemo(() => estimateDeliveryByPincode(pincode), [pincode]);
-
   // Ordered photos list: main front photo first (index 0) for 30-day retention keep-first rule
   const allOrderedPhotos = useMemo(() => {
     const list: DraftPhotoItem[] = [];
@@ -772,27 +1241,114 @@ export default function OrderBuilder({
   }, [photos]);
 
   const missingRequiredSlots = useMemo(() => {
-    if (!isPetCategory) return [];
+    if (!requiresPetPhotos) return [];
     return REQUIRED_SLOTS.filter((s) => !photos[s.key]).map((s) => s.title);
-  }, [isPetCategory, photos]);
+  }, [requiresPetPhotos, photos]);
 
   const isAnyUploading = useMemo(
     () => Object.values(uploadingSlots).some(Boolean),
     [uploadingSlots]
   );
 
-  const pushConfig = (c: string, s: string, p: string) => onConfig?.({ category: c, size: s, price: p });
+  const filteredProducts = useMemo(() => {
+    if (categoryTab === "All") return products;
+    return products.filter((p) => normalizeOrderCategory(p.category) === categoryTab);
+  }, [products, categoryTab]);
 
-  const handleCategorySelect = (key: "Dogs" | "Cats" | "Gifting") => {
-    setCategory(key);
-    const sid = key === "Dogs" ? "dog-5" : key === "Cats" ? "cat-5" : "";
-    setSizeId(sid);
-    const opt = PRODUCT_SIZES.find((s) => s.id === sid);
+  const categoryCounts = useMemo(() => {
+    const counts: Record<CategoryFilterTab, number> = {
+      All: products.length,
+      Dogs: 0,
+      Cats: 0,
+      Gifting: 0,
+    };
+    for (const p of products) {
+      const cat = normalizeOrderCategory(p.category);
+      counts[cat] += 1;
+    }
+    return counts;
+  }, [products]);
+
+  const pushConfig = (c: string, s: string, p: string) =>
+    onConfig?.({ category: c, size: s, price: p });
+
+  const handleSelectProduct = (prod: DBProduct) => {
+    userPickedProductRef.current = true;
+    const normCat = normalizeOrderCategory(prod.category);
+    const defSz = getDefaultSizeForProduct(prod);
+    const resolvedPrice = resolveSizePrice(prod, defSz);
+    setProductId(prod.id);
+    setCategory(normCat);
+    setSizeId(defSz ? defSz.id : "");
+    setComposerEngaged(true);
+    setError("");
     pushConfig(
-      key,
-      opt ? opt.label : "Custom Gifting Quote",
-      opt ? inr(opt.price) : "Confirmed on WhatsApp"
+      normCat,
+      defSz ? defSz.label : prod.title,
+      resolvedPrice > 0 ? inr(resolvedPrice) : "Quote on WhatsApp"
     );
+  };
+
+  const handleGuideLinkClick = (href: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    void persistCurrentDraft().finally(() => {
+      router.push(href);
+    });
+  };
+
+  const handleAddToCartAndPickAnother = () => {
+    const item = buildCurrentCartItem();
+    setCartItems((prev) => [...prev, item]);
+    setName("");
+    setTagText("");
+    setQuantity(1);
+    setNotes("");
+    setComposerEngaged(false);
+    setCartNotice(`Added "${item.title}" (${item.sizeLabel}) to your cart.`);
+    setError("");
+    setStep(1);
+  };
+
+  const handleContinueFromStep2 = () => {
+    setError("");
+    if (cartItems.length > 0 && composerEngaged) {
+      const item = buildCurrentCartItem();
+      setCartItems((prev) => [...prev, item]);
+      setName("");
+      setTagText("");
+      setQuantity(1);
+      setNotes("");
+      setComposerEngaged(false);
+      setCartNotice(`Added "${item.title}" (${item.sizeLabel}) to your cart.`);
+    }
+    setStep(3);
+  };
+
+  const handleSkipAddAndContinueWithCart = () => {
+    setError("");
+    setComposerEngaged(false);
+    setStep(3);
+  };
+
+  const handleCartQtyDelta = (cartId: string, delta: number) => {
+    setCartItems((prev) =>
+      prev.map((it) =>
+        it.id === cartId
+          ? { ...it, quantity: Math.max(1, Math.min(10, (it.quantity || 1) + delta)) }
+          : it
+      )
+    );
+  };
+
+  const handleRemoveCartItem = (cartId: string) => {
+    setCartItems((prev) => {
+      const next = prev.filter((it) => it.id !== cartId);
+      if (next.length === 0 && step >= 3 && !composerEngaged && !name.trim()) {
+        setStep(1);
+      }
+      return next;
+    });
   };
 
   const handleSlotUpload = async (slotKey: RequiredAngleKey, file: File) => {
@@ -843,8 +1399,18 @@ export default function OrderBuilder({
     } catch {
       // ignore
     }
-    setCategory("Dogs");
-    setSizeId("dog-5");
+    const firstProd = products[0] || FALLBACK_PRODUCTS[0];
+    const defSz = getDefaultSizeForProduct(firstProd);
+    setCategoryTab("All");
+    setCategory(normalizeOrderCategory(firstProd.category));
+    setProductId(firstProd.id);
+    setSizeId(defSz ? defSz.id : "");
+    setQuantity(1);
+    setCartItems([]);
+    setComposerEngaged(false);
+    setCartNotice("");
+    setCustomerAdvancePct(75);
+    setAdvanceTouched(false);
     setPhotos(createEmptyDraftPhotos());
     setSkipPhotosForNow(false);
     setWhatsappGuestMode(false);
@@ -852,36 +1418,57 @@ export default function OrderBuilder({
     setTermsError("");
     setName("");
     setTagText("");
-    setOwnerPhone("");
-    setCity("");
-    setPincode("");
+    setOwnerPhone(me?.phone || "");
+    setCity(me?.city || "");
+    setPincode(me?.pincode || "");
     setNotes("");
     setStep(1);
     setRestoredFromDraft(false);
     setError("");
   };
 
+  const buildItemsSummaryLines = (items: DraftCartItem[]) => {
+    return items.map((it, idx) => {
+      const lineTotal = it.unitPrice > 0 ? inr(it.unitPrice * it.quantity) : "Quote on WhatsApp";
+      const extras = [
+        it.subjectName ? `Subject: ${it.subjectName}` : null,
+        it.tagText ? `Personalised name: "${it.tagText}"` : null,
+        it.notes ? `Notes: ${it.notes}` : null,
+      ]
+        .filter(Boolean)
+        .join(" | ");
+      return `${idx + 1}. ${it.title} (${it.category}) - ${it.sizeLabel} x ${it.quantity} = ${lineTotal}${
+        extras ? ` [${extras}]` : ""
+      }`;
+    });
+  };
+
   const waSummary = () => {
     const locationLine = [city.trim(), pincode.trim()].filter(Boolean).join(" - ");
-    const photoLine =
-      allOrderedPhotos.length > 0
+    const photoLine = !requiresPetPhotos
+      ? allOrderedPhotos.length > 0
+        ? `- Reference sketches uploaded: ${allOrderedPhotos.length}`
+        : "- Reference sketches: Optional / sharing on WhatsApp if needed"
+      : allOrderedPhotos.length > 0
         ? `- Photos uploaded online: ${allOrderedPhotos.length}`
         : skipPhotosForNow
           ? "- Photos: Uploading in order dashboard after advance"
           : "- Photos: Sharing 4 pet photos directly in this WhatsApp chat";
+
     const lines = [
       "Hi DIKOR! I would like to place an order:",
-      `- Category: ${category}`,
-      `- Scale: ${sizeLabel}`,
-      price
-        ? me
-          ? `- Total: ${inr(price)} (75% = ${inr(split!.advance)} advance now, ${inr(split!.balance)} before shipping)`
-          : `- Total: ${inr(price)}`
-        : "- Price: please confirm the custom gifting / display base quote on WhatsApp",
-      name ? `- Subject / Recipient: ${name}` : null,
-      tagText ? `- Free personalised name: ${tagText}` : null,
+      ...buildItemsSummaryLines(effectiveItems),
+      totalPrice > 0
+        ? chosenAdvancePct === 100
+          ? `- Total: ${inr(totalPrice)} (100% Full Payment upfront)`
+          : `- Total: ${inr(totalPrice)} (${chosenAdvancePct}% = ${inr(payNow)} upfront, ${inr(payRemaining)} after 360-degree video approval)`
+        : "- Price: Please confirm custom gifting / display base quote on WhatsApp",
+      hasQuoteOnlyItems && totalPrice > 0
+        ? "- Note: Includes custom-quoted item(s) to confirm on WhatsApp"
+        : null,
+      ownerName ? `- Customer: ${ownerName}` : null,
+      ownerPhone ? `- Phone: ${ownerPhone}` : null,
       locationLine ? `- Delivery city & PIN: ${locationLine}` : null,
-      notes ? `- Notes: ${notes}` : null,
       photoLine,
     ].filter(Boolean);
     return lines.join("\n");
@@ -890,7 +1477,7 @@ export default function OrderBuilder({
   const waDisplayBaseSummary = () =>
     [
       "Hi DIKOR! I would like a quote for a standalone Display Base pedestal (sold separately under Gifting).",
-      isPetCategory ? `- For scale: ${sizeLabel}` : null,
+      selectedSize ? `- For scale: ${selectedSize.label}` : null,
       name ? `- Pet name: ${name}` : null,
       tagText ? `- Personalised name text: ${tagText}` : null,
       pincode ? `- Delivery PIN: ${pincode}` : null,
@@ -900,15 +1487,20 @@ export default function OrderBuilder({
 
   const canContinue = (n: number) => {
     if (isAnyUploading) return false;
-    if (n === 2) return isPetCategory ? Boolean(sizeId) : true;
+    if (n === 1) return Boolean(selectedProduct);
+    if (n === 2) {
+      if (selectedProductSizes.length > 0) return Boolean(selectedSize);
+      return true;
+    }
     if (n === 3) {
-      if (!isPetCategory) return true;
+      if (!requiresPetPhotos) return true;
       if (whatsappGuestMode || skipPhotosForNow) return true;
       return Boolean(photos.front && photos.leftSide && photos.rightSide && photos.tail);
     }
     if (n === 4) {
+      const needsSinglePetName = cartItems.length === 0 && requiresPetPhotos;
       return (
-        name.trim().length > 0 &&
+        (!needsSinglePetName || name.trim().length > 0) &&
         ownerName.trim().length > 0 &&
         (ownerPhone.trim().length > 0 || ownerEmail.trim().length > 0)
       );
@@ -1007,9 +1599,15 @@ export default function OrderBuilder({
     setTermsError("");
 
     if (!acceptedTerms) {
-      const msg = "Please accept the DIKOR Terms & Conditions and Return & Refund Policy before placing your order.";
+      const msg =
+        "Please accept the DIKOR Terms & Conditions and Return & Refund Policy before placing your order.";
       setTermsError(msg);
       setError(msg);
+      return;
+    }
+    if (cartItems.length === 0 && requiresPetPhotos && !name.trim()) {
+      setError("Please enter your pet's name before placing your order.");
+      setStep(4);
       return;
     }
     if (!ownerName.trim()) {
@@ -1022,7 +1620,12 @@ export default function OrderBuilder({
       setStep(4);
       return;
     }
-    if (isPetCategory && !skipPhotosForNow && !whatsappGuestMode && missingRequiredSlots.length > 0) {
+    if (
+      requiresPetPhotos &&
+      !skipPhotosForNow &&
+      !whatsappGuestMode &&
+      missingRequiredSlots.length > 0
+    ) {
       setError(`Please upload all 4 required pet angles: ${missingRequiredSlots.join(", ")}.`);
       setStep(3);
       return;
@@ -1035,23 +1638,89 @@ export default function OrderBuilder({
       const photoUrls = allOrderedPhotos.map((p) => p.url).filter(Boolean);
       const photoKeys = allOrderedPhotos.map((p) => p.key).filter((k): k is string => Boolean(k));
 
+      const orderItemsPayload: OrderItem[] = effectiveItems.map((it) => ({
+        id: it.id,
+        productId: it.productId,
+        title: it.title,
+        category: it.category,
+        sizeId: it.sizeId || undefined,
+        sizeLabel: it.sizeLabel,
+        quantity: it.quantity,
+        unitPrice: it.unitPrice,
+        advancePct: it.advancePct,
+        subjectName: it.subjectName.trim(),
+        tagText: it.tagText.trim(),
+        notes: it.notes.trim(),
+        imageUrl: it.imageUrl,
+      }));
+
+      const primaryPetItem = effectiveItems.find(
+        (it) => it.category === "Dogs" || it.category === "Cats"
+      );
+      const primaryItem = primaryPetItem || effectiveItems[0];
+      const primaryCategory = primaryItem?.category || "Gifting";
+
+      const orderTitle =
+        effectiveItems.length === 1
+          ? primaryItem.subjectName
+            ? `${primaryItem.subjectName} · ${primaryItem.title}`.slice(0, 100)
+            : primaryItem.title.slice(0, 100)
+          : `${primaryItem.title} + ${effectiveItems.length - 1} more (${effectiveTotalUnits} items)`.slice(
+              0,
+              100
+            );
+
+      const orderSize =
+        effectiveItems.length === 1
+          ? primaryItem.quantity > 1
+            ? `${primaryItem.quantity}x ${primaryItem.sizeLabel}`
+            : primaryItem.sizeLabel
+          : effectiveItems
+              .map((it) => `${it.quantity}x ${it.sizeLabel}`)
+              .join(" + ")
+              .slice(0, 120);
+
+      const combinedSubjects = effectiveItems
+        .map((it) => it.subjectName)
+        .filter(Boolean)
+        .join(", ")
+        .slice(0, 80);
+
+      const combinedTagTexts = effectiveItems
+        .map((it) => it.tagText)
+        .filter(Boolean)
+        .join(" / ")
+        .slice(0, 80);
+
+      const combinedDescription = effectiveItems
+        .map((it, idx) => {
+          const bits = [
+            `${idx + 1}. ${it.title} (${it.sizeLabel} x ${it.quantity})`,
+            it.subjectName ? `Subject: ${it.subjectName}` : null,
+            it.tagText ? `Personalised name: ${it.tagText}` : null,
+            it.notes || null,
+          ].filter(Boolean);
+          return bits.join(" | ");
+        })
+        .join("\n")
+        .slice(0, 3000);
+
       const payload = {
-        title: `${name || category} ${category === "Dogs" ? "dog miniature" : category === "Cats" ? "cat miniature" : "custom gift"}`.trim().slice(0, 80),
-        category: catalogKeyToStoreCategory(category),
-        description: [tagText ? `Personalised name: ${tagText}` : null, notes.trim() || null]
-          .filter(Boolean)
-          .join("\n"),
+        title: orderTitle,
+        category: primaryCategory,
+        description: combinedDescription,
         photos: photoUrls,
         photoKeys,
-        price: price ?? 0,
-        size: sizeLabel,
+        price: totalPrice,
+        size: orderSize,
         city: cityLabel,
         customerName: ownerName.trim(),
         customerPhone: ownerPhone.trim() || undefined,
         customerEmail: ownerEmail.trim() || undefined,
-        subjectName: name.trim() || undefined,
-        tagText: tagText.trim() || undefined,
-        advancePct: 75,
+        subjectName: combinedSubjects || undefined,
+        tagText: combinedTagTexts || undefined,
+        advancePct: chosenAdvancePct,
+        items: orderItemsPayload,
       };
 
       const res = await api<{ order: { id: string; trackingToken: string } }>("/api/orders", {
@@ -1059,7 +1728,38 @@ export default function OrderBuilder({
         body: JSON.stringify(payload),
       });
 
-      setOrderConfirmed(res.order);
+      const snapshotWaLines = [
+        `Hi DIKOR Studio! Order #${res.order.id}`,
+        ...buildItemsSummaryLines(effectiveItems),
+        totalPrice > 0
+          ? chosenAdvancePct === 100
+            ? `Total: ${inr(totalPrice)} (100% Full Payment)`
+            : `Total: ${inr(totalPrice)} (${chosenAdvancePct}% = ${inr(payNow)} upfront, ${inr(payRemaining)} after video approval)`
+          : "Price: Requesting custom quote on WhatsApp",
+        `Customer: ${ownerName.trim()}`,
+        ownerPhone.trim() ? `Phone: ${ownerPhone.trim()}` : null,
+        requiresPetPhotos && allOrderedPhotos.length === 0
+          ? "Photos: Sharing 4 pet photos here in WhatsApp chat."
+          : null,
+        `Tracking: ${window.location.origin}/dashboard/orders/${res.order.id}?token=${res.order.trackingToken}`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const confirmedSnapshot: ConfirmedOrderInfo = {
+        id: res.order.id,
+        trackingToken: res.order.trackingToken,
+        title: orderTitle,
+        totalPrice,
+        advancePct: chosenAdvancePct,
+        payNow,
+        requiresPhotos: requiresPetPhotos,
+        photoCount: allOrderedPhotos.length,
+        waSummaryText: snapshotWaLines,
+      };
+
+      setOrderConfirmed(confirmedSnapshot);
+      setCartItems([]);
       await clearDraft();
       try {
         window.localStorage.removeItem(BUILDER_FLAGS_KEY);
@@ -1068,12 +1768,15 @@ export default function OrderBuilder({
       }
       setRestoredFromDraft(false);
 
-      if (payMethod === "razorpay" && split) {
+      if (payMethod === "razorpay" && totalPrice > 0 && payNow >= 1) {
         const payResult = await startRazorpayCheckout({
-          amountPaise: Math.round(split.advance * 100),
+          amountPaise: Math.round(payNow * 100),
           currency: "INR",
           receipt: `${res.order.id}_advance`,
-          description: `DIKOR 75% Advance: ${payload.title}`,
+          description:
+            chosenAdvancePct === 100
+              ? `DIKOR Full Payment: ${payload.title}`
+              : `DIKOR ${chosenAdvancePct}% Advance: ${payload.title}`,
           orderId: res.order.id,
           paymentType: "advance",
           trackingToken: res.order.trackingToken,
@@ -1091,12 +1794,7 @@ export default function OrderBuilder({
           setError(payResult.message);
         }
       } else {
-        const photoShareLine =
-          allOrderedPhotos.length === 0
-            ? "\nPhotos: Sharing 4 pet photos here in WhatsApp chat."
-            : "";
-        const waMsg = `Hi DIKOR Studio! Order #${res.order.id} (${category} · ${sizeLabel}).\nPersonalised name: ${tagText || name || "None"}\nCustomer: ${ownerName}\nPhone: ${ownerPhone}${photoShareLine}\nTracking: ${window.location.origin}/dashboard/orders/${res.order.id}?token=${res.order.trackingToken}`;
-        window.open(whatsappOrderLink(waMsg), "_blank", "noopener,noreferrer");
+        window.open(whatsappOrderLink(snapshotWaLines), "_blank", "noopener,noreferrer");
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Could not create order");
@@ -1106,9 +1804,15 @@ export default function OrderBuilder({
   };
 
   if (orderConfirmed) {
+    const canPayOnline = Boolean(me && orderConfirmed.totalPrice > 0 && orderConfirmed.payNow >= 1);
+    const payLabel =
+      orderConfirmed.advancePct === 100
+        ? `Pay Full (${inr(orderConfirmed.payNow)}) via Razorpay`
+        : `Pay ${orderConfirmed.advancePct}% Advance (${inr(orderConfirmed.payNow)}) via Razorpay`;
+
     return (
       <div className="rounded-sm border border-[#1C1917]/15 bg-white p-6 text-center sm:p-8 md:p-12">
-        <span className="inline-block rounded-sm border border-emerald-700/30 bg-emerald-50 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-emerald-800">
+        <span className="inline-block rounded-sm border border-[#1D4E32]/30 bg-[#EFF5F0] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[#1D4E32]">
           Order Reserved
         </span>
         <h3 className="mt-3 font-display text-3xl text-[#1C1917] sm:text-4xl">
@@ -1116,22 +1820,25 @@ export default function OrderBuilder({
         </h3>
         <p className="mx-auto mt-3 max-w-md text-sm text-[#57534E]">
           {me
-            ? price
-              ? allOrderedPhotos.length === 0 && isPetCategory
-                ? "Your custom PLA keepsake is logged. Pay the 75% advance to reserve your sculpting slot, then upload your 4 pet photos on your order page."
-                : "Your custom PLA keepsake is logged. Pay the 75% advance to reserve your sculpting slot."
+            ? orderConfirmed.totalPrice > 0
+              ? orderConfirmed.photoCount === 0 && orderConfirmed.requiresPhotos
+                ? `Your custom keepsake order is logged. Pay ${orderConfirmed.advancePct}% (${inr(orderConfirmed.payNow)}) to reserve your sculpting slot, then upload your 4 pet photos on your order page.`
+                : `Your custom keepsake order is logged. Complete ${orderConfirmed.advancePct}% payment (${inr(orderConfirmed.payNow)}) to reserve your sculpting slot.`
               : "Your Gifting request is logged. Confirm your custom design and price with our studio on WhatsApp."
-            : "Your custom keepsake is logged. Send your 4 pet photos on WhatsApp below or sign in with the same email to track every stage."}
+            : "Your custom keepsake is logged. Send your details on WhatsApp below or sign in with the same email to track every stage."}
         </p>
 
         {error && (
-          <p role="alert" className="mx-auto mt-4 max-w-md border-l-2 border-[#1C1917] bg-[#F3ECE1] px-4 py-3 text-sm text-[#1C1917]">
+          <p
+            role="alert"
+            className="mx-auto mt-4 max-w-md rounded-sm border-l-2 border-[#7D2B33] bg-[#FAEEEE] px-4 py-3 text-sm text-[#7D2B33]"
+          >
             {error}
           </p>
         )}
 
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
-          {me && split && (
+          {canPayOnline && (
             <>
               <RazorpayCheckoutButton
                 label={
@@ -1139,13 +1846,17 @@ export default function OrderBuilder({
                     ? "Payment Verified! Redirecting..."
                     : busy
                       ? "Opening Razorpay..."
-                      : `Pay 75% Advance (${inr(split.advance)}) via Razorpay`
+                      : payLabel
                 }
                 disabled={busy || paymentSuccess}
-                amountPaise={Math.round(split.advance * 100)}
+                amountPaise={Math.round(orderConfirmed.payNow * 100)}
                 currency="INR"
                 receipt={`${orderConfirmed.id}_advance`}
-                description={`DIKOR 75% Advance: #${orderConfirmed.id}`}
+                description={
+                  orderConfirmed.advancePct === 100
+                    ? `DIKOR Full Payment: #${orderConfirmed.id}`
+                    : `DIKOR ${orderConfirmed.advancePct}% Advance: #${orderConfirmed.id}`
+                }
                 orderId={orderConfirmed.id}
                 paymentType="advance"
                 trackingToken={orderConfirmed.trackingToken}
@@ -1167,29 +1878,32 @@ export default function OrderBuilder({
                 href={`/dashboard/orders/${orderConfirmed.id}?token=${orderConfirmed.trackingToken}`}
                 className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm border border-[#1C1917]/20 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
               >
-                {allOrderedPhotos.length === 0 && isPetCategory ? "View Order & Upload Photos" : "View Order"}
+                {orderConfirmed.photoCount === 0 && orderConfirmed.requiresPhotos
+                  ? "View Order & Upload Photos"
+                  : "View Order"}
               </Link>
             </>
           )}
           {!me && (
             <Link
-              href={`/auth?next=${encodeURIComponent(`/dashboard/orders/${orderConfirmed.id}?token=${orderConfirmed.trackingToken}`)}`}
+              href={`/auth?next=${encodeURIComponent(
+                `/dashboard/orders/${orderConfirmed.id}?token=${orderConfirmed.trackingToken}`
+              )}`}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-sm bg-[#1C1917] px-7 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF5EC] transition hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
             >
-              <GoldButton>Sign in to track</GoldButton>
+              Sign in to track
             </Link>
           )}
           <a
-            href={whatsappOrderLink(
-              `Hi DIKOR! Order #${orderConfirmed.id} is placed (${category} · ${sizeLabel}).${
-                allOrderedPhotos.length === 0 ? " Sharing 4 pet photos here." : ""
-              }`
-            )}
+            href={whatsappOrderLink(orderConfirmed.waSummaryText)}
             target="_blank"
             rel="noreferrer"
             className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#1C1917]/20 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
           >
-            <MessageCircle className="h-4 w-4" aria-hidden />
-            {allOrderedPhotos.length === 0 ? "Send Photos on WhatsApp" : "Chat on WhatsApp"}
+            <MessageCircle className="h-4 w-4 text-[#1D4E32]" aria-hidden="true" />
+            {orderConfirmed.photoCount === 0 && orderConfirmed.requiresPhotos
+              ? "Send Photos on WhatsApp"
+              : "Chat on WhatsApp"}
           </a>
         </div>
       </div>
@@ -1199,20 +1913,22 @@ export default function OrderBuilder({
   return (
     <div
       id="order-builder"
-      className={`rounded-sm border border-[#1C1917]/15 bg-white ${compact ? "p-5" : "p-5 sm:p-6 md:p-10"}`}
+      className={`rounded-sm border border-[#1C1917]/15 bg-white ${
+        compact ? "p-5" : "p-5 sm:p-6 md:p-8"
+      }`}
     >
       {/* Restored draft banner */}
       {restoredFromDraft && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#9E7B34]/40 bg-[#FAF5EC] px-4 py-3 text-xs">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#9E7B34]/40 bg-[#FAF5EC] px-4 py-3 text-xs">
           <p className="font-medium text-[#1C1917]">
-            {allOrderedPhotos.length > 0
-              ? "Your saved draft and uploaded photos were restored."
+            {allOrderedPhotos.length > 0 || cartItems.length > 0
+              ? "Your saved draft, cart items, and uploaded photos were restored."
               : "Your saved order draft was restored."}
           </p>
           <button
             type="button"
             onClick={handleResetDraft}
-            className="min-h-[44px] cursor-pointer px-2 font-bold uppercase tracking-wider text-[#96555F] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+            className="min-h-[44px] cursor-pointer rounded-sm px-3 font-bold uppercase tracking-wider text-[#934F5B] underline hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
           >
             Start fresh
           </button>
@@ -1220,7 +1936,7 @@ export default function OrderBuilder({
       )}
 
       {/* Non-jumping step header */}
-      <ol className="mb-8 grid grid-cols-5 gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] sm:gap-2 sm:text-xs">
+      <ol className="mb-6 grid grid-cols-5 gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] sm:gap-2 sm:text-xs">
         {STEP_META.map(({ label, Icon }, i) => {
           const n = i + 1;
           const done = n < step;
@@ -1233,6 +1949,7 @@ export default function OrderBuilder({
                 onClick={() => {
                   if (n < step) setStep(n);
                 }}
+                aria-current={cur ? "step" : undefined}
                 className={`flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-sm border px-1.5 py-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] sm:px-2.5 ${
                   done
                     ? "cursor-pointer border-[#9E7B34] bg-[#9E7B34]/15 text-[#1C1917]"
@@ -1242,9 +1959,9 @@ export default function OrderBuilder({
                 }`}
               >
                 {done ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 text-gold-dark" aria-hidden />
+                  <Check className="h-3.5 w-3.5 shrink-0 text-[#6D5218]" aria-hidden="true" />
                 ) : (
-                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 )}
                 <span className="hidden truncate sm:inline">{label}</span>
                 <span className="sm:hidden">{n}</span>
@@ -1254,111 +1971,461 @@ export default function OrderBuilder({
         })}
       </ol>
 
+      {/* Multi-Item Cart Panel */}
+      {(cartItems.length > 0 || highlightCart) && (
+        <div
+          id="cart"
+          ref={cartPanelRef}
+          className={`mb-6 scroll-mt-24 rounded-sm p-4 sm:p-5 ${
+            highlightCart || cartItems.length > 0
+              ? "border-2 border-[#9E7B34]/60 bg-[#FAF5EC]"
+              : "border border-[#1C1917]/15 bg-[#FAF7F2]"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <ShoppingBag className="h-4 w-4 text-[#6D5218]" aria-hidden="true" />
+              <h2 className="font-display text-lg text-[#1C1917]">
+                Order Cart ({totalCartUnits} {totalCartUnits === 1 ? "item" : "items"})
+              </h2>
+            </div>
+            {cartItems.length > 0 && (
+              <div className="text-right">
+                <span className="text-xs text-[#57534E]">Cart Subtotal: </span>
+                <span className="font-display text-lg font-bold text-[#1C1917]">
+                  {totalPrice > 0 ? inr(totalPrice) : "Quote on WhatsApp"}
+                </span>
+                {hasQuoteOnlyItems && totalPrice > 0 && (
+                  <span className="block text-[11px] text-[#934F5B]">
+                    Includes custom WhatsApp quote item(s)
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {cartNotice && (
+            <p
+              role="status"
+              className="mt-3 rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-3 py-2 text-xs font-semibold text-[#1D4E32]"
+            >
+              {cartNotice}
+            </p>
+          )}
+
+          {cartItems.length === 0 ? (
+            <p className="mt-3 text-xs text-[#57534E]">
+              Your cart has no extra items yet. Select any product below and click &quot;Add to Cart &amp; Pick Another&quot; to bundle multiple keepsakes, display bases, or gifts together.
+            </p>
+          ) : (
+            <>
+              <ul className="mt-3 divide-y divide-[#1C1917]/10 border-t border-[#1C1917]/10">
+                {cartItems.map((it) => {
+                  const lineTotal = it.unitPrice > 0 ? it.unitPrice * it.quantity : 0;
+                  return (
+                    <li
+                      key={it.id}
+                      className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-sm border border-[#1C1917]/10 bg-[#F3ECE1] p-1">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={it.imageUrl || "/images/decor.webp"}
+                            alt={it.title}
+                            width={56}
+                            height={56}
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-bold text-[#1C1917]">{it.title}</span>
+                            <span className="rounded-sm border border-[#1C1917]/15 bg-white px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#934F5B]">
+                              {it.category}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#57534E]">{it.sizeLabel}</p>
+                          {(it.subjectName || it.tagText) && (
+                            <p className="mt-0.5 text-xs text-[#1C1917]">
+                              {it.subjectName ? `For: ${it.subjectName}` : ""}
+                              {it.subjectName && it.tagText ? " · " : ""}
+                              {it.tagText ? `Name: "${it.tagText}"` : ""}
+                            </p>
+                          )}
+                          {it.notes && (
+                            <p className="mt-0.5 truncate text-[11px] text-[#57534E]">
+                              Notes: {it.notes}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+                        <div className="flex items-center rounded-sm border border-[#1C1917]/20 bg-white">
+                          <button
+                            type="button"
+                            disabled={it.quantity <= 1}
+                            onClick={() => handleCartQtyDelta(it.id, -1)}
+                            aria-label={`Decrease quantity of ${it.title}`}
+                            className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center text-[#1C1917] transition hover:bg-[#FAF5EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <span className="min-w-[28px] px-1 text-center text-xs font-bold tabular-nums text-[#1C1917]">
+                            {it.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={it.quantity >= 10}
+                            onClick={() => handleCartQtyDelta(it.id, 1)}
+                            aria-label={`Increase quantity of ${it.title}`}
+                            className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center text-[#1C1917] transition hover:bg-[#FAF5EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        <div className="min-w-[92px] text-right">
+                          <p className="text-sm font-bold tabular-nums text-[#1C1917]">
+                            {lineTotal > 0 ? inr(lineTotal) : "Quote on WhatsApp"}
+                          </p>
+                          {it.quantity > 1 && it.unitPrice > 0 && (
+                            <p className="text-[11px] tabular-nums text-[#57534E]">
+                              {inr(it.unitPrice)} each
+                            </p>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCartItem(it.id)}
+                          aria-label={`Remove ${it.title} from cart`}
+                          className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-2.5 text-xs font-bold text-[#7D2B33] transition hover:border-[#7D2B33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#1C1917]/10 pt-3">
+                {step < 3 ? (
+                  <>
+                    <p className="text-xs text-[#57534E]">
+                      Pick another item below or continue directly with your cart.
+                    </p>
+                    <GoldButton type="button" onClick={handleSkipAddAndContinueWithCart}>
+                      Proceed with Cart ({totalCartUnits})
+                    </GoldButton>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs text-[#57534E]">
+                      Want to add a Display Base pedestal or another gift?
+                    </p>
+                    <GhostButton
+                      type="button"
+                      onClick={() => {
+                        setComposerEngaged(false);
+                        setStep(1);
+                      }}
+                    >
+                      + Add Another Item
+                    </GhostButton>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {error && (
-        <p className="mb-5 border-l-2 border-charcoal bg-cream-dark px-4 py-3 text-sm text-charcoal">
+        <p
+          role="alert"
+          className="mb-5 rounded-sm border-l-2 border-[#7D2B33] bg-[#FAEEEE] px-4 py-3 text-sm text-[#7D2B33]"
+        >
           {error}
         </p>
       )}
 
-      {/* STEP 1: Category (Dogs, Cats, Gifting) */}
+      {/* STEP 1: Live Admin Catalog & Product Picker */}
       {step === 1 && (
         <div>
-          <h3 className="font-display text-2xl text-charcoal sm:text-3xl">Choose what we craft</h3>
-          <p className="mt-1 text-sm text-charcoal-muted">
-            PLA 3D printed and hand-painted in Jalandhar. Free personalised name included.
-          </p>
-          <div className="mt-5 grid gap-3">
-            {CATEGORIES.map((c) => (
-              <button
-                key={c.key}
-                type="button"
-                onClick={() => handleCategorySelect(c.key)}
-                className={`flex min-h-[88px] w-full cursor-pointer items-center gap-4 rounded-sm border-2 p-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
-                  category === c.key
-                    ? "border-[#1C1917] bg-[#FAF5EC]"
-                    : "border-[#1C1917]/10 bg-[#FAF5EC]/40 hover:border-[#1C1917]/40"
-                }`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={c.image}
-                  alt={c.key}
-                  className="h-16 w-16 shrink-0 rounded-sm bg-[#F3ECE1] object-contain p-1 sm:h-20 sm:w-20"
-                  loading="lazy"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold text-charcoal">{c.key}</span>
-                  <span className="block text-sm text-charcoal-muted">{c.tagline}</span>
-                </span>
-                <span className="shrink-0 text-right text-sm font-bold text-gold-dark">
-                  {c.priceConfirmed ? (
-                    <>
-                      <span className="block">5&quot; ₹2,600</span>
-                      <span className="block">6&quot; ₹3,300</span>
-                    </>
-                  ) : (
-                    <span className="text-xs font-semibold text-charcoal-muted">Price on WhatsApp</span>
-                  )}
-                </span>
-              </button>
-            ))}
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="font-display text-2xl text-[#1C1917] sm:text-3xl">Choose a Product</h2>
+              <p className="mt-1 text-sm text-[#57534E]">
+                PLA 3D printed and hand-painted in Jalandhar. Free personalised name included.
+              </p>
+            </div>
+            {catalogLoading && (
+              <span className="text-xs font-medium text-[#57534E]">Syncing studio catalog...</span>
+            )}
           </div>
-          <p className="mt-3 text-xs text-charcoal-muted">
-            * Display base sold separately under Gifting. Ships in insured cushioned packaging.
+
+          {catalogError && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#9E7B34]/40 bg-[#FAF7F2] px-4 py-3 text-xs text-[#1C1917]">
+              <span>{catalogError}</span>
+              <button
+                type="button"
+                onClick={() => void fetchLiveProducts()}
+                className="min-h-[44px] cursor-pointer rounded-sm border border-[#1C1917]/20 bg-white px-3 text-xs font-bold uppercase tracking-wider text-[#1C1917] hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+              >
+                Retry Sync
+              </button>
+            </div>
+          )}
+
+          {/* Category Tabs */}
+          <div
+            className="mt-5 flex flex-wrap gap-2"
+            role="tablist"
+            aria-label="Filter products by category"
+          >
+            {CATEGORY_TABS.map((tab) => {
+              const active = categoryTab === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setCategoryTab(tab)}
+                  className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-sm border px-4 py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
+                    active
+                      ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
+                      : "border-[#1C1917]/15 bg-[#FAF7F2] text-[#57534E] hover:border-[#1C1917]/40 hover:text-[#1C1917]"
+                  }`}
+                >
+                  <span>{tab}</span>
+                  <span className="opacity-75">({categoryCounts[tab]})</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Product Grid */}
+          {filteredProducts.length === 0 ? (
+            <div className="mt-5 rounded-sm border border-[#1C1917]/15 bg-[#FAF7F2] p-6 text-center">
+              <p className="text-sm font-semibold text-[#1C1917]">
+                No active products in {categoryTab} right now.
+              </p>
+              <button
+                type="button"
+                onClick={() => setCategoryTab("All")}
+                className="mt-3 inline-flex min-h-[44px] cursor-pointer items-center rounded-sm border border-[#1C1917]/20 bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#1C1917] hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+              >
+                View All Products
+              </button>
+            </div>
+          ) : (
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {filteredProducts.map((prod) => {
+                const isSelected = selectedProduct.id === prod.id;
+                const summary = getProductCardPriceSummary(prod);
+                const normCat = normalizeOrderCategory(prod.category);
+
+                return (
+                  <button
+                    key={prod.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => handleSelectProduct(prod)}
+                    className={`flex h-full w-full cursor-pointer flex-col justify-between rounded-sm border-2 p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
+                      isSelected
+                        ? "border-[#1C1917] bg-[#FAF5EC]"
+                        : "border-[#1C1917]/12 bg-[#FAF7F2]/45 hover:border-[#1C1917]/40"
+                    }`}
+                  >
+                    <div className="w-full">
+                      <div className="aspect-[4/3] w-full overflow-hidden rounded-sm border border-[#1C1917]/10 bg-[#F3ECE1] p-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={prod.imageUrl}
+                          alt={prod.title}
+                          width={400}
+                          height={300}
+                          className="h-full w-full object-contain"
+                          loading="lazy"
+                        />
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        <span className="rounded-sm border border-[#1C1917]/15 bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#934F5B]">
+                          {normCat}
+                        </span>
+                        {isSelected && (
+                          <span className="rounded-sm bg-[#1C1917] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FAF5EC]">
+                            Selected
+                          </span>
+                        )}
+                      </div>
+
+                      <h3 className="mt-2 font-display text-xl text-[#1C1917]">{prod.title}</h3>
+                      {(prod.tagline || prod.description) && (
+                        <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                          {prod.tagline || prod.description}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-4 flex w-full items-baseline justify-between gap-2 border-t border-[#1C1917]/10 pt-3">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
+                        {summary.sizeMeta}
+                      </span>
+                      <span
+                        className={`font-display text-lg font-bold ${
+                          summary.priced ? "text-[#6D5218]" : "text-xs font-bold text-[#934F5B]"
+                        }`}
+                      >
+                        {summary.priceText}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <p className="mt-4 text-xs text-[#57534E]">
+            * Display bases are sold separately under Gifting. Ships in insured cushioned packaging.
           </p>
-          <div className="mt-6 flex justify-end">
-            <GoldButton onClick={() => setStep(2)}>Continue</GoldButton>
+
+          <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+            {cartItems.length > 0 && (
+              <GhostButton type="button" onClick={handleSkipAddAndContinueWithCart}>
+                Checkout Cart ({totalCartUnits})
+              </GhostButton>
+            )}
+            <GoldButton
+              type="button"
+              disabled={!canContinue(1)}
+              onClick={() => {
+                setComposerEngaged(true);
+                setStep(2);
+              }}
+            >
+              Continue to Customise
+            </GoldButton>
           </div>
         </div>
       )}
 
-      {/* STEP 2: Scale */}
+      {/* STEP 2: Scale, Personalisation & Multi-Item Cart */}
       {step === 2 && (
         <div>
-          <h3 className="font-display text-2xl text-charcoal sm:text-3xl">
-            {isPetCategory ? "Pick a fixed scale" : "Custom Gifting & Display Base sizing"}
-          </h3>
-          <p className="mt-1 text-sm text-charcoal-muted">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#1C1917]/10 pb-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-sm border border-[#1C1917]/10 bg-[#F3ECE1] p-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={selectedProduct.imageUrl}
+                  alt={selectedProduct.title}
+                  width={56}
+                  height={56}
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#934F5B]">
+                  {selectedProductCategory}
+                </p>
+                <h2 className="font-display text-2xl text-[#1C1917] sm:text-3xl">
+                  {selectedProduct.title}
+                </h2>
+              </div>
+            </div>
+
+            <Link
+              href="/how-to-order?from=order&step=2#size-guide"
+              onClick={handleGuideLinkClick("/how-to-order?from=order&step=2#size-guide")}
+              className="inline-flex min-h-[44px] items-center rounded-sm border border-[#9E7B34]/45 bg-[#FAF7F2] px-3.5 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+            >
+              Size comparison &amp; finish guide
+            </Link>
+          </div>
+
+          <p className="mt-3 text-sm text-[#57534E]">
             Free personalised name included. Delivery in {DELIVERY_WINDOW_TEXT} (8 days studio craft + courier transit).
           </p>
+
+          {/* Size Selection */}
           <div className="mt-5">
-            {isPetCategory ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {sizeOptions.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => {
-                      setSizeId(s.id);
-                      pushConfig(category, s.label, inr(s.price));
-                    }}
-                    className={`flex h-full min-h-[168px] cursor-pointer flex-col justify-between rounded-sm border-2 p-5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
-                      sizeId === s.id
-                        ? "border-[#1C1917] bg-[#FAF5EC]"
-                        : "border-[#1C1917]/10 bg-[#FAF5EC]/40 hover:border-[#1C1917]/40"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex w-full items-baseline justify-between gap-2">
-                        <span className="font-display text-2xl text-charcoal">{s.shortLabel}</span>
-                        <span className="font-display text-2xl text-gold-dark">{inr(s.price)}</span>
-                      </div>
-                      <div className="my-3 flex items-center gap-2">
-                        <div className={`h-2 bg-charcoal ${s.sizeInches === 5 ? "w-20" : "w-28"}`} />
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-charcoal-muted">
-                          {s.sizeInches} in height
-                        </span>
-                      </div>
-                    </div>
-                    <span className="text-xs leading-relaxed text-charcoal-muted">{s.detail}</span>
-                  </button>
-                ))}
+            {selectedProductSizes.length > 0 ? (
+              <div>
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#57534E]">
+                  Select Size
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {selectedProductSizes.map((sz) => {
+                    const resolved = resolveSizePrice(selectedProduct, sz);
+                    const active = selectedSize?.id === sz.id;
+                    return (
+                      <button
+                        key={sz.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setSizeId(sz.id);
+                          setComposerEngaged(true);
+                          pushConfig(
+                            selectedProductCategory,
+                            sz.label,
+                            resolved > 0 ? inr(resolved) : "Quote on WhatsApp"
+                          );
+                        }}
+                        className={`flex min-h-[96px] cursor-pointer flex-col justify-between rounded-sm border-2 p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
+                          active
+                            ? "border-[#1C1917] bg-[#FAF5EC]"
+                            : "border-[#1C1917]/12 bg-[#FAF7F2]/50 hover:border-[#1C1917]/40"
+                        }`}
+                      >
+                        <div className="flex w-full items-start justify-between gap-2">
+                          <span className="font-display text-lg font-bold text-[#1C1917]">
+                            {sz.label}
+                          </span>
+                          {sz.popular && (
+                            <span className="shrink-0 rounded-sm border border-[#9E7B34]/50 bg-[#F9F3E4] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#6D5218]">
+                              Popular
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-3 flex w-full items-baseline justify-between gap-2">
+                          <span className="text-xs text-[#57534E]">PLA 3D print + hand-painted</span>
+                          <span className="font-display text-xl font-bold text-[#6D5218]">
+                            {resolved > 0 ? inr(resolved) : "Quote on WhatsApp"}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : selectedProduct.basePrice > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border-2 border-[#1C1917] bg-[#FAF5EC] p-4">
+                <div>
+                  <p className="text-sm font-bold text-[#1C1917]">Standard Studio Edition</p>
+                  <p className="text-xs text-[#57534E]">
+                    {selectedProduct.description ||
+                      selectedProduct.tagline ||
+                      "PLA 3D printed and hand-painted with free personalised name."}
+                  </p>
+                </div>
+                <span className="font-display text-2xl font-bold text-[#6D5218]">
+                  {inr(selectedProduct.basePrice)}
+                </span>
               </div>
             ) : (
-              <div className="border-2 border-charcoal bg-cream p-5">
-                <p className="font-semibold text-charcoal">Custom Gifting &amp; Display Base Quote</p>
-                <p className="mt-1 text-sm leading-relaxed text-charcoal-muted">
-                  Order a custom 3D gift, name keepsake, or standalone Display Base pedestal for a 5-inch or 6-inch pet miniature. We confirm sizing and pricing personally on WhatsApp before any payment.
+              <div className="rounded-sm border-2 border-[#1C1917] bg-[#FAF5EC] p-5">
+                <p className="font-semibold text-[#1C1917]">Custom Quote on WhatsApp</p>
+                <p className="mt-1 text-sm leading-relaxed text-[#57534E]">
+                  {selectedProduct.description ||
+                    selectedProduct.tagline ||
+                    "Order a custom 3D gift, name keepsake, or standalone Display Base pedestal. Our studio confirms exact sizing and pricing personally on WhatsApp."}
                 </p>
                 <a
                   href={whatsappOrderLink(waDisplayBaseSummary())}
@@ -1366,30 +2433,156 @@ export default function OrderBuilder({
                   rel="noreferrer"
                   className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-sm border border-[#1C1917]/25 bg-white px-5 py-2 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
                 >
-                  <MessageCircle className="h-4 w-4" aria-hidden />
-                  Quote Display Base on WhatsApp
+                  <MessageCircle className="h-4 w-4 text-[#1D4E32]" aria-hidden="true" />
+                  Ask Quote on WhatsApp
                 </a>
               </div>
             )}
           </div>
-          {isPetCategory && (
-            <p className="mt-3 text-xs text-charcoal-muted">
-              * Base sold separately under Gifting.{" "}
-              <a
-                href={whatsappOrderLink(waDisplayBaseSummary())}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-rosegold-dark underline"
+
+          {/* Item Customisation Inputs */}
+          <div className="mt-6 space-y-4 rounded-sm border border-[#1C1917]/15 bg-[#FAF7F2]/60 p-4 sm:p-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label={
+                  selectedProductCategory === "Gifting"
+                    ? "Subject / Recipient Name"
+                    : "Pet / Subject Name"
+                }
               >
-                Request Display Base quote on WhatsApp
-              </a>
-            </p>
+                <input
+                  className={inputCls}
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setComposerEngaged(true);
+                  }}
+                  placeholder={
+                    selectedProductCategory === "Gifting"
+                      ? "e.g. Anniversary Name Plaque"
+                      : "e.g. Bruno"
+                  }
+                  maxLength={60}
+                />
+              </Field>
+
+              <Field
+                label="Free Personalised Name Text"
+                hint="Included free of charge with your keepsake."
+              >
+                <input
+                  className={inputCls}
+                  value={tagText}
+                  onChange={(e) => {
+                    setTagText(e.target.value);
+                    setComposerEngaged(true);
+                  }}
+                  placeholder="e.g. Bruno · Forever Loved"
+                  maxLength={40}
+                />
+              </Field>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
+              <div>
+                <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.18em] text-[#57534E]">
+                  Quantity (1-10)
+                </span>
+                <div className="flex items-center rounded-sm border border-[#1C1917]/20 bg-white">
+                  <button
+                    type="button"
+                    disabled={quantity <= 1}
+                    onClick={() => {
+                      setQuantity((q) => Math.max(1, q - 1));
+                      setComposerEngaged(true);
+                    }}
+                    aria-label="Decrease item quantity"
+                    className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center text-[#1C1917] transition hover:bg-[#FAF5EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Minus className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <span className="flex-1 text-center text-sm font-bold tabular-nums text-[#1C1917]">
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={quantity >= 10}
+                    onClick={() => {
+                      setQuantity((q) => Math.min(10, q + 1));
+                      setComposerEngaged(true);
+                    }}
+                    aria-label="Increase item quantity"
+                    className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center text-[#1C1917] transition hover:bg-[#FAF5EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <Field label="Item Notes (markings, collar, pose, or custom gift notes)">
+                <textarea
+                  className={`${inputCls} min-h-[44px]`}
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => {
+                    setNotes(e.target.value);
+                    setComposerEngaged(true);
+                  }}
+                  placeholder="e.g. white chest patch, sitting pose, red collar"
+                  maxLength={400}
+                />
+              </Field>
+            </div>
+
+            {currentUnitPrice > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1C1917]/10 pt-3 text-xs">
+                <span className="text-[#57534E]">
+                  Item Subtotal ({quantity} x {inr(currentUnitPrice)})
+                </span>
+                <span className="font-display text-lg font-bold text-[#1C1917]">
+                  {inr(currentUnitPrice * quantity)}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {cartItems.length > 0 && composerEngaged && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-sm border border-[#9E7B34]/40 bg-[#FAF5EC] px-4 py-2.5 text-xs text-[#1C1917]">
+              <span>
+                Continuing will include <strong>{selectedProduct.title}</strong> alongside your{" "}
+                {cartItems.length} existing cart {cartItems.length === 1 ? "item" : "items"}.
+              </span>
+              <button
+                type="button"
+                onClick={handleSkipAddAndContinueWithCart}
+                className="min-h-[44px] cursor-pointer px-2 font-bold text-[#934F5B] underline hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+              >
+                Skip this &amp; use existing cart only
+              </button>
+            </div>
           )}
-          <div className="mt-6 flex justify-between gap-3">
-            <GhostButton onClick={() => setStep(1)}>Back</GhostButton>
-            <GoldButton disabled={!canContinue(2)} onClick={() => setStep(3)}>
-              Continue
-            </GoldButton>
+
+          {/* Action Buttons */}
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <GhostButton type="button" onClick={() => setStep(1)}>
+              Back
+            </GhostButton>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <GhostButton
+                type="button"
+                disabled={!canContinue(2)}
+                onClick={handleAddToCartAndPickAnother}
+              >
+                Add to Cart &amp; Pick Another
+              </GhostButton>
+              <GoldButton
+                type="button"
+                disabled={!canContinue(2)}
+                onClick={handleContinueFromStep2}
+              >
+                Continue with Order
+              </GoldButton>
+            </div>
           </div>
         </div>
       )}
@@ -1397,14 +2590,28 @@ export default function OrderBuilder({
       {/* STEP 3: Authenticated Upload vs Guest WhatsApp Flow */}
       {step === 3 && (
         <div>
-          <h3 className="font-display text-2xl text-[#1C1917] sm:text-3xl">
-            {isPetCategory ? "Share your 4 craft angles" : "Reference inspiration or sketches (optional)"}
-          </h3>
-          <p className="mt-1 text-sm text-[#57534E]">
-            {isPetCategory
-              ? "All 4 angles help our Jalandhar sculptors match ear set, coat patches, stance, and tail carriage."
-              : "Signed-in accounts can upload sketches online, or continue as a WhatsApp guest and share photos directly in chat."}
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-2xl text-[#1C1917] sm:text-3xl">
+                {requiresPetPhotos
+                  ? "Share your 4 craft angles"
+                  : "Reference inspiration or sketches (optional)"}
+              </h2>
+              <p className="mt-1 text-sm text-[#57534E]">
+                {requiresPetPhotos
+                  ? "All 4 angles help our Jalandhar sculptors match ear set, coat patches, stance, and tail carriage."
+                  : "Photos are optional for Gifting & Display Base items. Signed-in accounts can upload reference sketches or logos, or proceed directly."}
+              </p>
+            </div>
+
+            <Link
+              href="/how-to-order?from=order&step=3#photo-guide"
+              onClick={handleGuideLinkClick("/how-to-order?from=order&step=3#photo-guide")}
+              className="inline-flex min-h-[44px] items-center rounded-sm border border-[#9E7B34]/45 bg-[#FAF7F2] px-3.5 py-2 text-xs font-semibold text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+            >
+              4-angle photo tips -&gt; How to Order
+            </Link>
+          </div>
 
           {loading ? (
             <div className="mt-5 rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC] p-6 text-sm text-[#57534E]">
@@ -1412,7 +2619,7 @@ export default function OrderBuilder({
             </div>
           ) : me !== null ? (
             <>
-              {isPetCategory && (
+              {requiresPetPhotos && (
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#9E7B34]/40 bg-[#FAF5EC] p-4">
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-[#1C1917]">
@@ -1422,7 +2629,7 @@ export default function OrderBuilder({
                     </p>
                     <p className="mt-0.5 text-xs text-[#57534E]">
                       {skipPhotosForNow
-                        ? "Complete your order and 75% advance now, then upload your 4 pet photos inside your order page (/dashboard/orders/[id])."
+                        ? "Complete your order and advance payment now, then upload your 4 pet photos inside your order page."
                         : "Prefer to reserve your sculpting slot first? Toggle this option to upload photos after checkout."}
                     </p>
                   </div>
@@ -1444,16 +2651,16 @@ export default function OrderBuilder({
                 </div>
               )}
 
-              {isPetCategory && skipPhotosForNow ? (
+              {requiresPetPhotos && skipPhotosForNow ? (
                 <div className="mt-4 rounded-sm border border-[#1C1917]/15 bg-white p-5">
                   <div className="flex items-start gap-3">
-                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#9E7B34]" aria-hidden />
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#9E7B34]" aria-hidden="true" />
                     <div>
                       <p className="text-sm font-semibold text-[#1C1917]">
                         Post-order photo upload enabled
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                        You can finish your order details, accept our policies, and pay the 75% advance now. Once confirmed, upload all 4 pet angles from your order page whenever your photos are ready.
+                        You can finish your delivery details, choose your advance split, and pay now. Once confirmed, upload all 4 pet angles from your order page whenever ready.
                       </p>
                       <button
                         type="button"
@@ -1467,7 +2674,7 @@ export default function OrderBuilder({
                 </div>
               ) : (
                 <>
-                  {isPetCategory && (
+                  {requiresPetPhotos && (
                     <div className="mt-5 grid gap-4 sm:grid-cols-2">
                       {REQUIRED_SLOTS.map((slot) => (
                         <AngleSlotCard
@@ -1484,15 +2691,17 @@ export default function OrderBuilder({
                     </div>
                   )}
 
-                  {/* Optional Additional Angles */}
+                  {/* Optional Additional Angles / Reference Sketches */}
                   <div className="mt-5 rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC]/50 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p className="text-sm font-bold text-[#1C1917]">
-                          {isPetCategory ? "Optional Additional Angles" : "Reference Photos"}
+                          {requiresPetPhotos
+                            ? "Optional Additional Angles"
+                            : "Reference Photos or Sketches (Optional)"}
                         </p>
                         <p className="text-xs text-[#57534E]">
-                          Collar details, paw pads, top-down markings, or gift sketches (up to 4 extra photos, 75 MB max each).
+                          Collar details, paw pads, logo marks, or gift sketches (up to 4 extra photos, 75 MB max each).
                         </p>
                       </div>
                       <button
@@ -1501,7 +2710,7 @@ export default function OrderBuilder({
                         onClick={() => extraInputRef.current?.click()}
                         className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-sm border border-[#1C1917]/25 bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <Plus className="h-4 w-4" aria-hidden />
+                        <Plus className="h-4 w-4" aria-hidden="true" />
                         {uploadingSlots.extras ? "Uploading..." : "Add extra photos"}
                       </button>
                       <input
@@ -1520,11 +2729,16 @@ export default function OrderBuilder({
                     {photos.extras.length > 0 && (
                       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                         {photos.extras.map((extra, idx) => (
-                          <div key={extra.id} className="relative rounded-sm border border-[#1C1917]/15 bg-white p-1.5">
+                          <div
+                            key={extra.id}
+                            className="relative rounded-sm border border-[#1C1917]/15 bg-white p-1.5"
+                          >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={extra.url}
                               alt={`Extra angle ${idx + 1}`}
+                              width={200}
+                              height={200}
                               className="aspect-square w-full bg-[#F3ECE1] object-contain p-1"
                             />
                             <button
@@ -1536,7 +2750,7 @@ export default function OrderBuilder({
                                 }))
                               }
                               aria-label={`Remove extra photo ${idx + 1}`}
-                              className="mt-1.5 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-sm border border-red-200 text-xs font-semibold text-red-700 hover:border-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+                              className="mt-1.5 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] text-xs font-semibold text-[#7D2B33] hover:border-[#7D2B33] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
                             >
                               Remove
                             </button>
@@ -1546,8 +2760,8 @@ export default function OrderBuilder({
                     )}
                   </div>
 
-                  {isPetCategory && missingRequiredSlots.length > 0 && (
-                    <p className="mt-3 text-xs font-medium text-[#96555F]">
+                  {requiresPetPhotos && missingRequiredSlots.length > 0 && (
+                    <p className="mt-3 text-xs font-medium text-[#934F5B]">
                       Still needed before next step: {missingRequiredSlots.join(", ")}. Or toggle &quot;Skip photos for now &amp; upload after order&quot; above.
                     </p>
                   )}
@@ -1555,88 +2769,104 @@ export default function OrderBuilder({
               )}
             </>
           ) : (
-            <div className="mt-5 grid gap-4 lg:grid-cols-2">
-              {/* Option 1: Sign In to Upload Photos Online */}
-              <div className="flex min-w-0 flex-col justify-between rounded-sm border-2 border-[#1C1917] bg-[#FAF5EC] p-5">
-                <div>
-                  <span className="inline-block rounded-sm border border-[#9E7B34]/50 bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#7C6510]">
-                    Option 1 · Online Upload
-                  </span>
-                  <h4 className="mt-2.5 font-display text-xl text-[#1C1917]">
-                    Upload Photos Online (Sign In)
-                  </h4>
-                  <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                    Sign in via Email OTP right here or Continue with Google to unlock the 4 craft angle uploaders without losing your selected category or scale.
-                  </p>
+            <div className="mt-5 space-y-4">
+              {!requiresPetPhotos && (
+                <div className="rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-4 py-3 text-xs font-medium text-[#1D4E32]">
+                  Your selection only contains Gifting / Display Base items, so reference photos are optional. You can sign in to attach sketches, or proceed directly below.
                 </div>
+              )}
 
-                <div className="mt-4 border-t border-[#1C1917]/10 pt-4">
-                  <InlineAuthPanel
-                    idPrefix="step3"
-                    otpEmail={otpEmail}
-                    onChangeOtpEmail={setOtpEmail}
-                    otpCode={otpCode}
-                    onChangeOtpCode={setOtpCode}
-                    otpSent={otpSent}
-                    onResetOtp={() => {
-                      setOtpSent(false);
-                      setOtpCode("");
-                      setOtpError("");
-                    }}
-                    otpBusy={otpBusy}
-                    googleBusy={googleBusy}
-                    otpMessage={otpMessage}
-                    otpError={otpError}
-                    verifyLabel="Verify & Unlock Uploader"
-                    onGoogleSignIn={() => void handleGoogleSignIn()}
-                    onRequestOtp={() => void handleRequestInlineOtp()}
-                    onVerifyOtp={() => void handleVerifyInlineOtp()}
-                  />
-                </div>
-              </div>
-
-              {/* Option 2: WhatsApp Guest (No Login Needed) */}
-              <div className="flex min-w-0 flex-col justify-between rounded-sm border border-[#1C1917]/20 bg-white p-5">
-                <div>
-                  <span className="inline-block rounded-sm border border-[#B76E79]/40 bg-[#F7E8E4] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#96555F]">
-                    Option 2 · No Login Needed
-                  </span>
-                  <h4 className="mt-2.5 font-display text-xl text-[#1C1917]">
-                    Continue as WhatsApp Guest
-                  </h4>
-                  <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                    Skip website login and online photo uploads. Fill in your delivery details now and send your 4 pet photos directly in our WhatsApp chat (+91 98780 70123) right after submitting.
-                  </p>
-                  {whatsappGuestMode && (
-                    <p className="mt-3 rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-3 py-2 text-xs font-semibold text-[#1D4E32]">
-                      WhatsApp Guest mode is selected. You can proceed directly to Step 4.
+              <div className="grid gap-4 lg:grid-cols-2">
+                {/* Option 1: Sign In to Upload Photos Online */}
+                <div className="flex min-w-0 flex-col justify-between rounded-sm border-2 border-[#1C1917] bg-[#FAF5EC] p-5">
+                  <div>
+                    <span className="inline-block rounded-sm border border-[#9E7B34]/50 bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#6D5218]">
+                      Option 1 · Online Upload
+                    </span>
+                    <h3 className="mt-2.5 font-display text-xl text-[#1C1917]">
+                      {requiresPetPhotos
+                        ? "Upload Photos Online (Sign In)"
+                        : "Sign In to Upload Sketches & Pay Online"}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                      Sign in via Email OTP right here or Continue with Google to unlock online uploaders without losing your cart or selections.
                     </p>
-                  )}
+                  </div>
+
+                  <div className="mt-4 border-t border-[#1C1917]/10 pt-4">
+                    <InlineAuthPanel
+                      idPrefix="step3"
+                      otpEmail={otpEmail}
+                      onChangeOtpEmail={setOtpEmail}
+                      otpCode={otpCode}
+                      onChangeOtpCode={setOtpCode}
+                      otpSent={otpSent}
+                      onResetOtp={() => {
+                        setOtpSent(false);
+                        setOtpCode("");
+                        setOtpError("");
+                      }}
+                      otpBusy={otpBusy}
+                      googleBusy={googleBusy}
+                      otpMessage={otpMessage}
+                      otpError={otpError}
+                      verifyLabel="Verify & Unlock Uploader"
+                      onGoogleSignIn={() => void handleGoogleSignIn()}
+                      onRequestOtp={() => void handleRequestInlineOtp()}
+                      onVerifyOtp={() => void handleVerifyInlineOtp()}
+                    />
+                  </div>
                 </div>
 
-                <div className="mt-5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setWhatsappGuestMode(true);
-                      setSkipPhotosForNow(false);
-                      setError("");
-                      setStep(4);
-                    }}
-                    className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#1C1917] bg-white px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:bg-[#FAF5EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2"
-                  >
-                    <MessageCircle className="h-4 w-4 text-[#96555F]" aria-hidden />
-                    Continue as WhatsApp Guest (No Login Needed)
-                  </button>
+                {/* Option 2: WhatsApp Guest (No Login Needed) */}
+                <div className="flex min-w-0 flex-col justify-between rounded-sm border border-[#1C1917]/20 bg-white p-5">
+                  <div>
+                    <span className="inline-block rounded-sm border border-[#B76E79]/40 bg-[#F7E8E4] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#934F5B]">
+                      Option 2 · No Login Needed
+                    </span>
+                    <h3 className="mt-2.5 font-display text-xl text-[#1C1917]">
+                      Continue as WhatsApp Guest
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
+                      Skip website login and online photo uploads. Fill in your delivery details now and share any photos directly in our WhatsApp chat (+91 98780 70123).
+                    </p>
+                    {whatsappGuestMode && (
+                      <p className="mt-3 rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-3 py-2 text-xs font-semibold text-[#1D4E32]">
+                        WhatsApp Guest mode is selected. You can proceed directly to Step 4.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWhatsappGuestMode(true);
+                        setSkipPhotosForNow(false);
+                        setError("");
+                        setStep(4);
+                      }}
+                      className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#1C1917] bg-white px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:bg-[#FAF5EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2"
+                    >
+                      <MessageCircle className="h-4 w-4 text-[#934F5B]" aria-hidden="true" />
+                      Continue as WhatsApp Guest (No Login Needed)
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
           <div className="mt-6 flex justify-between gap-3">
-            <GhostButton onClick={() => setStep(2)}>Back</GhostButton>
-            {(me !== null || !isPetCategory || whatsappGuestMode) && (
-              <GoldButton disabled={!canContinue(3)} onClick={() => setStep(4)}>
+            <GhostButton type="button" onClick={() => setStep(2)}>
+              Back
+            </GhostButton>
+            {(me !== null || !requiresPetPhotos || whatsappGuestMode) && (
+              <GoldButton
+                type="button"
+                disabled={!canContinue(3)}
+                onClick={() => setStep(4)}
+              >
                 {isAnyUploading ? "Uploading..." : "Continue"}
               </GoldButton>
             )}
@@ -1647,38 +2877,72 @@ export default function OrderBuilder({
       {/* STEP 4: Details & PIN-code Arrival Estimator */}
       {step === 4 && (
         <div className="space-y-5">
-          <h3 className="font-display text-2xl text-[#1C1917] sm:text-3xl">Keepsake &amp; delivery details</h3>
+          <h2 className="font-display text-2xl text-[#1C1917] sm:text-3xl">
+            Delivery &amp; contact details
+          </h2>
+
           {whatsappGuestMode && !me && (
             <div className="rounded-sm border border-[#B76E79]/40 bg-[#F7E8E4] px-4 py-3 text-xs text-[#1C1917]">
-              <strong>WhatsApp Guest Mode:</strong> Complete your details below, then share your 4 pet photos directly in our WhatsApp chat after submitting.
+              <strong>WhatsApp Guest Mode:</strong> Complete your details below, then share your photos directly in our WhatsApp chat after submitting.
             </div>
           )}
-          {skipPhotosForNow && me && isPetCategory && (
+
+          {skipPhotosForNow && me && requiresPetPhotos && (
             <div className="rounded-sm border border-[#9E7B34]/40 bg-[#FAF5EC] px-4 py-3 text-xs text-[#1C1917]">
               <strong>Upload Photos After Order:</strong> Reserve your sculpting slot now and upload your 4 pet photos inside your order page after checkout.
             </div>
           )}
-          <Field label={category === "Gifting" ? "Gift / Occasion Name *" : "Pet Name *"}>
-            <input
-              className={inputCls}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={category === "Gifting" ? "e.g. Anniversary Name Sign" : "e.g. Bruno"}
-              maxLength={60}
-            />
-          </Field>
-          <Field
-            label="Free Personalised Name Text"
-            hint="Included free of charge with your keepsake. Display base sold separately under Gifting."
-          >
-            <input
-              className={inputCls}
-              value={tagText}
-              onChange={(e) => setTagText(e.target.value)}
-              placeholder="e.g. Bruno · Forever Loved"
-              maxLength={40}
-            />
-          </Field>
+
+          {cartItems.length === 0 ? (
+            <div className="grid gap-5 rounded-sm border border-[#1C1917]/15 bg-[#FAF7F2]/60 p-4 sm:grid-cols-2">
+              <Field
+                label={
+                  selectedProductCategory === "Gifting"
+                    ? "Gift / Occasion Name"
+                    : "Pet Name *"
+                }
+              >
+                <input
+                  className={inputCls}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={
+                    selectedProductCategory === "Gifting"
+                      ? "e.g. Anniversary Name Sign"
+                      : "e.g. Bruno"
+                  }
+                  maxLength={60}
+                />
+              </Field>
+              <Field
+                label="Free Personalised Name Text"
+                hint="Included free of charge with your keepsake."
+              >
+                <input
+                  className={inputCls}
+                  value={tagText}
+                  onChange={(e) => setTagText(e.target.value)}
+                  placeholder="e.g. Bruno · Forever Loved"
+                  maxLength={40}
+                />
+              </Field>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-[#1C1917]/15 bg-[#FAF7F2] px-4 py-3 text-xs">
+              <span className="text-[#1C1917]">
+                Confirming delivery details for <strong>{effectiveTotalUnits}</strong>{" "}
+                {effectiveTotalUnits === 1 ? "item" : "items"} in your cart.
+              </span>
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className="min-h-[44px] cursor-pointer px-2 font-bold text-[#934F5B] underline hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+              >
+                Edit items
+              </button>
+            </div>
+          )}
+
           <Field label="Your Full Name *">
             <input
               className={inputCls}
@@ -1688,6 +2952,7 @@ export default function OrderBuilder({
               maxLength={80}
             />
           </Field>
+
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="WhatsApp / Phone *">
               <input
@@ -1698,7 +2963,10 @@ export default function OrderBuilder({
                 maxLength={20}
               />
             </Field>
-            <Field label="Email Address *" hint="Used for Email OTP login, order updates & 360° video alerts.">
+            <Field
+              label="Email Address *"
+              hint="Used for Email OTP login, order updates & 360-degree video alerts."
+            >
               <input
                 type="email"
                 className={inputCls}
@@ -1709,6 +2977,7 @@ export default function OrderBuilder({
               />
             </Field>
           </div>
+
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Delivery City">
               <input
@@ -1732,113 +3001,272 @@ export default function OrderBuilder({
           </div>
 
           {deliveryEta && (
-            <div className="border border-charcoal/15 bg-cream/70 p-4 text-xs">
-              <p className="font-bold uppercase tracking-[0.14em] text-gold-dark">
+            <div className="rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC] p-4 text-xs">
+              <p className="font-bold uppercase tracking-[0.14em] text-[#6D5218]">
                 Estimated Delivery for PIN {deliveryEta.pincode}
               </p>
-              <p className="mt-1 text-charcoal">
-                <strong>{deliveryEta.totalMinDays}-{deliveryEta.totalMaxDays} days total</strong> ({deliveryEta.dispatchDays} days studio dispatch + {deliveryEta.transitMinDays}-{deliveryEta.transitMaxDays} days courier to {deliveryEta.regionLabel}). Expected window: <strong>{deliveryEta.deliveryWindowLabel}</strong>.
+              <p className="mt-1 text-[#1C1917]">
+                <strong>
+                  {deliveryEta.totalMinDays}-{deliveryEta.totalMaxDays} days total
+                </strong>{" "}
+                ({deliveryEta.dispatchDays} days studio dispatch + {deliveryEta.transitMinDays}-
+                {deliveryEta.transitMaxDays} days courier to {deliveryEta.regionLabel}). Expected window:{" "}
+                <strong>{deliveryEta.deliveryWindowLabel}</strong>.
               </p>
             </div>
           )}
 
-          <Field label="Studio Notes (markings, collar, custom instructions)">
-            <textarea
-              className={`${inputCls} min-h-24`}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. white chest patch, sitting pose, red collar"
-              maxLength={1000}
-            />
-          </Field>
+          {cartItems.length === 0 && (
+            <Field label="Studio Notes (markings, collar, custom instructions)">
+              <textarea
+                className={`${inputCls} min-h-24`}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="e.g. white chest patch, sitting pose, red collar"
+                maxLength={1000}
+              />
+            </Field>
+          )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-charcoal/10 pt-4 text-xs">
-            <span className="text-charcoal-muted">* Display base sold separately under Gifting.</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1C1917]/10 pt-4 text-xs">
+            <span className="text-[#57534E]">* Display base sold separately under Gifting.</span>
             <a
               href={whatsappOrderLink(waDisplayBaseSummary())}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 font-semibold text-[#96555F] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 font-semibold text-[#934F5B] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
             >
-              <MessageCircle className="h-3.5 w-3.5" aria-hidden />
+              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
               Ask for Display Base quote on WhatsApp
             </a>
           </div>
 
           <div className="flex justify-between gap-3 pt-1">
-            <GhostButton onClick={() => setStep(3)}>Back</GhostButton>
-            <GoldButton disabled={!canContinue(4)} onClick={() => setStep(5)}>
-              Review &amp; Reserve
+            <GhostButton type="button" onClick={() => setStep(3)}>
+              Back
+            </GhostButton>
+            <GoldButton
+              type="button"
+              disabled={!canContinue(4)}
+              onClick={() => setStep(5)}
+            >
+              Review &amp; Checkout
             </GoldButton>
           </div>
         </div>
       )}
 
-      {/* STEP 5: Review, Terms Acceptance, Guest Continuity & Fast Razorpay Checkout */}
+      {/* STEP 5: Checkout, Customer Advance Split Choice & T&C Acceptance */}
       {step === 5 && (
         <div>
-          <h3 className="font-display text-2xl text-[#1C1917] sm:text-3xl">Review &amp; confirm</h3>
-          <div className="mt-5 space-y-3 rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC]/70 p-5 text-sm">
-            <p className="flex justify-between gap-4">
-              <span className="text-[#57534E]">Item</span>
-              <span className="text-right font-semibold text-[#1C1917]">
-                {category} · {sizeLabel}
-              </span>
-            </p>
-            <p className="flex justify-between gap-4">
-              <span className="text-[#57534E]">Craft finish</span>
-              <span className="text-right font-medium text-[#1C1917]">
-                PLA 3D print + hand-painted
-              </span>
-            </p>
-            <p className="flex justify-between gap-4">
-              <span className="text-[#57534E]">Subject</span>
-              <span className="text-right font-semibold text-[#1C1917]">
-                {name}
-                {tagText ? ` · Name: "${tagText}"` : " · Free name included"}
-              </span>
-            </p>
-            <p className="flex justify-between gap-4">
-              <span className="text-[#57534E]">Photos</span>
-              <span className="text-right font-semibold text-[#1C1917]">
-                {allOrderedPhotos.length > 0
-                  ? `${allOrderedPhotos.length} uploaded`
-                  : skipPhotosForNow
-                    ? "Upload after order in dashboard"
-                    : whatsappGuestMode
-                      ? "Share 4 photos in WhatsApp chat"
-                      : "0 uploaded"}
-              </span>
-            </p>
-            <p className="flex justify-between gap-4">
-              <span className="text-[#57534E]">Expected delivery</span>
-              <span className="text-right font-semibold text-[#1C1917]">
-                {deliveryEta
-                  ? `${deliveryEta.totalMinDays}-${deliveryEta.totalMaxDays} days (${deliveryEta.deliveryWindowLabel})`
-                  : DELIVERY_WINDOW_TEXT}
-              </span>
-            </p>
+          <h2 className="font-display text-2xl text-[#1C1917] sm:text-3xl">Review &amp; confirm</h2>
+
+          {/* Full Itemized Summary */}
+          <div className="mt-5 space-y-4 rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC]/70 p-4 text-sm sm:p-5">
+            <div>
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#6D5218]">
+                Itemized Summary ({effectiveTotalUnits}{" "}
+                {effectiveTotalUnits === 1 ? "piece" : "pieces"})
+              </p>
+              <ul className="divide-y divide-[#1C1917]/10 rounded-sm border border-[#1C1917]/10 bg-white">
+                {effectiveItems.map((it) => {
+                  const lineTotal = it.unitPrice > 0 ? it.unitPrice * it.quantity : 0;
+                  return (
+                    <li
+                      key={it.id}
+                      className="flex flex-col gap-2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-sm border border-[#1C1917]/10 bg-[#F3ECE1] p-1">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={it.imageUrl || "/images/decor.webp"}
+                            alt={it.title}
+                            width={48}
+                            height={48}
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
+                        <div className="min-w-0 text-xs">
+                          <p className="font-bold text-[#1C1917]">
+                            {it.title} ({it.category})
+                          </p>
+                          <p className="text-[#57534E]">
+                            {it.sizeLabel} x {it.quantity}
+                          </p>
+                          {(it.subjectName || it.tagText) && (
+                            <p className="text-[#1C1917]">
+                              {it.subjectName ? `Subject: ${it.subjectName}` : ""}
+                              {it.subjectName && it.tagText ? " · " : ""}
+                              {it.tagText ? `Personalised name: "${it.tagText}"` : ""}
+                            </p>
+                          )}
+                          {it.notes && <p className="text-[#57534E]">Notes: {it.notes}</p>}
+                        </div>
+                      </div>
+                      <div className="text-right text-xs sm:shrink-0">
+                        <p className="text-sm font-bold tabular-nums text-[#1C1917]">
+                          {lineTotal > 0 ? inr(lineTotal) : "Quote on WhatsApp"}
+                        </p>
+                        {it.quantity > 1 && it.unitPrice > 0 && (
+                          <p className="text-[11px] text-[#57534E]">
+                            {it.quantity} x {inr(it.unitPrice)}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            <div className="space-y-2 border-t border-[#1C1917]/10 pt-3 text-xs sm:text-sm">
+              <p className="flex justify-between gap-4">
+                <span className="text-[#57534E]">Craft finish</span>
+                <span className="text-right font-medium text-[#1C1917]">
+                  PLA 3D print + hand-painted
+                </span>
+              </p>
+              <p className="flex justify-between gap-4">
+                <span className="text-[#57534E]">Photos</span>
+                <span className="text-right font-semibold text-[#1C1917]">
+                  {allOrderedPhotos.length > 0
+                    ? `${allOrderedPhotos.length} uploaded`
+                    : !requiresPetPhotos
+                      ? "Optional for Gifting"
+                      : skipPhotosForNow
+                        ? "Upload after order in dashboard"
+                        : whatsappGuestMode
+                          ? "Share 4 photos in WhatsApp chat"
+                          : "0 uploaded"}
+                </span>
+              </p>
+              <p className="flex justify-between gap-4">
+                <span className="text-[#57534E]">Expected delivery</span>
+                <span className="text-right font-semibold text-[#1C1917]">
+                  {deliveryEta
+                    ? `${deliveryEta.totalMinDays}-${deliveryEta.totalMaxDays} days (${deliveryEta.deliveryWindowLabel})`
+                    : DELIVERY_WINDOW_TEXT}
+                </span>
+              </p>
+            </div>
+
             <div className="border-t border-[#1C1917]/10 pt-3">
-              {price ? (
+              {totalPrice > 0 ? (
                 <>
-                  <p className="flex justify-between text-base">
-                    <span className="font-semibold text-[#1C1917]">Total</span>
-                    <span className="font-display text-2xl text-[#1C1917]">{inr(price)}</span>
-                  </p>
-                  {loading ? (
-                    <p className="mt-1 text-xs text-[#57534E]">Checking account status...</p>
-                  ) : me && split ? (
-                    <>
-                      <p className="mt-2 rounded-sm bg-[#9E7B34]/15 px-3 py-2 text-xs font-semibold text-[#6D5218]">
-                        Pay {inr(split.advance)} now (75% advance), {inr(split.balance)} after 360° video approval
-                      </p>
-                      <p className="mt-2 text-xs text-[#57534E]">
-                        Free personalised name, insured cushioned packaging, and 360° video sign-off included. * Base sold separately under Gifting.
-                      </p>
-                    </>
-                  ) : (
-                    <p className="mt-2 rounded-sm bg-[#F3ECE1] px-3 py-2 text-xs font-semibold text-[#1C1917]">
-                      Sign in via Email OTP or Google to pay online via Razorpay, or send on WhatsApp as a guest.
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="text-base font-semibold text-[#1C1917]">Order Total</span>
+                    <span className="font-display text-2xl font-bold text-[#1C1917]">
+                      {inr(totalPrice)}
+                    </span>
+                  </div>
+                  {hasQuoteOnlyItems && (
+                    <p className="mt-1 text-xs font-medium text-[#934F5B]">
+                      Includes custom-quoted item(s) whose pricing will be confirmed with you on WhatsApp.
+                    </p>
+                  )}
+
+                  {/* Advance % Control */}
+                  <div className="mt-4 rounded-sm border border-[#9E7B34]/40 bg-white p-4">
+                    {minAdv < 100 ? (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold uppercase tracking-wider text-[#1C1917]">
+                            Choose Upfront Payment Split
+                          </span>
+                          <span className="text-xs font-semibold text-[#6D5218]">
+                            Min {minAdv}% required
+                          </span>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {[
+                            { pct: minAdv, label: `${minAdv}% (Minimum)` },
+                            ...(minAdv < 85 ? [{ pct: 85, label: "85%" }] : []),
+                            { pct: 100, label: "100% (Full)" },
+                          ].map((preset) => {
+                            const active = chosenAdvancePct === preset.pct;
+                            return (
+                              <button
+                                key={preset.pct}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => {
+                                  setAdvanceTouched(true);
+                                  setCustomerAdvancePct(preset.pct);
+                                }}
+                                className={`min-h-[44px] cursor-pointer rounded-sm border px-3.5 py-2 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
+                                  active
+                                    ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
+                                    : "border-[#1C1917]/20 bg-[#FAF7F2] text-[#1C1917] hover:border-[#1C1917]"
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <label
+                          htmlFor="dikor-advance-slider"
+                          className="mt-3 block text-xs font-semibold text-[#57534E]"
+                        >
+                          Adjust split ({minAdv}% to 100%):{" "}
+                          <strong className="text-[#1C1917]">{chosenAdvancePct}% upfront</strong>
+                        </label>
+                        <input
+                          id="dikor-advance-slider"
+                          type="range"
+                          min={minAdv}
+                          max={100}
+                          step={minAdv % 5 === 0 ? 5 : 1}
+                          value={chosenAdvancePct}
+                          onChange={(e) => {
+                            setAdvanceTouched(true);
+                            setCustomerAdvancePct(Number(e.target.value));
+                          }}
+                          className="mt-1 h-11 w-full cursor-pointer accent-[#9E7B34] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+                        />
+
+                        <div className="mt-2 grid gap-2 border-t border-[#1C1917]/10 pt-3 text-xs sm:grid-cols-2">
+                          <div className="rounded-sm bg-[#F9F3E4] px-3 py-2">
+                            <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#6D5218]">
+                              Pay Today ({chosenAdvancePct}%)
+                            </span>
+                            <span className="font-display text-lg font-bold text-[#1C1917]">
+                              {inr(payNow)}
+                            </span>
+                          </div>
+                          <div className="rounded-sm bg-[#FAF7F2] px-3 py-2">
+                            <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
+                              Remaining After Approval ({100 - chosenAdvancePct}%)
+                            </span>
+                            <span className="font-display text-lg font-bold text-[#1C1917]">
+                              {chosenAdvancePct === 100 ? "₹0 (Paid in Full)" : inr(payRemaining)}
+                            </span>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                          <p className="font-bold uppercase tracking-wider text-[#1C1917]">
+                            100% Full Payment ({inr(totalPrice)})
+                          </p>
+                          <p className="mt-0.5 text-[#57534E]">
+                            Zero balance due after 360-degree craft proof video approval.
+                          </p>
+                        </div>
+                        <span className="font-display text-xl font-bold text-[#1D4E32]">
+                          {inr(totalPrice)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {!me && !loading && (
+                    <p className="mt-3 rounded-sm bg-[#F3ECE1] px-3 py-2 text-xs font-semibold text-[#1C1917]">
+                      Sign in via Email OTP or Google below to pay online via Razorpay, or send on WhatsApp as a guest.
                     </p>
                   )}
                 </>
@@ -1856,7 +3284,7 @@ export default function OrderBuilder({
               htmlFor="dikor-accept-terms"
               className={`flex min-h-[44px] cursor-pointer items-start gap-3 rounded-sm border p-3.5 text-xs leading-relaxed transition ${
                 termsError
-                  ? "border-red-600 bg-red-50/70 text-[#1C1917]"
+                  ? "border-[#7D2B33] bg-[#FAEEEE] text-[#1C1917]"
                   : acceptedTerms
                     ? "border-[#1C1917] bg-[#FAF5EC] text-[#1C1917]"
                     : "border-[#1C1917]/20 bg-white text-[#1C1917] hover:border-[#1C1917]/50"
@@ -1884,7 +3312,7 @@ export default function OrderBuilder({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="font-semibold text-[#96555F] underline underline-offset-2 hover:text-[#1C1917]"
+                  className="font-semibold text-[#934F5B] underline underline-offset-2 hover:text-[#1C1917]"
                 >
                   Terms &amp; Conditions
                 </Link>{" "}
@@ -1894,7 +3322,7 @@ export default function OrderBuilder({
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
-                  className="font-semibold text-[#96555F] underline underline-offset-2 hover:text-[#1C1917]"
+                  className="font-semibold text-[#934F5B] underline underline-offset-2 hover:text-[#1C1917]"
                 >
                   Return &amp; Refund Policy
                 </Link>
@@ -1902,20 +3330,29 @@ export default function OrderBuilder({
               </span>
             </label>
             {termsError && (
-              <p role="alert" className="mt-2 text-xs font-semibold text-red-700">
+              <p role="alert" className="mt-2 text-xs font-semibold text-[#7D2B33]">
                 {termsError}
               </p>
             )}
           </div>
 
-          {price ? (
+          {totalPrice > 0 ? (
             loading ? (
               <p className="mt-5 text-sm text-[#57534E]">Checking account status...</p>
             ) : me ? (
               <div className="mt-6 space-y-3">
                 <div className="flex flex-col gap-3 sm:flex-row">
-                  <GoldButton disabled={busy} className="flex-1" onClick={() => handleCreateOrder("razorpay")}>
-                    {busy ? "Reserving..." : `Pay 75% Advance (${inr(split!.advance)}) via Razorpay`}
+                  <GoldButton
+                    type="button"
+                    disabled={busy}
+                    className="flex-1"
+                    onClick={() => handleCreateOrder("razorpay")}
+                  >
+                    {busy
+                      ? "Reserving..."
+                      : chosenAdvancePct === 100
+                        ? `Pay Full (${inr(payNow)}) via Razorpay`
+                        : `Pay ${chosenAdvancePct}% Advance (${inr(payNow)}) via Razorpay`}
                   </GoldButton>
                   <button
                     type="button"
@@ -1923,7 +3360,7 @@ export default function OrderBuilder({
                     onClick={() => handleCreateOrder("whatsapp")}
                     className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#1C1917]/25 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <MessageCircle className="h-4 w-4" aria-hidden />
+                    <MessageCircle className="h-4 w-4 text-[#1D4E32]" aria-hidden="true" />
                     Order via WhatsApp
                   </button>
                 </div>
@@ -1931,13 +3368,15 @@ export default function OrderBuilder({
             ) : (
               <div className="mt-6 rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC] p-5">
                 <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#9E7B34]" aria-hidden />
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#9E7B34]" aria-hidden="true" />
                   <div>
                     <p className="text-sm font-semibold text-[#1C1917]">
-                      Quick sign-in to pay 75% advance ({inr(split!.advance)})
+                      {chosenAdvancePct === 100
+                        ? `Quick sign-in to pay full amount (${inr(payNow)})`
+                        : `Quick sign-in to pay ${chosenAdvancePct}% advance (${inr(payNow)})`}
                     </p>
                     <p className="mt-1 text-xs text-[#57534E]">
-                      Your order details and photos are saved automatically. Verify via Email OTP or Google right here, or submit as a WhatsApp guest below.
+                      Your cart, order details, and photos are saved automatically. Verify via Email OTP or Google right here, or submit as a WhatsApp guest below.
                     </p>
                   </div>
                 </div>
@@ -1974,7 +3413,7 @@ export default function OrderBuilder({
                     onClick={() => handleCreateOrder("whatsapp")}
                     className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#1C1917]/25 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    <MessageCircle className="h-4 w-4" aria-hidden />
+                    <MessageCircle className="h-4 w-4 text-[#1D4E32]" aria-hidden="true" />
                     {busy ? "Submitting guest order..." : "Send on WhatsApp as Guest"}
                   </button>
                 </div>
@@ -1988,7 +3427,7 @@ export default function OrderBuilder({
                 onClick={() => handleCreateOrder("whatsapp")}
                 className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-sm bg-[#1C1917] px-7 py-3.5 text-sm font-semibold uppercase tracking-[0.14em] text-[#FAF5EC] transition hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <MessageCircle className="h-4 w-4" aria-hidden />
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 {busy ? "Creating quote request..." : "Save & Confirm on WhatsApp"}
               </button>
               <a
@@ -2004,7 +3443,7 @@ export default function OrderBuilder({
                     setError(msg);
                   }
                 }}
-                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center text-xs font-semibold text-[#96555F] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+                className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center text-xs font-semibold text-[#934F5B] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
               >
                 Or open WhatsApp directly with pre-filled summary
               </a>

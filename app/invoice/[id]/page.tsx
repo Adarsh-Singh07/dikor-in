@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import BrandLogo, { DikorSeal } from "@/components/BrandLogo";
 import { GoldButton, GhostButton } from "@/components/ui";
+import type { OrderItem } from "@/lib/types";
 
 interface OrderData {
   id: string;
@@ -27,6 +28,7 @@ interface OrderData {
   balancePaid: boolean;
   trackingNumber: string | null;
   courierPartner: string | null;
+  items?: OrderItem[];
   createdAt: string;
   updatedAt: string;
 }
@@ -108,30 +110,43 @@ export default function InvoicePage() {
   });
 
   const advPct = order.advancePct || 75;
-  const balPct = 100 - advPct;
+  const balPct = Math.max(0, 100 - advPct);
   const total = order.totalPrice || 0;
-  const advTotal = order.advanceAmount || (total ? Math.round((total * advPct) / 100) : 0);
-  const balTotal = order.balanceAmount || (total ? Math.max(0, total - advTotal) : 0);
+  const advTotal =
+    typeof order.advanceAmount === "number" && order.advanceAmount > 0
+      ? order.advanceAmount
+      : total
+        ? Math.round((total * advPct) / 100)
+        : 0;
+  const balTotal =
+    typeof order.balanceAmount === "number"
+      ? order.balanceAmount
+      : total
+        ? Math.max(0, total - advTotal)
+        : 0;
   const advPaidAmt = order.advancePaid ? advTotal : 0;
   const balPaidAmt = order.balancePaid ? balTotal : 0;
   const balanceDue = Math.max(0, total - advPaidAmt - balPaidAmt);
 
-  const statusLabel =
-    order.advancePaid && order.balancePaid
-      ? "PAID IN FULL"
-      : order.advancePaid
-        ? "75% ADVANCE PAID"
-        : "PENDING ADVANCE";
+  const isPaidFull =
+    total > 0 && order.advancePaid && (order.balancePaid || balTotal === 0 || balanceDue === 0);
 
-  const statusToneCls =
-    order.advancePaid && order.balancePaid
-      ? "border-[#1D4E32]/35 bg-[#EFF5F0] text-[#1D4E32]"
-      : order.advancePaid
-        ? "border-[#9E7B34]/50 bg-[#F9F3E4] text-[#6D5218]"
-        : "border-[#1C1917]/25 bg-[#FAF5EC] text-[#1C1917]";
+  const statusLabel = isPaidFull
+    ? "PAID IN FULL"
+    : order.advancePaid
+      ? `${advPct}% ADVANCE PAID`
+      : "PENDING ADVANCE";
+
+  const statusToneCls = isPaidFull
+    ? "border-[#1D4E32]/35 bg-[#EFF5F0] text-[#1D4E32]"
+    : order.advancePaid
+      ? "border-[#9E7B34]/50 bg-[#F9F3E4] text-[#6D5218]"
+      : "border-[#1C1917]/25 bg-[#FAF5EC] text-[#1C1917]";
 
   const personalisedText = order.tagText || order.subjectName;
-  const materialLabel = order.material || "PLA 3D Print + Hand-Painted Acrylic Finish";
+  const rawMaterial = order.material || "PLA 3D Print + Hand-Painted Acrylic Finish";
+  const materialLabel = rawMaterial.replace(/precision sla resin/gi, "PLA 3D Print");
+  const hasItems = Array.isArray(order.items) && order.items.length > 0;
 
   return (
     <div className="min-h-screen bg-[#FAF5EC] px-4 py-8 pt-24 text-[#1C1917] print:bg-white print:p-0 sm:pt-28">
@@ -232,7 +247,7 @@ export default function InvoicePage() {
           {/* 2-Column Bill To & Dispatch Cards */}
           <section className="my-7 grid grid-cols-1 gap-5 text-xs leading-relaxed sm:grid-cols-2 print:grid-cols-2">
             <div className="rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC]/70 p-4">
-              <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#7C6510]">
+              <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#6D5218]">
                 Bill To
               </h2>
               <p className="text-sm font-bold text-[#1C1917]">{order.customerName}</p>
@@ -252,7 +267,7 @@ export default function InvoicePage() {
             </div>
 
             <div className="rounded-sm border border-[#1C1917]/15 bg-[#FAF5EC]/70 p-4">
-              <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#7C6510]">
+              <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#6D5218]">
                 Dispatch &amp; Transit
               </h2>
               <p className="text-sm font-bold text-[#1C1917]">11-17d Insured Delivery</p>
@@ -277,36 +292,102 @@ export default function InvoicePage() {
                 <tr className="border-y-2 border-[#1C1917] bg-[#FAF5EC] text-[11px] font-bold uppercase tracking-[0.12em] text-[#1C1917]">
                   <th className="px-3 py-3">Item &amp; Craft Specification</th>
                   <th className="px-3 py-3">Scale</th>
+                  <th className="px-3 py-3 text-center">Qty</th>
                   <th className="px-3 py-3">Personalised Name</th>
                   <th className="px-3 py-3 text-right">Subtotal (INR)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#1C1917]/10">
-                <tr>
-                  <td className="px-3 py-4 align-top">
-                    <p className="text-sm font-bold text-[#1C1917]">{order.title}</p>
-                    <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#96555F]">
-                      Category: {order.category}
-                    </p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#57534E]">
-                      Material &amp; Finish: {materialLabel}. Display Base sold separately under Gifting.
-                    </p>
-                  </td>
-                  <td className="px-3 py-4 align-top font-semibold text-[#1C1917]">{order.size}</td>
-                  <td className="px-3 py-4 align-top text-[#1C1917]">
-                    {personalisedText ? (
-                      <>
-                        <span className="font-semibold">&ldquo;{personalisedText}&rdquo;</span>
-                        <span className="block text-[11px] text-[#57534E]">Included free</span>
-                      </>
-                    ) : (
-                      <span className="text-[#57534E]">Included free</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-4 text-right align-top text-sm font-bold tabular-nums text-[#1C1917]">
-                    {total ? `₹${total.toLocaleString("en-IN")}` : "Quoted on WhatsApp"}
-                  </td>
-                </tr>
+                {hasItems ? (
+                  order.items!.map((item, idx) => {
+                    const qty = Math.max(1, Number(item.quantity) || 1);
+                    const unit = Math.max(0, Number(item.unitPrice) || 0);
+                    const lineTotal = unit * qty;
+                    const itemNameDisplay = item.tagText || item.subjectName;
+                    return (
+                      <tr key={item.id || `${item.title}-${idx}`}>
+                        <td className="px-3 py-4 align-top">
+                          <p className="text-sm font-bold text-[#1C1917]">{item.title}</p>
+                          <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#934F5B]">
+                            Category: {item.category}
+                          </p>
+                          <p className="mt-1 text-[11px] leading-relaxed text-[#57534E]">
+                            Material &amp; Finish: {materialLabel}. Display Base sold separately under Gifting.
+                          </p>
+                          {item.subjectName && item.tagText && item.subjectName !== item.tagText && (
+                            <p className="mt-1 text-[11px] text-[#57534E]">
+                              Subject: <span className="font-medium text-[#1C1917]">{item.subjectName}</span>
+                            </p>
+                          )}
+                          {item.notes && (
+                            <p className="mt-1 text-[11px] text-[#57534E]">
+                              Notes: <span className="text-[#1C1917]">{item.notes}</span>
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-3 py-4 align-top font-semibold text-[#1C1917]">
+                          {item.sizeLabel || "Standard"}
+                        </td>
+                        <td className="px-3 py-4 text-center align-top font-semibold tabular-nums text-[#1C1917]">
+                          {qty}
+                        </td>
+                        <td className="px-3 py-4 align-top text-[#1C1917]">
+                          {itemNameDisplay ? (
+                            <>
+                              <span className="font-semibold">&ldquo;{itemNameDisplay}&rdquo;</span>
+                              <span className="block text-[11px] text-[#57534E]">Included free</span>
+                            </>
+                          ) : (
+                            <span className="text-[#57534E]">Included free</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-4 text-right align-top text-sm font-bold tabular-nums text-[#1C1917]">
+                          {lineTotal > 0 ? (
+                            <>
+                              <span>₹{lineTotal.toLocaleString("en-IN")}</span>
+                              {qty > 1 && (
+                                <span className="block text-[11px] font-normal text-[#57534E]">
+                                  {qty} x ₹{unit.toLocaleString("en-IN")}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            "Quoted on WhatsApp"
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td className="px-3 py-4 align-top">
+                      <p className="text-sm font-bold text-[#1C1917]">{order.title}</p>
+                      <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-[#934F5B]">
+                        Category: {order.category}
+                      </p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#57534E]">
+                        Material &amp; Finish: {materialLabel}. Display Base sold separately under Gifting.
+                      </p>
+                    </td>
+                    <td className="px-3 py-4 align-top font-semibold text-[#1C1917]">{order.size}</td>
+                    <td className="px-3 py-4 text-center align-top font-semibold tabular-nums text-[#1C1917]">
+                      1
+                    </td>
+                    <td className="px-3 py-4 align-top text-[#1C1917]">
+                      {personalisedText ? (
+                        <>
+                          <span className="font-semibold">&ldquo;{personalisedText}&rdquo;</span>
+                          <span className="block text-[11px] text-[#57534E]">Included free</span>
+                        </>
+                      ) : (
+                        <span className="text-[#57534E]">Included free</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-4 text-right align-top text-sm font-bold tabular-nums text-[#1C1917]">
+                      {total ? `₹${total.toLocaleString("en-IN")}` : "Quoted on WhatsApp"}
+                    </td>
+                  </tr>
+                )}
                 <tr>
                   <td className="px-3 py-3.5 align-top">
                     <p className="font-semibold text-[#1C1917]">
@@ -317,6 +398,7 @@ export default function InvoicePage() {
                     </p>
                   </td>
                   <td className="px-3 py-3.5 align-top text-[#57534E]">11-17 days</td>
+                  <td className="px-3 py-3.5 text-center align-top text-[#57534E]">1</td>
                   <td className="px-3 py-3.5 align-top text-[#57534E]">Complimentary</td>
                   <td className="px-3 py-3.5 text-right align-top font-bold tabular-nums text-[#1D4E32]">
                     FREE (₹0.00)
@@ -333,7 +415,9 @@ export default function InvoicePage() {
                 Payment Terms &amp; 48h Transit Cover
               </h3>
               <p>
-                1. Split Payment ({advPct}% / {balPct}%): {advPct}% advance reserves your sculpting &amp; PLA print slot; {balPct}% balance is settled after 360-degree craft proof video approval.
+                {advPct === 100
+                  ? "1. Full Payment (100%): Full upfront settlement reserves your sculpting & PLA print slot with zero remaining balance at dispatch."
+                  : `1. Split Payment (${advPct}% / ${balPct}%): ${advPct}% advance reserves your sculpting & PLA print slot; ${balPct}% balance is settled after 360-degree craft proof video approval.`}
               </p>
               <p>
                 2. Custom made-to-order pieces are covered by our 48-hour unboxing transit damage replacement guarantee when shared with an unedited unboxing video via WhatsApp (+91 98780 70123) or orders@dikor.in.
@@ -342,7 +426,7 @@ export default function InvoicePage() {
                 3. Full policy terms:{" "}
                 <Link
                   href="/terms-and-conditions"
-                  className="font-semibold text-[#96555F] underline underline-offset-2 print:no-underline"
+                  className="font-semibold text-[#934F5B] underline underline-offset-2 print:no-underline"
                 >
                   dikor.in/terms-and-conditions
                 </Link>
@@ -360,7 +444,7 @@ export default function InvoicePage() {
                 </div>
                 <div className="flex justify-between text-[#1D4E32]">
                   <span>
-                    {advPct}% Advance ({order.advancePaid ? "Paid" : "Pending"})
+                    {advPct}% {advPct === 100 ? "Upfront" : "Advance"} ({order.advancePaid ? "Paid" : "Pending"})
                   </span>
                   <span className="font-semibold">
                     {order.advancePaid
@@ -368,16 +452,18 @@ export default function InvoicePage() {
                       : `₹${advTotal.toLocaleString("en-IN")}`}
                   </span>
                 </div>
-                <div className="flex justify-between text-[#1D4E32]">
-                  <span>
-                    {balPct}% Balance ({order.balancePaid ? "Paid" : "Pending"})
-                  </span>
-                  <span className="font-semibold">
-                    {order.balancePaid
-                      ? `-₹${balPaidAmt.toLocaleString("en-IN")}`
-                      : `₹${balTotal.toLocaleString("en-IN")}`}
-                  </span>
-                </div>
+                {balPct > 0 && (
+                  <div className="flex justify-between text-[#1D4E32]">
+                    <span>
+                      {balPct}% Balance ({order.balancePaid ? "Paid" : "Pending"})
+                    </span>
+                    <span className="font-semibold">
+                      {order.balancePaid
+                        ? `-₹${balPaidAmt.toLocaleString("en-IN")}`
+                        : `₹${balTotal.toLocaleString("en-IN")}`}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t border-[#1C1917]/20 pt-2.5 text-sm font-bold text-[#1C1917]">
                   <span>Balance Due</span>
                   <span className={balanceDue === 0 ? "text-[#1D4E32]" : "text-[#1C1917]"}>

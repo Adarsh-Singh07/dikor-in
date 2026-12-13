@@ -22,7 +22,12 @@ export default function Footer() {
             <ul className="mt-3 space-y-1 text-sm">
               <li>
                 <Link href="/order" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
-                  Start an order
+                  Order Yours
+                </Link>
+              </li>
+              <li>
+                <Link href="/how-to-order" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                  How to Order
                 </Link>
               </li>
               <li>

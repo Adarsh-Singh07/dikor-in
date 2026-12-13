@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { SectionHeading } from "@/components/ui";
 
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
     "Privacy Policy for DIKOR (A Brand of Qanimo): customer data, Email OTP & Google sign-in, Razorpay payments, and 30-day photo / 7-day video retention.",
 };
 
-const SECTIONS = [
+const SECTIONS: { title: string; body: ReactNode[] }[] = [
   {
     title: "1. Who We Are",
     body: [
@@ -26,7 +27,8 @@ const SECTIONS = [
   {
     title: "3. Payment Security (Razorpay)",
     body: [
-      "All online advance (75%) and balance (25%) payments in INR are processed through Razorpay Software Private Limited. DIKOR does not collect, process, or store your credit/debit card numbers, CVV, netbanking passwords, or UPI PINs on our servers. We store only Razorpay order references, payment IDs, amounts, and verification timestamps for tax invoicing and fraud prevention.",
+      "All online checkout, advance, and balance payments in INR are processed through Razorpay Software Private Limited. Partial advance payments (such as 75% advance upfront with the remaining balance settled after 360-degree video approval) apply only to select bespoke crafted products; for applicable products, customers can choose between the product's minimum advance (70%-100%) and full 100% payment at checkout, while other items may require full payment upfront.",
+      "DIKOR does not collect, process, or store your credit/debit card numbers, CVV, netbanking passwords, or UPI PINs on our servers. We store only Razorpay order references, payment IDs, amounts, and verification timestamps for tax invoicing and fraud prevention.",
     ],
   },
   {
@@ -46,7 +48,21 @@ const SECTIONS = [
   {
     title: "6. Your Rights & Contact",
     body: [
-      "Under applicable Indian data protection laws (including the Digital Personal Data Protection Act), you may request access to, correction of, or early deletion of your personal data and remaining order photos by emailing orders@dikor.in (or support alias dikorgifts@gmail.com) or messaging our studio via the Contact page.",
+      <>
+        Under applicable Indian data protection laws (including the Digital Personal Data Protection Act), you may request access to, correction of, or early deletion of your personal data and remaining order photos by emailing{" "}
+        <a href="mailto:orders@dikor.in" className="font-semibold text-charcoal underline">
+          orders@dikor.in
+        </a>{" "}
+        (or support alias{" "}
+        <a href="mailto:dikorgifts@gmail.com" className="font-semibold text-charcoal underline">
+          dikorgifts@gmail.com
+        </a>
+        ) or messaging our studio via the{" "}
+        <Link href="/contact" className="font-semibold text-rosegold-dark underline">
+          Contact
+        </Link>{" "}
+        page.
+      </>,
     ],
   },
 ];
@@ -76,6 +92,9 @@ export default function PrivacyPolicyPage() {
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-charcoal/15 pt-6 text-xs text-charcoal-muted">
         <span>Effective for dikor.in · A Brand of Qanimo (Jalandhar, India)</span>
         <div className="flex flex-wrap gap-4">
+          <Link href="/how-to-order" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
+            How to Order
+          </Link>
           <Link href="/terms-and-conditions" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
             Terms &amp; Conditions
           </Link>

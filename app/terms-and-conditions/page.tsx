@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { SectionHeading } from "@/components/ui";
 import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS } from "@/lib/catalog";
@@ -6,22 +7,32 @@ import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS } from "@/lib/catalog";
 export const metadata: Metadata = {
   title: "Terms & Conditions",
   description:
-    "Terms and Conditions for DIKOR (A Brand of Qanimo): custom 3D printed PLA pet miniatures, split payments, photo guidelines, shipping, and 48-hour damage replacement.",
+    "Terms and Conditions for DIKOR (A Brand of Qanimo): custom 3D printed PLA pet miniatures, checkout payment terms, photo guidelines, shipping, and 48-hour damage replacement.",
 };
 
-const SECTIONS = [
+const SECTIONS: { title: string; body: ReactNode[] }[] = [
   {
     title: "1. Operator & Scope",
     body: [
       "Welcome to dikor.in, operated by DIKOR (A Brand of Qanimo), a handcrafted 3D sculpting and hand-painting studio in Jalandhar, Punjab, India. By creating an order, requesting a quote, or signing in, you agree to these Terms & Conditions alongside our Privacy Policy, Cookie Policy, and Return & Refund Policy.",
-      "Primary studio contact: orders@dikor.in (support alias: dikorgifts@gmail.com) and WhatsApp +91 98780 70123.",
+      <>
+        Primary studio contact:{" "}
+        <a href="mailto:orders@dikor.in" className="font-semibold text-charcoal underline">
+          orders@dikor.in
+        </a>{" "}
+        (support alias:{" "}
+        <a href="mailto:dikorgifts@gmail.com" className="font-semibold text-charcoal underline">
+          dikorgifts@gmail.com
+        </a>
+        ) and WhatsApp +91 98780 70123.
+      </>,
     ],
   },
   {
     title: "2. Custom Made-to-Order Products & Pricing",
     body: [
       "Dogs & Cats Miniatures: Fixed pricing of ₹2,600 for 5-inch and ₹3,300 for 6-inch replicas, 3D printed in PLA, hand-painted in acrylic, and inclusive of a free personalised name plus insured pan-India courier delivery.",
-      "Display Bases & Custom Gifting: Optional standalone Display Base pedestals and bespoke Gifting items are sold separately under Gifting and quoted directly with you on WhatsApp prior to payment.",
+      "Display Bases & Custom Gifting: Optional standalone Display Base pedestals and bespoke Gifting items are sold separately under Gifting, either at listed catalog prices or quoted directly with you on WhatsApp prior to payment.",
       "Handcrafted Variation: Each miniature is sculpted and painted by hand from your photographs. Minor organic brush and sculpted likeness variations are natural qualities of bespoke studio work.",
     ],
   },
@@ -34,10 +45,16 @@ const SECTIONS = [
     ],
   },
   {
-    title: "4. Split Payment & Razorpay Settlement",
+    title: "4. Checkout Payments & Partial Advance Policy",
     body: [
-      "Pet miniatures follow a 75% / 25% split payment structure in INR processed via Razorpay: 75% advance reserves your sculpting & PLA print slot, and the remaining 25% balance becomes payable only after you inspect and approve the 360-degree proof video in your dashboard.",
-      "Cash on Delivery is unavailable for custom sculpted work. Payment gateway receipts and verified DIKOR tax invoices remain accessible in your account and order link.",
+      "All online payments in INR are processed via Razorpay (UPI, cards, and netbanking). Partial advance payments (such as 75% advance upfront with the remaining balance settled after 360-degree video approval) apply only to select bespoke crafted products; for applicable products, customers can choose between the product's minimum advance (70%-100%) and full 100% payment at checkout, while other items may require full payment upfront.",
+      <>
+        Cash on Delivery is unavailable for custom sculpted work. Payment gateway receipts and verified DIKOR tax invoices remain accessible in your account and order link. Review the full flow on our{" "}
+        <Link href="/how-to-order" className="font-semibold text-rosegold-dark underline">
+          How to Order
+        </Link>{" "}
+        page.
+      </>,
     ],
   },
   {
@@ -61,7 +78,7 @@ export default function TermsPage() {
       <SectionHeading
         eyebrow="DIKOR · A Brand of Qanimo"
         title="Terms & Conditions"
-        sub="Clear terms governing custom PLA miniatures, 75% / 25% split payments, guest WhatsApp orders, photo retention, and pan-India insured delivery."
+        sub="Clear terms governing custom PLA miniatures, checkout payment terms, guest WhatsApp orders, photo retention, and pan-India insured delivery."
       />
 
       <div className="space-y-8 border-t border-charcoal/15 pt-8">
@@ -80,6 +97,9 @@ export default function TermsPage() {
       <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-charcoal/15 pt-6 text-xs text-charcoal-muted">
         <span>Effective for dikor.in · A Brand of Qanimo (Jalandhar, India)</span>
         <div className="flex flex-wrap gap-4">
+          <Link href="/how-to-order" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
+            How to Order
+          </Link>
           <Link href="/privacy-policy" className="inline-flex min-h-[44px] items-center font-semibold text-charcoal underline">
             Privacy Policy
           </Link>

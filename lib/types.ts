@@ -20,9 +20,28 @@ export interface User {
   name: string;
   email: string | null;
   phone: string | null;
+  city?: string;
+  pincode?: string;
+  address?: string;
   password?: string;
   role: Role;
   createdAt: string;
+}
+
+export interface OrderItem {
+  id: string;
+  productId?: string;
+  title: string;
+  category: Category;
+  sizeId?: string;
+  sizeLabel: string;
+  quantity: number;
+  unitPrice: number;
+  advancePct: number;
+  subjectName?: string;
+  tagText?: string;
+  notes?: string;
+  imageUrl?: string;
 }
 
 export interface OrderEvent {
@@ -69,6 +88,7 @@ export interface Order {
   revisionCount: number;
   trackingNumber: string | null;
   courierPartner: string | null;
+  items?: OrderItem[];
   events: OrderEvent[];
   createdAt: string;
   updatedAt: string;
@@ -153,5 +173,14 @@ export const balanceAmount = (o: { totalPrice: number; advancePct: number }) =>
   o.totalPrice ? o.totalPrice - advanceAmount(o) : 0;
 
 export function publicUser(u: User) {
-  return { id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role };
+  return {
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    phone: u.phone,
+    city: u.city || "",
+    pincode: u.pincode || "",
+    address: u.address || "",
+    role: u.role,
+  };
 }

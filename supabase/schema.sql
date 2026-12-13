@@ -6,10 +6,17 @@ CREATE TABLE IF NOT EXISTS users (
   name TEXT NOT NULL,
   email TEXT UNIQUE,
   phone TEXT,
+  city TEXT DEFAULT '',
+  pincode TEXT DEFAULT '',
+  address TEXT DEFAULT '',
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer', 'admin')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS city TEXT DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS pincode TEXT DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS address TEXT DEFAULT '';
 
 CREATE INDEX IF NOT EXISTS idx_users_email_lower ON users (LOWER(email));
 CREATE INDEX IF NOT EXISTS idx_users_phone ON users (phone);
@@ -23,12 +30,15 @@ CREATE TABLE IF NOT EXISTS products (
   description TEXT DEFAULT '',
   image TEXT DEFAULT '/images/hero-dog.webp',
   price INTEGER NOT NULL DEFAULT 2600,
+  advance_pct INTEGER NOT NULL DEFAULT 75,
   sizes JSONB NOT NULL DEFAULT '[]'::jsonb,
   photo_hint TEXT DEFAULT '',
   active BOOLEAN NOT NULL DEFAULT TRUE,
   sort INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE products ADD COLUMN IF NOT EXISTS advance_pct INTEGER NOT NULL DEFAULT 75;
 
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
@@ -74,6 +84,7 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS photo_keys JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS items JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS proof_video_path TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS proof_video_provider TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ;

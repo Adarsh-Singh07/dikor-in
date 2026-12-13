@@ -109,11 +109,12 @@ export async function DELETE(req: NextRequest) {
   if (me.role !== "admin") return err("Admin unauthorized", 403);
 
   const queryId = req.nextUrl.searchParams.get("id");
+  const permanent = req.nextUrl.searchParams.get("permanent") === "1";
   const body = await req.json().catch(() => ({}));
   const id = queryId || (typeof body.id === "string" ? body.id : "");
   if (!id) return err("Product ID required", 400);
 
-  const ok = await dikorDB.deleteProduct(String(id));
-  if (!ok) return err("Failed to archive product", 500);
+  const ok = await dikorDB.deleteProduct(String(id), permanent || Boolean(body.permanent));
+  if (!ok) return err("Failed to delete product", 500);
   return json({ success: true });
 }

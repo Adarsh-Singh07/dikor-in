@@ -266,11 +266,19 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
     setNotice("");
     try {
       const amountInr = type === "advance" ? advanceAmount(order) : balanceAmount(order);
+      const advPct = order.advancePct || 75;
+      const balPct = Math.max(0, 100 - advPct);
+      const payLabel =
+        type === "advance"
+          ? advPct === 100
+            ? "Full Payment"
+            : `${advPct}% Advance`
+          : `${balPct}% Balance`;
       const result = await startRazorpayCheckout({
         amountPaise: Math.round(amountInr * 100),
         currency: "INR",
         receipt: `${order.id}_${type}`,
-        description: `DIKOR 3D Keepsake ${type === "advance" ? "75% Advance" : "25% Balance"} - ${order.title}`,
+        description: `DIKOR 3D Keepsake ${payLabel} - ${order.title}`,
         orderId: order.id,
         paymentType: type,
         trackingToken: trackingToken || order.trackingToken,
@@ -372,6 +380,8 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
 
   const adv = advanceAmount(order);
   const bal = balanceAmount(order);
+  const advPct = order.advancePct || 75;
+  const balPct = Math.max(0, 100 - advPct);
   const effectiveToken = trackingToken || order.trackingToken;
   const invoiceHref = `/invoice/${order.id}?token=${encodeURIComponent(effectiveToken)}`;
   const origin = typeof window !== "undefined" ? window.location.origin : "https://dikor.in";
@@ -548,11 +558,71 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
-          {/* Split Pricing & Payments */}
+          {/* Order Items & Payment Breakdown */}
           {showOverview && (
             <Reveal>
               <Card>
-                <CardTitle>Split Payment Breakdown</CardTitle>
+                {Array.isArray(order.items) && order.items.length > 0 && (
+                  <div className="mb-6 border-b border-charcoal/10 pb-6">
+                    <h2 className="mb-4 font-display text-2xl text-charcoal">
+                      Order Items ({order.items.length})
+                    </h2>
+                    <div className="space-y-3">
+                      {order.items.map((it, idx) => (
+                        <div
+                          key={`${it.id || idx}-${idx}`}
+                          className="flex flex-col gap-3 rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="flex min-w-0 items-start gap-3">
+                            {it.imageUrl && (
+                              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-sm border border-charcoal/10 bg-[#F3ECE1] p-1">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={it.imageUrl}
+                                  alt={it.title}
+                                  width={64}
+                                  height={64}
+                                  className="h-full w-full bg-[#F3ECE1] object-contain"
+                                />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-rosegold-dark">
+                                {it.category} · Qty {it.quantity}
+                              </p>
+                              <p className="break-words font-display text-lg font-bold text-charcoal">
+                                {it.title}
+                              </p>
+                              <p className="text-xs text-charcoal-muted">{it.sizeLabel}</p>
+                              {(it.tagText || it.subjectName) && (
+                                <p className="mt-0.5 text-xs text-charcoal-soft">
+                                  Name / Text: <strong>&ldquo;{it.tagText || it.subjectName}&rdquo;</strong>
+                                </p>
+                              )}
+                              {it.notes && (
+                                <p className="mt-0.5 break-words text-xs text-charcoal-muted">
+                                  Notes: {it.notes}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-left sm:text-right">
+                            <p className="font-display text-xl text-charcoal">
+                              {it.unitPrice > 0 ? inr(it.unitPrice * it.quantity) : "WhatsApp Quote"}
+                            </p>
+                            {it.unitPrice > 0 && it.quantity > 1 && (
+                              <p className="text-[11px] text-charcoal-muted">
+                                {inr(it.unitPrice)} each
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <CardTitle>{balPct === 0 ? "Payment Breakdown" : "Split Payment Breakdown"}</CardTitle>
                 {order.totalPrice ? (
                   <div className="grid gap-4 sm:grid-cols-3">
                     <div className="rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-5">
@@ -562,24 +632,30 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                     </div>
                     <div className="rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-5">
                       <p className="text-xs font-bold uppercase tracking-[0.18em] text-charcoal-muted">
-                        {order.advancePct || 75}% Advance
+                        {balPct === 0 ? "100% Upfront" : `${advPct}% Advance`}
                       </p>
                       <p className="mt-1 font-display text-3xl text-charcoal">{inr(adv)}</p>
                       <p className="mt-1 text-xs font-semibold">
                         {order.advancePaid ? (
                           <span className="text-[#1D4E32]">Paid</span>
                         ) : (
-                          <span className="text-[#6D5218]">Due to begin PLA print</span>
+                          <span className="text-[#6D5218]">
+                            {balPct === 0 ? "Due to start crafting" : "Due to begin PLA print"}
+                          </span>
                         )}
                       </p>
                     </div>
                     <div className="rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-5">
                       <p className="text-xs font-bold uppercase tracking-[0.18em] text-charcoal-muted">
-                        {100 - (order.advancePct || 75)}% Balance
+                        {balPct === 0 ? "Final Balance" : `${balPct}% Balance`}
                       </p>
-                      <p className="mt-1 font-display text-3xl text-charcoal">{inr(bal)}</p>
+                      <p className="mt-1 font-display text-3xl text-charcoal">
+                        {balPct === 0 ? "₹0" : inr(bal)}
+                      </p>
                       <p className="mt-1 text-xs font-semibold">
-                        {order.balancePaid ? (
+                        {balPct === 0 ? (
+                          <span className="text-[#1D4E32]">Full payment upfront</span>
+                        ) : order.balancePaid ? (
                           <span className="text-[#1D4E32]">Paid</span>
                         ) : (
                           <span className="text-charcoal-soft">Due only after video approval</span>
@@ -609,11 +685,17 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                     <div>
                       <p className="text-sm font-semibold text-charcoal">Step 1: Reserve Your Studio Slot</p>
                       <p className="text-xs text-charcoal-muted">
-                        Pay {order.advancePct || 75}% advance to start 3D sculpting, PLA printing, and hand-painting.
+                        {balPct === 0
+                          ? "Complete 100% upfront payment to begin 3D sculpting, PLA printing, and hand-painting."
+                          : `Pay ${advPct}% advance to start 3D sculpting, PLA printing, and hand-painting.`}
                       </p>
                     </div>
                     <GoldButton disabled={busy} onClick={() => handleInitiatePayment("advance")}>
-                      {busy ? "Connecting..." : `Pay 75% Advance (${inr(adv)})`}
+                      {busy
+                        ? "Connecting..."
+                        : balPct === 0
+                          ? `Pay Full Amount (${inr(adv)})`
+                          : `Pay ${advPct}% Advance (${inr(adv)})`}
                     </GoldButton>
                   </div>
                 )}
@@ -626,13 +708,15 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                   ["approved", "in_production", "balance_pending"].includes(order.status) && (
                     <div className="mt-6 flex flex-col items-start justify-between gap-3 border-t border-charcoal/10 pt-4 sm:flex-row sm:items-center">
                       <div>
-                        <p className="text-sm font-semibold text-charcoal">Step 2: Clear 25% Balance &amp; Ship</p>
+                        <p className="text-sm font-semibold text-charcoal">
+                          Step 2: Clear {balPct}% Balance &amp; Ship
+                        </p>
                         <p className="text-xs text-charcoal-muted">
-                          Your piece is approved. Clear the final 25% balance ({inr(bal)}) so we pack it in insured cushioned packaging and dispatch.
+                          Your piece is approved. Clear the final {balPct}% balance ({inr(bal)}) so we pack it in insured cushioned packaging and dispatch.
                         </p>
                       </div>
                       <GoldButton disabled={busy} onClick={() => handleInitiatePayment("balance")}>
-                        {busy ? "Connecting..." : `Pay 25% Balance (${inr(bal)})`}
+                        {busy ? "Connecting..." : `Pay ${balPct}% Balance (${inr(bal)})`}
                       </GoldButton>
                     </div>
                   )}
@@ -1099,13 +1183,17 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
 
               <div className="mt-6 space-y-2 border-t border-charcoal/10 pt-5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-charcoal-muted">75% Advance:</span>
+                  <span className="text-charcoal-muted">
+                    {balPct === 0 ? "100% Upfront:" : `${advPct}% Advance:`}
+                  </span>
                   <span className="font-bold">{order.advancePaid ? "Paid" : "Pending"}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-charcoal-muted">25% Balance:</span>
-                  <span className="font-bold">{order.balancePaid ? "Paid" : "Pending"}</span>
-                </div>
+                {balPct > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-charcoal-muted">{balPct}% Balance:</span>
+                    <span className="font-bold">{order.balancePaid ? "Paid" : "Pending"}</span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t border-charcoal/10 pt-2 font-bold text-charcoal">
                   <span>Total Crafting:</span>
                   <span>{order.totalPrice ? inr(order.totalPrice) : "Quoted on WhatsApp"}</span>
