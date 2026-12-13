@@ -25,6 +25,24 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+a,
+button,
+input,
+select,
+textarea,
+summary,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+a[href],
+button:not(:disabled),
+summary,
+select:not(:disabled),
+[role="button"] {
+  cursor: pointer;
+}
+
 ::selection {
   background: #e9ce7a;
   color: #2a2320;

@@ -7,12 +7,20 @@ import { Logo } from "./ui";
 import { useAuth, api } from "@/lib/client";
 import { CART_UPDATED_EVENT, getSavedCartCount } from "@/lib/draft-store";
 
-const LINKS = [
+const CUSTOMER_LINKS = [
   { href: "/", label: "Home" },
   { href: "/order", label: "Order Yours" },
   { href: "/how-to-order", label: "How to Order" },
   { href: "/gallery", label: "Gallery" },
   { href: "/testimonials", label: "Testimonials" },
+];
+
+const ADMIN_LINKS = [
+  { href: "/admin", label: "Studio Panel" },
+  { href: "/admin?tab=orders", label: "Orders" },
+  { href: "/admin?tab=manual", label: "DM Order" },
+  { href: "/admin?tab=products", label: "Catalog" },
+  { href: "/", label: "Storefront" },
 ];
 
 export default function Navbar() {
@@ -51,6 +59,9 @@ export default function Navbar() {
     setOpen(false);
   };
 
+  const isAdmin = me?.role === "admin";
+  const hideCart = isAdmin || pathname.startsWith("/admin");
+  const navLinks = isAdmin ? ADMIN_LINKS : CUSTOMER_LINKS;
   const isHome = pathname === "/";
   const onDark = isHome && !scrolled;
   const linkCls = (active: boolean) =>
@@ -74,7 +85,7 @@ export default function Navbar() {
         <Logo dark={onDark} />
 
         <div className="hidden items-center gap-6 lg:flex">
-          {LINKS.map((l) => (
+          {navLinks.map((l) => (
             <Link
               key={l.href}
               href={l.href}
@@ -86,53 +97,55 @@ export default function Navbar() {
         </div>
 
         <div className="hidden items-center gap-3 lg:flex">
-          <Link
-            href="/order?view=cart#cart"
-            aria-label={`Cart (${cartCount} items)`}
-            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 text-xs font-bold uppercase tracking-wider transition ${
-              onDark
-                ? "border-cream/25 bg-cream/10 text-cream hover:border-gold-light"
-                : "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
-            }`}
-          >
-            <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />
-            <span>Cart</span>
-            {cartCount > 0 && (
-              <span
-                className={`ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 text-[11px] font-bold ${
-                  onDark ? "bg-gold text-charcoal" : "bg-charcoal text-cream"
-                }`}
-              >
-                {cartCount}
-              </span>
-            )}
-          </Link>
+          {!hideCart && (
+            <Link
+              href="/order?view=cart#cart"
+              aria-label={`Cart (${cartCount} items)`}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 text-xs font-bold uppercase tracking-wider transition active:scale-[0.98] ${
+                onDark
+                  ? "border-cream/25 bg-cream/10 text-cream hover:border-gold-light"
+                  : "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
+              }`}
+            >
+              <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />
+              <span>Cart</span>
+              {cartCount > 0 && (
+                <span
+                  className={`ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 text-[11px] font-bold ${
+                    onDark ? "bg-gold text-charcoal" : "bg-charcoal text-cream"
+                  }`}
+                >
+                  {cartCount}
+                </span>
+              )}
+            </Link>
+          )}
 
           {me ? (
             <div className="flex items-center gap-3">
-              <Link
-                href={me.role === "admin" ? "/admin" : "/dashboard"}
-                className={`inline-flex min-h-[44px] items-center ${linkCls(
-                  pathname === (me.role === "admin" ? "/admin" : "/dashboard")
-                )}`}
-              >
-                {me.role === "admin" ? "Studio Panel" : "My Orders"}
-              </Link>
+              {!isAdmin && (
+                <Link
+                  href="/dashboard"
+                  className={`inline-flex min-h-[44px] items-center ${linkCls(pathname === "/dashboard")}`}
+                >
+                  My Orders
+                </Link>
+              )}
               <Link
                 href="/profile"
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 text-xs font-semibold transition active:scale-[0.98] ${
                   onDark
                     ? "border-cream/25 bg-cream/10 text-cream hover:border-gold-light"
                     : "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
                 }`}
               >
                 <User className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span>{me.name ? me.name.split(" ")[0] : "Profile"}</span>
+                <span>{isAdmin ? "Admin Profile" : me.name ? me.name.split(" ")[0] : "Profile"}</span>
               </Link>
               <button
                 type="button"
                 onClick={logout}
-                className={`min-h-[44px] cursor-pointer px-2 text-xs font-semibold uppercase tracking-wider ${
+                className={`min-h-[44px] cursor-pointer px-2 text-xs font-semibold uppercase tracking-wider active:scale-[0.98] ${
                   onDark ? "text-cream/70 hover:text-cream" : "text-charcoal-muted hover:text-charcoal"
                 }`}
               >
@@ -142,7 +155,7 @@ export default function Navbar() {
           ) : (
             <Link
               href="/auth"
-              className={`inline-flex min-h-[44px] items-center rounded-sm border px-4 text-xs font-bold uppercase tracking-wider transition ${
+              className={`inline-flex min-h-[44px] items-center rounded-sm border px-4 text-xs font-bold uppercase tracking-wider transition active:scale-[0.98] ${
                 onDark
                   ? "border-cream/30 text-cream hover:border-gold-light"
                   : "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
@@ -154,16 +167,18 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-2 lg:hidden">
-          <Link
-            href="/order?view=cart#cart"
-            aria-label={`Cart (${cartCount} items)`}
-            className={`inline-flex h-11 items-center gap-1.5 rounded-sm border px-3 text-xs font-bold ${
-              onDark ? "border-cream/30 text-cream" : "border-charcoal/20 bg-white/90 text-charcoal"
-            }`}
-          >
-            <ShoppingBag className="h-4 w-4" aria-hidden />
-            {cartCount > 0 && <span>{cartCount}</span>}
-          </Link>
+          {!hideCart && (
+            <Link
+              href="/order?view=cart#cart"
+              aria-label={`Cart (${cartCount} items)`}
+              className={`inline-flex h-11 items-center gap-1.5 rounded-sm border px-3 text-xs font-bold ${
+                onDark ? "border-cream/30 text-cream" : "border-charcoal/20 bg-white/90 text-charcoal"
+              }`}
+            >
+              <ShoppingBag className="h-4 w-4" aria-hidden />
+              {cartCount > 0 && <span>{cartCount}</span>}
+            </Link>
+          )}
           <button
             type="button"
             className={`grid h-11 w-11 place-items-center rounded-sm border ${
@@ -181,7 +196,7 @@ export default function Navbar() {
       {open && (
         <div className="border-t border-charcoal/10 bg-cream px-5 py-4 shadow-md lg:hidden">
           <div className="flex flex-col space-y-1">
-            {LINKS.map((l) => (
+            {navLinks.map((l) => (
               <Link
                 key={l.href}
                 href={l.href}
@@ -196,19 +211,21 @@ export default function Navbar() {
 
             {me ? (
               <>
-                <Link
-                  href={me.role === "admin" ? "/admin" : "/dashboard"}
-                  onClick={() => setOpen(false)}
-                  className="flex min-h-[44px] items-center rounded-sm px-3 text-sm font-semibold text-charcoal hover:bg-cream-dark"
-                >
-                  {me.role === "admin" ? "Studio Panel" : "My Orders"}
-                </Link>
+                {!isAdmin && (
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setOpen(false)}
+                    className="flex min-h-[44px] items-center rounded-sm px-3 text-sm font-semibold text-charcoal hover:bg-cream-dark"
+                  >
+                    My Orders
+                  </Link>
+                )}
                 <Link
                   href="/profile"
                   onClick={() => setOpen(false)}
                   className="flex min-h-[44px] items-center rounded-sm px-3 text-sm font-semibold text-charcoal hover:bg-cream-dark"
                 >
-                  Edit Profile
+                  {isAdmin ? "Admin Profile" : "Edit Profile"}
                 </Link>
                 <button
                   type="button"

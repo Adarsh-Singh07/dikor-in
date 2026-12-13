@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Reveal } from "@/components/Reveal";
 import OrderTimeline from "@/components/OrderTimeline";
 import { StatusPill, GoldButton, GhostButton, Field, inputCls } from "@/components/ui";
@@ -78,12 +79,14 @@ async function triggerFileDownload(url: string, filename: string) {
 }
 
 export default function AdminOrderDetail({ id }: { id: string }) {
+  const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Form fields
   const [price, setPrice] = useState("");
@@ -1005,7 +1008,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                   </div>
                 )}
               </div>
-              <div className="mt-5 border-t border-charcoal/10 pt-4">
+              <div className="mt-5 space-y-2 border-t border-charcoal/10 pt-4">
                 <a
                   href={waUpdateUrl}
                   target="_blank"
@@ -1014,6 +1017,48 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                 >
                   WhatsApp Customer
                 </a>
+                {!confirmDelete ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#7D2B33] transition-colors hover:bg-[#F3DFDF]"
+                  >
+                    Delete Order
+                  </button>
+                ) : (
+                  <div className="space-y-2 rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] p-3">
+                    <p className="text-[11px] font-semibold text-[#7D2B33]">
+                      Permanently delete order #{order.id}?
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={async () => {
+                          setBusy(true);
+                          try {
+                            const res = await fetch(`/api/orders/${order.id}`, { method: "DELETE" });
+                            if (!res.ok) throw new Error("Failed to delete order");
+                            router.push("/admin?tab=orders");
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : "Could not delete order.");
+                            setBusy(false);
+                          }
+                        }}
+                        className="min-h-[44px] flex-1 rounded-sm bg-[#7D2B33] px-3 text-xs font-bold text-white hover:bg-[#622026] disabled:opacity-50"
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(false)}
+                        className="min-h-[44px] flex-1 rounded-sm border border-charcoal/20 bg-white px-3 text-xs font-bold text-charcoal"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </Reveal>
