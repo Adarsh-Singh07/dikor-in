@@ -16,6 +16,8 @@ interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   actions?: SuggestedAction[];
+  sources?: string[];
+  provider?: string;
 }
 
 const GUEST_PROMPTS = [
@@ -232,6 +234,8 @@ export default function DikorChatbot() {
         role: "assistant",
         content: String(data.reply || "How can I help you with your DIKOR keepsake?"),
         actions: Array.isArray(data.suggestedActions) ? data.suggestedActions : undefined,
+        sources: Array.isArray(data.sources) ? data.sources : undefined,
+        provider: typeof data.provider === "string" ? data.provider : undefined,
       };
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (e) {
@@ -358,6 +362,11 @@ export default function DikorChatbot() {
                     ) : (
                       <>
                         <MarkdownMessage content={msg.content} onNavigate={() => setOpen(false)} />
+                        {msg.sources && msg.sources.length > 0 && (
+                          <p className="mt-2 text-[10px] font-medium text-[#57534E]">
+                            Context: {msg.sources.slice(0, 2).join(" · ")}
+                          </p>
+                        )}
                         {msg.actions && msg.actions.length > 0 && (
                           <div className="mt-2.5 flex flex-wrap gap-2 border-t border-[#1C1917]/10 pt-2.5">
                             {msg.actions.map((act) =>
@@ -394,7 +403,7 @@ export default function DikorChatbot() {
             {busy && (
               <div className="flex justify-start">
                 <div className="border border-[#1C1917]/12 bg-white px-3.5 py-2.5 text-xs text-[#57534E]">
-                  Checking studio details...
+                  Retrieving studio guide &amp; thinking...
                 </div>
               </div>
             )}

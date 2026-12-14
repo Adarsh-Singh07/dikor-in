@@ -80,7 +80,11 @@ export function isAllowedMediaType(raw?: string | null): boolean {
 
 function getR2Config() {
   const accountId = process.env.R2_ACCOUNT_ID?.trim() || "";
-  const rawEndpoint = process.env.R2_ENDPOINT_URL?.trim() || "";
+  const bucket = process.env.R2_BUCKET_NAME?.trim() || DEFAULT_MEDIA_BUCKET;
+  let rawEndpoint = process.env.R2_ENDPOINT_URL?.trim().replace(/\/+$/, "") || "";
+  if (rawEndpoint && bucket && rawEndpoint.endsWith(`/${bucket}`)) {
+    rawEndpoint = rawEndpoint.slice(0, -(`/${bucket}`).length);
+  }
   const endpoint = isRealSecret(rawEndpoint)
     ? rawEndpoint
     : isRealSecret(accountId)
@@ -88,7 +92,6 @@ function getR2Config() {
       : "";
   const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim() || "";
   const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim() || "";
-  const bucket = process.env.R2_BUCKET_NAME?.trim() || DEFAULT_MEDIA_BUCKET;
   const publicUrl = (process.env.R2_PUBLIC_URL?.trim() || "https://media.dikor.in").replace(/\/+$/, "");
 
   const configured =

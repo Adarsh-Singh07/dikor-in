@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, err } from "@/lib/api-lib";
-import { dikorDB, type DBOrder } from "@/lib/db";
+import { dikorDB, type DBOrder, type DBProduct } from "@/lib/db";
 import { estimateDeliveryByPincode, type PincodeEstimate } from "@/lib/pincode";
 import { WHATSAPP_LINK, whatsappOrderLink } from "@/lib/catalog";
+import { retrieveDikorRagContext, type RagChunk } from "@/lib/chat-rag";
 import { STATUS_LABELS } from "@/lib/types";
 
 interface IncomingMessage {
@@ -38,7 +39,8 @@ function extractIndianPincode(messages: IncomingMessage[]): string | null {
 function formatCustomerOrderLine(o: DBOrder): string {
   const label = STATUS_LABELS[o.status] || o.status;
   const pricePart = o.totalPrice > 0 ? `₹${o.totalPrice.toLocaleString("en-IN")}` : "Quoted on WhatsApp";
-  const payPart = `Advance: ${o.advancePaid ? "Paid" : "Pending"}, Balance: ${o.balancePaid ? "Paid" : "Pending"}`;
+  const advPct = o.advancePct || 75;
+  const payPart = `${advPct}% Adv: ${o.advancePaid ? "Paid" : "Due"}, Bal: ${o.balancePaid ? "Paid" : "Due"}`;
   const trackPart = o.trackingNumber ? `, Courier: ${o.courierPartner || "BlueDart"} AWB ${o.trackingNumber}` : "";
   return `- #${o.id} (${o.title}, ${o.size}): ${label} | ${pricePart} | ${payPart}${trackPart}`;
 }
@@ -63,13 +65,7 @@ function buildAdminQueueSnapshot(
   const delivered = orders.filter((o) => o.status === "delivered");
 
   const actionNeeded = orders.filter((o) =>
-    [
-      "photos_received",
-      "advance_paid",
-      "changes_requested",
-      "approved",
-      "balance_paid",
-    ].includes(o.status)
+    ["photos_received", "advance_paid", "changes_requested", "approved", "balance_paid"].includes(o.status)
   );
 
   const focusedOrder = focusOrderId
@@ -101,6 +97,7 @@ function buildCustomerSystemPrompt(params: {
   orders: DBOrder[];
   focusOrderId?: string;
   pincodeEstimate: PincodeEstimate | null;
+  ragContext: string;
 }): string {
   const orderLines =
     params.orders.length > 0
@@ -111,52 +108,28 @@ function buildCustomerSystemPrompt(params: {
     ? params.orders.find((o) => o.id.toLowerCase() === params.focusOrderId?.toLowerCase())
     : null;
 
-  const pinBlock = params.pincodeEstimate
-    ? `Live PIN Estimate for ${params.pincodeEstimate.pincode}:
-- Region: ${params.pincodeEstimate.regionLabel}
-- Courier: ${params.pincodeEstimate.courierMode}
-- Crafting & Dispatch: ${params.pincodeEstimate.dispatchDays} days (by ${params.pincodeEstimate.dispatchDateLabel})
-- Transit: ${params.pincodeEstimate.transitMinDays}-${params.pincodeEstimate.transitMaxDays} days
-- Total Turnaround: ${params.pincodeEstimate.totalMinDays}-${params.pincodeEstimate.totalMaxDays} days (Estimated arrival: ${params.pincodeEstimate.deliveryWindowLabel})`
-    : "No 6-digit PIN code detected yet.";
+  return `You are the DIKOR Studio Concierge (DIKOR - A Brand of Qanimo, Jalandhar, Punjab).
+Use the RETRIEVED STUDIO KNOWLEDGE below to answer accurately, thoughtfully, and conversationally. Think through the customer's exact question and context from prior turns rather than repeating generic boilerplate.
+Rules:
+1. NEVER use em dashes; use commas, colons, or hyphens instead.
+2. Answer directly based on the retrieved facts, catalog prices, policies, and live order/PIN data. If a detail is custom (e.g. Gifting or Display Base pricing), explain why and offer the WhatsApp link (${WHATSAPP_LINK}).
+3. Never invent prices, fake order statuses, or unverified claims.
+4. Keep responses concise, structured, and helpful. Only link to valid DIKOR routes: [Order Yours](/order), [How to Order](/how-to-order), [Craft Process](/how-it-works), [My Orders](/dashboard), [Profile](/profile), [Return & Refund Policy](/return-refund-policy), [Terms & Conditions](/terms-and-conditions), [Privacy Policy](/privacy-policy), or [WhatsApp Studio](${WHATSAPP_LINK}).
 
-  return `You are the DIKOR Studio Assistant (DIKOR - A Brand of Qanimo, Jalandhar, Punjab).
-Be concise, warm, accurate, and practical. NEVER use em dashes; use commas, colons, or hyphens instead.
+=== RETRIEVED STUDIO KNOWLEDGE ===
+${params.ragContext}
 
-Verified DIKOR Studio Facts:
-- Categories & Pricing:
-  - Dogs & Cats custom miniatures: 5-inch is ₹2,600 (75% advance ₹1,950 + 25% balance ₹650), 6-inch is ₹3,300 (75% advance ₹2,475 + 25% balance ₹825).
-  - Gifting (custom 3D gifts & standalone Display Base pedestals): quoted directly on WhatsApp (${WHATSAPP_LINK}).
-- Craft & Inclusions:
-  - Printed in PLA and hand-painted in acrylic.
-  - Free personalised name included.
-  - Ships in insured cushioned packaging.
-  - NO plinth/display base included with pet miniatures (Display Base is sold separately under Gifting).
-- 4 Required Photos for Dogs & Cats:
-  1. Main Photo: Front eye-level
-  2. Left side profile
-  3. Right side profile
-  4. Tail view
-  (Optional additional angles can also be uploaded up to 75 MB.)
-- Payment & Delivery:
-  - Split payment via Razorpay (UPI, cards, netbanking): 75% advance to start, 25% balance only after you approve your 360-degree craft proof video. Cash on Delivery is not available for custom sculptures.
-  - Total delivery turnaround: 11-17 days across India (8 days studio crafting in Jalandhar 144001 + 3-9 days PIN-code transit).
-- Retention Policy:
-  - 360-degree proof video is auto-removed 7 days after delivery (downloadable in dashboard beforehand).
-  - Extra reference photos are cleaned up after 30 days while keeping 1 main front recognition photo and tax invoice.
-- WhatsApp Support: +91 98780 70123 (${WHATSAPP_LINK}).
-
-${pinBlock}
-
+=== SESSION CONTEXT ===
 Signed-in Customer: ${params.customerName || "Guest Visitor"}
-Customer Orders:
+Linked Orders:
 ${orderLines}
-${focused ? `\nFocused Order #${focused.id}: status=${focused.status}, notes=${focused.studioNotes || "none"}` : ""}
-
-When helpful, include a clear Markdown link to [Start an Order](/order), [My Orders](/dashboard), or [WhatsApp Studio](${WHATSAPP_LINK}). Do not invent order details or unverified claims.`;
+${focused ? `Focused Order #${focused.id}: status=${focused.status}, notes=${focused.studioNotes || "none"}` : ""}`;
 }
 
-function buildAdminSystemPrompt(snapshot: ReturnType<typeof buildAdminQueueSnapshot>): string {
+function buildAdminSystemPrompt(
+  snapshot: ReturnType<typeof buildAdminQueueSnapshot>,
+  ragContext: string
+): string {
   const summaryLines = snapshot.recentOrders
     .map((o) => {
       const label = STATUS_LABELS[o.status] || o.status;
@@ -169,17 +142,16 @@ function buildAdminSystemPrompt(snapshot: ReturnType<typeof buildAdminQueueSnaps
 Customer: ${snapshot.focusedOrder.customerName} (${snapshot.focusedOrder.city})
 Title: ${snapshot.focusedOrder.title} (${snapshot.focusedOrder.size})
 Status: ${snapshot.focusedOrder.status}
-Studio Notes: ${snapshot.focusedOrder.studioNotes || "None"}
-Recent Events: ${(snapshot.focusedOrder.events || [])
-        .slice(-4)
-        .map((e) => `${e.at}: ${e.status} (${e.note || ""})`)
-        .join(" | ")}`
+Studio Notes: ${snapshot.focusedOrder.studioNotes || "None"}`
     : "";
 
   return `You are the DIKOR Studio Operations Assistant for Admin (DIKOR - A Brand of Qanimo).
-Provide clear, operational summaries, action priorities, and ready-to-send WhatsApp follow-up drafts. NEVER use em dashes.
+Provide clear, operational summaries, catalog checks, action priorities, and ready-to-send WhatsApp follow-up drafts. NEVER use em dashes.
 
-Live Studio Queue Metrics:
+=== RETRIEVED STUDIO KNOWLEDGE & CATALOG ===
+${ragContext}
+
+=== LIVE STUDIO QUEUE ===
 - Total Orders: ${snapshot.totalOrders}
 - Waiting Sculpt / Advance: ${snapshot.counts.waitingSculpt}
 - In Production (Printing & Painting): ${snapshot.counts.inProduction}
@@ -187,14 +159,12 @@ Live Studio Queue Metrics:
 - Approved / Ready to Ship: ${snapshot.counts.readyToShip}
 - Shipped: ${snapshot.counts.shipped}
 - Delivered: ${snapshot.counts.delivered}
-- Proof Videos >7 days post-delivery (cleanup eligible): ${snapshot.counts.expiredProofVideosOver7d} (${snapshot.expiredVideos.map((o) => `#${o.id}`).join(", ") || "none"})
-- Reference Photos >30 days old (purge eligible): ${snapshot.counts.purgeablePhotosOver30d} (${snapshot.purgeablePhotos.map((o) => `#${o.id}`).join(", ") || "none"})
+- Proof Videos >7 days post-delivery: ${snapshot.counts.expiredProofVideosOver7d}
+- Reference Photos >30 days old: ${snapshot.counts.purgeablePhotosOver30d}
 
-Recent / Active Orders (non-sensitive summary):
+Recent Orders:
 ${summaryLines || "No orders in queue."}
-${focusBlock}
-
-Be concise and actionable. When drafting a WhatsApp follow-up for an order, keep it polite, mention 360-degree proof / 11-17 days / PLA finish as relevant, and include no em dashes.`;
+${focusBlock}`;
 }
 
 async function callOpenAICompatible(params: {
@@ -205,7 +175,7 @@ async function callOpenAICompatible(params: {
   messages: IncomingMessage[];
 }): Promise<string | null> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12_000);
+  const timeout = setTimeout(() => controller.abort(), 14_000);
 
   try {
     const endpoint = `${params.baseUrl.replace(/\/+$/, "")}/chat/completions`;
@@ -217,8 +187,8 @@ async function callOpenAICompatible(params: {
       },
       body: JSON.stringify({
         model: params.model,
-        temperature: 0.4,
-        max_tokens: 550,
+        temperature: 0.45,
+        max_tokens: 650,
         messages: [
           { role: "system", content: params.systemPrompt },
           ...params.messages.map((m) => ({ role: m.role, content: m.content })),
@@ -227,24 +197,32 @@ async function callOpenAICompatible(params: {
       signal: controller.signal,
     });
 
-    if (!res.ok) return null;
+    if (!res.ok) {
+      const errSnippet = await res.text().catch(() => "");
+      console.warn("[dikor/chat] LLM HTTP", res.status, params.model, errSnippet.slice(0, 140));
+      return null;
+    }
+
     const data = (await res.json().catch(() => null)) as {
       choices?: Array<{ message?: { content?: string } }>;
     } | null;
 
     const text = data?.choices?.[0]?.message?.content?.trim();
     return text ? sanitizeNoEmDash(text) : null;
-  } catch {
+  } catch (e) {
+    console.warn("[dikor/chat] LLM request error:", e instanceof Error ? e.message : e);
     return null;
   } finally {
     clearTimeout(timeout);
   }
 }
 
-function buildDeterministicCustomerReply(params: {
+function buildRagSynthesizedFallback(params: {
   userText: string;
   pincodeEstimate: PincodeEstimate | null;
   orders: DBOrder[];
+  products: DBProduct[];
+  ragChunks: RagChunk[];
   meName?: string | null;
 }): string {
   const q = params.userText.toLowerCase();
@@ -255,62 +233,34 @@ function buildDeterministicCustomerReply(params: {
       `Delivery estimate for PIN **${e.pincode}** (${e.regionLabel}):`,
       `- Studio crafting & dispatch: ${e.dispatchDays} days from Jalandhar (dispatch around ${e.dispatchDateLabel})`,
       `- Courier transit (${e.courierMode}): ${e.transitMinDays}-${e.transitMaxDays} days`,
-      `- Total turnaround: **${e.totalMinDays}-${e.totalMaxDays} days** (estimated arrival ${e.deliveryWindowLabel})`,
+      `- Total turnaround: **${e.totalMinDays}-${e.totalMaxDays} days** (expected arrival ${e.deliveryWindowLabel})`,
       ``,
-      `Every figurine is PLA 3D-printed and hand-painted with a free personalised name, shipped in insured cushioned packaging. [Start your order](/order) or [Ask on WhatsApp](${whatsappOrderLink(`Hi DIKOR, checking delivery to PIN ${e.pincode}.`)}).`,
+      `Ready to configure your piece? [Order Yours](/order) or [Ask on WhatsApp](${whatsappOrderLink(`Hi DIKOR, checking delivery to PIN ${e.pincode}.`)}).`,
     ].join("\n");
   }
 
   if (q.includes("order") && (q.includes("my") || q.includes("status") || q.includes("track") || q.includes("where"))) {
     if (params.orders.length > 0) {
       const list = params.orders.slice(0, 4).map(formatCustomerOrderLine).join("\n");
-      return `Here are your recent DIKOR orders${params.meName ? ` for ${params.meName}` : ""}:\n${list}\n\nOpen [My Orders](/dashboard) to watch your 360-degree craft video, clear payments, or download your tax invoice.`;
+      return `Here are your DIKOR orders${params.meName ? ` for ${params.meName}` : ""}:\n${list}\n\nOpen [My Orders](/dashboard) to watch your 360-degree craft video, clear payments, or download your tax invoice.`;
     }
-    return `Sign in with the email used on your order to view live status in [My Orders](/dashboard), or message us on [WhatsApp](${whatsappOrderLink("Hi DIKOR, I would like to check my order status.")}).`;
+    return `Sign in with Google or the email used on your order to view live updates in [My Orders](/dashboard), or reach us on [WhatsApp](${whatsappOrderLink("Hi DIKOR, I would like to check my order status.")}).`;
   }
 
-  if (q.includes("base") || q.includes("plinth") || q.includes("gift") || q.includes("pedestal")) {
+  // Synthesize from the top retrieved RAG chunks so different questions receive distinct, relevant answers
+  const top = params.ragChunks.slice(0, 3);
+  if (top.length > 0) {
+    const bullets = top.map((c) => `- **${c.title}:** ${c.text}`).join("\n");
     return [
-      `**Display Base & Custom Gifting:**`,
-      `Pet miniatures do not include a plinth base by default (Display Base pedestals are sold separately under **Gifting**).`,
-      `Both custom 3D gifts and standalone Display Bases are quoted directly on WhatsApp based on sizing and engraving.`,
-      `[Request a Gifting / Base Quote on WhatsApp](${whatsappOrderLink("Hi DIKOR, I would like a quote for a Display Base / Custom Gifting piece.")})`,
-    ].join("\n");
-  }
-
-  if (q.includes("photo") || q.includes("angle") || q.includes("picture") || q.includes("image")) {
-    return [
-      `**4 Required Reference Photos for Dogs & Cats:**`,
-      `1. **Main Photo: Eye-Level Front** (clear face, eyes, and markings)`,
-      `2. **Left Side Profile** (body stance and coat details)`,
-      `3. **Right Side Profile** (coat markings on the opposite side)`,
-      `4. **Tail View** (rear markings and tail shape)`,
+      `Here is what applies from DIKOR Studio:`,
+      bullets,
       ``,
-      `You can also add optional extra angles (up to 75 MB). Ready to upload? [Build your keepsake](/order).`,
+      `Need help starting? [Order Yours](/order) · [How to Order](/how-to-order) · [WhatsApp Studio](${whatsappOrderLink(`Hi DIKOR, question about: ${params.userText.slice(0, 120)}`)})`,
     ].join("\n");
   }
 
-  if (q.includes("price") || q.includes("cost") || q.includes("how much") || q.includes("5") || q.includes("6") || q.includes("split") || q.includes("cod")) {
-    return [
-      `**DIKOR Pricing & Split Payment:**`,
-      `- **5-inch Dog or Cat Miniature:** ₹2,600 (₹1,950 75% advance + ₹650 25% balance)`,
-      `- **6-inch Dog or Cat Miniature:** ₹3,300 (₹2,475 75% advance + ₹825 25% balance)`,
-      `- **Included:** PLA 3D print, hand-painted acrylic finish, free personalised name, 360-degree craft proof video before dispatch, and insured cushioned packaging (base sold separately under Gifting).`,
-      `- **Payment:** Online via Razorpay (UPI, cards, netbanking). Cash on Delivery is not available because each piece is custom sculpted.`,
-    ].join("\n");
-  }
-
-  if (q.includes("deliver") || q.includes("days") || q.includes("time") || q.includes("shipping") || q.includes("pin")) {
-    return `DIKOR delivers across India in **11-17 days** total (8 days studio crafting and hand-painting in Jalandhar + 3-9 days PIN-code courier transit). Reply with your **6-digit PIN code** and I will calculate your exact arrival window.`;
-  }
-
-  return [
-    `I can help with DIKOR custom 3D pet miniatures and gifting:`,
-    `- **Dogs & Cats:** 5-inch (₹2,600) & 6-inch (₹3,300), PLA 3D print + hand-painted finish, free personalised name included.`,
-    `- **Delivery:** 11-17 days across India (share any 6-digit PIN code for a live estimate).`,
-    `- **4 Required Photos:** Front eye-level, left side, right side, and tail view.`,
-    `- **Gifting & Display Base:** Quoted directly on [WhatsApp](${whatsappOrderLink("Hi DIKOR, I have a question about a custom miniature / gift.")}).`,
-  ].join("\n");
+  const activeTitles = params.products.filter((p) => p.isActive).map((p) => p.title).join(", ");
+  return `I can help with DIKOR catalog (${activeTitles}), 4-angle photo requirements, PIN-code arrival estimates, split payments, and your orders. Ask anything specific or [Order Yours](/order).`;
 }
 
 function buildDeterministicAdminReply(
@@ -339,7 +289,7 @@ function buildDeterministicAdminReply(
       `**Media Retention Queue:**`,
       `- **Proof videos >7 days post-delivery:** ${snapshot.counts.expiredProofVideosOver7d}${snapshot.expiredVideos.length ? ` (${snapshot.expiredVideos.slice(0, 6).map((o) => `#${o.id}`).join(", ")})` : ""}`,
       `- **Reference photos >30 days old:** ${snapshot.counts.purgeablePhotosOver30d}${snapshot.purgeablePhotos.length ? ` (${snapshot.purgeablePhotos.slice(0, 6).map((o) => `#${o.id}`).join(", ")})` : ""}`,
-      `Use the **Media & Retention** tab in [Studio Panel](/admin) to run cleanup.`,
+      `Use the **Media & Retention** tab in [Studio Panel](/admin?tab=retention) to run cleanup.`,
     ].join("\n");
   }
 
@@ -393,10 +343,15 @@ export async function POST(req: NextRequest) {
 
   const detectedPin = extractIndianPincode(messages);
   const pincodeEstimate = detectedPin ? estimateDeliveryByPincode(detectedPin) : null;
-  const lastUserText = [...messages].reverse().find((m) => m.role === "user")?.content || "";
+  const userMsgs = messages.filter((m) => m.role === "user");
+  const lastUserText = userMsgs[userMsgs.length - 1]?.content || "";
+  const recentHistoryText = userMsgs.slice(-3, -1).map((m) => m.content).join(" ");
+
+  const products = await dikorDB.getProducts(false).catch(() => []);
 
   let systemPrompt = "";
   let fallbackReply = "";
+  let ragChunks: RagChunk[] = [];
   const suggestedActions: SuggestedAction[] = [];
 
   if (effectiveMode === "admin") {
@@ -406,7 +361,16 @@ export async function POST(req: NextRequest) {
       dikorDB.getOrdersWithPurgeablePhotos(30),
     ]);
     const snapshot = buildAdminQueueSnapshot(orders, expiredVideos, purgeablePhotos, focusOrderId);
-    systemPrompt = buildAdminSystemPrompt(snapshot);
+    const rag = retrieveDikorRagContext({
+      queryText: lastUserText,
+      recentHistoryText,
+      products,
+      orders,
+      pincodeEstimate,
+      topK: 6,
+    });
+    ragChunks = rag.chunks;
+    systemPrompt = buildAdminSystemPrompt(snapshot, rag.formattedContext);
     fallbackReply = buildDeterministicAdminReply(lastUserText, snapshot);
     suggestedActions.push(
       { label: "Open Studio Panel", href: "/admin" },
@@ -418,21 +382,33 @@ export async function POST(req: NextRequest) {
     );
   } else {
     const customerOrders = me ? await dikorDB.getOrdersByUser(me.id, me.email) : [];
+    const rag = retrieveDikorRagContext({
+      queryText: lastUserText,
+      recentHistoryText,
+      products,
+      orders: customerOrders,
+      pincodeEstimate,
+      topK: 6,
+    });
+    ragChunks = rag.chunks;
     systemPrompt = buildCustomerSystemPrompt({
       customerName: me?.name,
       orders: customerOrders,
       focusOrderId,
       pincodeEstimate,
+      ragContext: rag.formattedContext,
     });
-    fallbackReply = buildDeterministicCustomerReply({
+    fallbackReply = buildRagSynthesizedFallback({
       userText: lastUserText,
       pincodeEstimate,
       orders: customerOrders,
+      products,
+      ragChunks,
       meName: me?.name,
     });
 
     if (pincodeEstimate || lastUserText.toLowerCase().includes("order")) {
-      suggestedActions.push({ label: "Order Keepsake", href: "/order" });
+      suggestedActions.push({ label: "Order Yours", href: "/order" });
     }
     if (me) {
       suggestedActions.push({ label: "My Orders", href: "/dashboard" });
@@ -445,7 +421,7 @@ export async function POST(req: NextRequest) {
   }
 
   let reply: string | null = null;
-  let provider: "agnes" | "seek100m" | "offline" = "offline";
+  let provider: "agnes" | "seek100m" | "gemini" | "openai" | "rag-offline" = "rag-offline";
 
   const agnesKey = process.env.AGNES_API_KEY;
   if (isRealApiKey(agnesKey)) {
@@ -459,29 +435,49 @@ export async function POST(req: NextRequest) {
     if (reply) provider = "agnes";
   }
 
-  if (!reply) {
-    const seekKey = process.env.SEEK100M_API_KEY;
-    if (isRealApiKey(seekKey)) {
-      reply = await callOpenAICompatible({
-        baseUrl: process.env.SEEK100M_BASE_URL || "https://100milionseek.top/v1",
-        apiKey: seekKey,
-        model: process.env.SEEK100M_MODEL || "deepseek-chat",
-        systemPrompt,
-        messages,
-      });
-      if (reply) provider = "seek100m";
-    }
+  if (!reply && isRealApiKey(process.env.GEMINI_API_KEY)) {
+    reply = await callOpenAICompatible({
+      baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+      apiKey: process.env.GEMINI_API_KEY!,
+      model: process.env.GEMINI_CHAT_MODEL || "gemini-2.5-flash",
+      systemPrompt,
+      messages,
+    });
+    if (reply) provider = "gemini";
+  }
+
+  if (!reply && isRealApiKey(process.env.OPENAI_API_KEY)) {
+    reply = await callOpenAICompatible({
+      baseUrl: process.env.OPENAI_BASE_URL || "https://api.openai.com/v1",
+      apiKey: process.env.OPENAI_API_KEY!,
+      model: process.env.OPENAI_CHAT_MODEL || "gpt-4o-mini",
+      systemPrompt,
+      messages,
+    });
+    if (reply) provider = "openai";
+  }
+
+  if (!reply && isRealApiKey(process.env.SEEK100M_API_KEY)) {
+    reply = await callOpenAICompatible({
+      baseUrl: process.env.SEEK100M_BASE_URL || "https://100milionseek.top/v1",
+      apiKey: process.env.SEEK100M_API_KEY!,
+      model: process.env.SEEK100M_MODEL || "deepseek-chat",
+      systemPrompt,
+      messages,
+    });
+    if (reply) provider = "seek100m";
   }
 
   if (!reply) {
     reply = sanitizeNoEmDash(fallbackReply);
-    provider = "offline";
+    provider = "rag-offline";
   }
 
   return NextResponse.json({
     reply,
     mode: effectiveMode,
     provider,
+    sources: ragChunks.slice(0, 3).map((c) => c.title),
     pincodeEstimate,
     suggestedActions,
   });

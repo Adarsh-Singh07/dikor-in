@@ -45,10 +45,11 @@ function GoogleGlyph() {
 function AuthContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { refresh } = useAuth();
+  const { me, loading: authLoading, refresh } = useAuth();
 
   const nextUrl = sanitizeNext(searchParams.get("next"));
   const initialError = searchParams.get("error") || "";
+  const staySignedInView = searchParams.get("stay") === "1";
 
   const [viewMode, setViewMode] = useState<ViewMode>("customer");
   const [otpStep, setOtpStep] = useState<OtpStep>("email");
@@ -60,6 +61,13 @@ function AuthContent() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initialError);
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (!authLoading && me && !staySignedInView) {
+      const target = nextUrl || (me.role === "admin" ? "/admin" : "/dashboard");
+      router.replace(target);
+    }
+  }, [authLoading, me, nextUrl, staySignedInView, router]);
 
   useEffect(() => {
     if (initialError) {
@@ -182,6 +190,58 @@ function AuthContent() {
       setBusy(false);
     }
   };
+
+  if (!authLoading && me) {
+    const dashHref = me.role === "admin" ? "/admin" : "/dashboard";
+    const dashLabel = me.role === "admin" ? "Open Studio Panel" : "Go to My Orders";
+    return (
+      <div className="mx-auto flex min-h-screen max-w-lg items-center justify-center bg-[#FAF7F2] px-4 pb-16 pt-28">
+        <div className="w-full space-y-5 rounded-sm border border-[#1C1917]/15 bg-white p-7 text-center sm:p-9">
+          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#9E7B34]">
+            Active DIKOR Session
+          </p>
+          <h1 className="font-display text-3xl text-[#1C1917]">
+            Signed in as {me.name || me.email}
+          </h1>
+          <p className="text-sm text-[#57534E]">
+            {me.email} · {me.role === "admin" ? "Studio Admin" : "Customer Account"}
+          </p>
+          <div className="flex flex-col gap-2.5 pt-2">
+            <Link
+              href={nextUrl || dashHref}
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm bg-[#1C1917] px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF5EC] transition hover:bg-black"
+            >
+              {dashLabel}
+            </Link>
+            {me.role !== "admin" && (
+              <Link
+                href="/order"
+                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-[#1C1917]/20 bg-white px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#1C1917] transition hover:border-[#1C1917]"
+              >
+                Order Yours
+              </Link>
+            )}
+            <Link
+              href="/profile"
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-[#1C1917]/20 bg-[#FAF7F2] px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#1C1917] transition hover:border-[#1C1917]"
+            >
+              Edit Profile
+            </Link>
+            <button
+              type="button"
+              onClick={async () => {
+                await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+                refresh();
+              }}
+              className="mt-1 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-sm text-xs font-semibold uppercase tracking-wider text-[#7D2B33] hover:underline"
+            >
+              Sign out &amp; switch account
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex min-h-screen max-w-7xl items-center justify-center bg-[#FAF7F2] px-4 pb-16 pt-28 sm:px-6 md:px-8">

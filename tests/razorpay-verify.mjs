@@ -926,7 +926,27 @@ async function runTests() {
     }
     console.log("PASS: 75 MB presign, direct upload, purge-photos, order media cleanup, and cron cleanup-media verified");
 
-    // 13. Chatbot & PIN Estimator (/api/chat)
+    {
+      const cbPage = await fetch(`${baseUrl}/auth/callback?code=qa_test_code`);
+      assert.equal(cbPage.status, 200, "GET /auth/callback client bridge should return 200");
+
+      const emptyGoogle = await fetch(`${baseUrl}/api/auth/google`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ access_token: "" }),
+      });
+      assert.equal(emptyGoogle.status, 400, "Empty Google access_token should return 400");
+
+      const badGoogle = await fetch(`${baseUrl}/api/auth/google`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ access_token: "invalid.jwt.token" }),
+      });
+      assert.equal(badGoogle.status, 401, "Invalid Google access_token should return 401");
+      console.log("PASS: Browser PKCE /auth/callback page & /api/auth/google guard verified");
+    }
+
+    // 13. Chatbot RAG & PIN Estimator (/api/chat)
     {
       const chatRes = await fetch(`${baseUrl}/api/chat`, {
         method: "POST",
@@ -940,6 +960,7 @@ async function runTests() {
       assert.equal(chatRes.status, 200, "POST /api/chat should return 200");
       const chatData = await chatRes.json();
       assert.equal(chatData.mode, "customer");
+      assert.ok(Array.isArray(chatData.sources) && chatData.sources.length > 0, "RAG sources should be returned");
       assert.ok(chatData.pincodeEstimate, "PIN 110001 should return pincodeEstimate");
       assert.equal(chatData.pincodeEstimate.dispatchDays, 8);
       assert.ok(

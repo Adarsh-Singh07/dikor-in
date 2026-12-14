@@ -2152,23 +2152,23 @@ export default function OrderBuilder({
         </p>
       )}
 
-      {/* STEP 1: Live Admin Catalog & Product Picker */}
+      {/* Compact Single-Screen Product Grid (Step 1) */}
       {step === 1 && (
-        <div>
-          <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-h-[340px]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-display text-2xl text-[#1C1917] sm:text-3xl">Choose a Product</h2>
-              <p className="mt-1 text-sm text-[#57534E]">
-                PLA 3D printed and hand-painted in Jalandhar. Free personalised name included.
+              <h2 className="font-display text-xl text-[#1C1917] sm:text-2xl">Choose a Product</h2>
+              <p className="mt-0.5 text-xs text-[#57534E]">
+                PLA 3D printed &amp; hand-painted in Jalandhar · Free personalised name included.
               </p>
             </div>
             {catalogLoading && (
-              <span className="text-xs font-medium text-[#57534E]">Syncing studio catalog...</span>
+              <span className="text-xs font-medium text-[#57534E]">Syncing catalog...</span>
             )}
           </div>
 
           {catalogError && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#9E7B34]/40 bg-[#FAF7F2] px-4 py-3 text-xs text-[#1C1917]">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#9E7B34]/40 bg-[#FAF7F2] px-4 py-2.5 text-xs text-[#1C1917]">
               <span>{catalogError}</span>
               <button
                 type="button"
@@ -2182,7 +2182,7 @@ export default function OrderBuilder({
 
           {/* Category Tabs */}
           <div
-            className="mt-5 flex flex-wrap gap-2"
+            className="mt-4 flex flex-wrap gap-1.5 sm:gap-2"
             role="tablist"
             aria-label="Filter products by category"
           >
@@ -2195,7 +2195,7 @@ export default function OrderBuilder({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setCategoryTab(tab)}
-                  className={`inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-sm border px-4 py-2 text-xs font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
+                  className={`inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-sm border px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
                     active
                       ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
                       : "border-[#1C1917]/15 bg-[#FAF7F2] text-[#57534E] hover:border-[#1C1917]/40 hover:text-[#1C1917]"
@@ -2208,9 +2208,9 @@ export default function OrderBuilder({
             })}
           </div>
 
-          {/* Product Grid */}
+          {/* Compact 4-up Single-View Grid with Small Thumbnails */}
           {filteredProducts.length === 0 ? (
-            <div className="mt-5 rounded-sm border border-[#1C1917]/15 bg-[#FAF7F2] p-6 text-center">
+            <div className="mt-4 rounded-sm border border-[#1C1917]/15 bg-[#FAF7F2] p-6 text-center">
               <p className="text-sm font-semibold text-[#1C1917]">
                 No active products in {categoryTab} right now.
               </p>
@@ -2223,7 +2223,7 @@ export default function OrderBuilder({
               </button>
             </div>
           ) : (
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
               {filteredProducts.map((prod) => {
                 const isSelected = selectedProduct.id === prod.id;
                 const summary = getProductCardPriceSummary(prod);
@@ -2235,51 +2235,47 @@ export default function OrderBuilder({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => handleSelectProduct(prod)}
-                    className={`flex h-full w-full cursor-pointer flex-col justify-between rounded-sm border-2 p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
+                    className={`flex h-full w-full cursor-pointer flex-col justify-between rounded-sm border-2 p-3 text-left transition active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] ${
                       isSelected
                         ? "border-[#1C1917] bg-[#FAF5EC]"
                         : "border-[#1C1917]/12 bg-[#FAF7F2]/45 hover:border-[#1C1917]/40"
                     }`}
                   >
-                    <div className="w-full">
-                      <div className="aspect-[4/3] w-full overflow-hidden rounded-sm border border-[#1C1917]/10 bg-[#F3ECE1] p-2">
+                    <div className="flex items-start gap-2.5">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-sm border border-[#1C1917]/10 bg-[#F3ECE1] p-0.5">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={prod.imageUrl}
                           alt={prod.title}
-                          width={400}
-                          height={300}
+                          width={48}
+                          height={48}
                           className="h-full w-full object-contain"
-                          loading="lazy"
                         />
                       </div>
-
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        <span className="rounded-sm border border-[#1C1917]/15 bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#934F5B]">
-                          {normCat}
-                        </span>
-                        {isSelected && (
-                          <span className="rounded-sm bg-[#1C1917] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FAF5EC]">
-                            Selected
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#934F5B]">
+                            {normCat}
                           </span>
-                        )}
+                          {isSelected && (
+                            <span className="rounded-sm bg-[#1C1917] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#FAF5EC]">
+                              Selected
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-0.5 line-clamp-2 font-display text-sm font-bold leading-snug text-[#1C1917]">
+                          {prod.title}
+                        </h3>
                       </div>
-
-                      <h3 className="mt-2 font-display text-xl text-[#1C1917]">{prod.title}</h3>
-                      {(prod.tagline || prod.description) && (
-                        <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                          {prod.tagline || prod.description}
-                        </p>
-                      )}
                     </div>
 
-                    <div className="mt-4 flex w-full items-baseline justify-between gap-2 border-t border-[#1C1917]/10 pt-3">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
+                    <div className="mt-2.5 flex w-full items-baseline justify-between gap-1.5 border-t border-[#1C1917]/10 pt-2">
+                      <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#57534E]">
                         {summary.sizeMeta}
                       </span>
                       <span
-                        className={`font-display text-lg font-bold ${
-                          summary.priced ? "text-[#6D5218]" : "text-xs font-bold text-[#934F5B]"
+                        className={`shrink-0 font-display text-sm font-bold ${
+                          summary.priced ? "text-[#6D5218]" : "text-[11px] font-bold text-[#934F5B]"
                         }`}
                       >
                         {summary.priceText}
@@ -2291,27 +2287,9 @@ export default function OrderBuilder({
             </div>
           )}
 
-          <p className="mt-4 text-xs text-[#57534E]">
+          <p className="mt-3 text-[11px] text-[#57534E]">
             * Display bases are sold separately under Gifting. Ships in insured cushioned packaging.
           </p>
-
-          <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-            {cartItems.length > 0 && (
-              <GhostButton type="button" onClick={handleSkipAddAndContinueWithCart}>
-                Checkout Cart ({totalCartUnits})
-              </GhostButton>
-            )}
-            <GoldButton
-              type="button"
-              disabled={!canContinue(1)}
-              onClick={() => {
-                setComposerEngaged(true);
-                setStep(2);
-              }}
-            >
-              Continue to Customise
-            </GoldButton>
-          </div>
         </div>
       )}
 
@@ -2561,29 +2539,6 @@ export default function OrderBuilder({
               </button>
             </div>
           )}
-
-          {/* Action Buttons */}
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <GhostButton type="button" onClick={() => setStep(1)}>
-              Back
-            </GhostButton>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <GhostButton
-                type="button"
-                disabled={!canContinue(2)}
-                onClick={handleAddToCartAndPickAnother}
-              >
-                Add to Cart &amp; Pick Another
-              </GhostButton>
-              <GoldButton
-                type="button"
-                disabled={!canContinue(2)}
-                onClick={handleContinueFromStep2}
-              >
-                Continue with Order
-              </GoldButton>
-            </div>
-          </div>
         </div>
       )}
 
@@ -2857,20 +2812,6 @@ export default function OrderBuilder({
             </div>
           )}
 
-          <div className="mt-6 flex justify-between gap-3">
-            <GhostButton type="button" onClick={() => setStep(2)}>
-              Back
-            </GhostButton>
-            {(me !== null || !requiresPetPhotos || whatsappGuestMode) && (
-              <GoldButton
-                type="button"
-                disabled={!canContinue(3)}
-                onClick={() => setStep(4)}
-              >
-                {isAnyUploading ? "Uploading..." : "Continue"}
-              </GoldButton>
-            )}
-          </div>
         </div>
       )}
 
@@ -3039,19 +2980,6 @@ export default function OrderBuilder({
               <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
               Ask for Display Base quote on WhatsApp
             </a>
-          </div>
-
-          <div className="flex justify-between gap-3 pt-1">
-            <GhostButton type="button" onClick={() => setStep(3)}>
-              Back
-            </GhostButton>
-            <GoldButton
-              type="button"
-              disabled={!canContinue(4)}
-              onClick={() => setStep(5)}
-            >
-              Review &amp; Checkout
-            </GoldButton>
           </div>
         </div>
       )}
@@ -3450,17 +3378,86 @@ export default function OrderBuilder({
             </div>
           )}
 
-          <div className="mt-4 text-center">
-            <button
-              type="button"
-              onClick={() => setStep(4)}
-              className="min-h-[44px] cursor-pointer px-4 text-sm text-[#57534E] underline hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
-            >
-              Edit details
-            </button>
-          </div>
         </div>
       )}
+
+      {/* Fixed Non-Jumping Step Navigation Bar across ALL 5 steps */}
+      <div className="sticky bottom-0 z-20 -mx-5 mt-6 flex items-center justify-between gap-2.5 border-t border-[#1C1917]/15 bg-white/95 px-5 py-3.5 backdrop-blur-sm sm:-mx-6 sm:px-6 md:-mx-8 md:px-8">
+        <div className="shrink-0">
+          {step > 1 ? (
+            <GhostButton type="button" onClick={() => setStep(step - 1)} className="px-5">
+              Back
+            </GhostButton>
+          ) : (
+            <Link
+              href="/"
+              className="inline-flex min-h-[44px] items-center rounded-sm border border-[#1C1917]/20 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#1C1917] transition-all hover:border-[#1C1917] active:scale-[0.98]"
+            >
+              Home
+            </Link>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {step === 1 && (
+            <>
+              {cartItems.length > 0 && (
+                <GhostButton type="button" onClick={handleSkipAddAndContinueWithCart} className="px-4">
+                  Cart ({totalCartUnits})
+                </GhostButton>
+              )}
+              <GoldButton
+                type="button"
+                disabled={!canContinue(1)}
+                onClick={() => {
+                  setComposerEngaged(true);
+                  setStep(2);
+                }}
+              >
+                Continue
+              </GoldButton>
+            </>
+          )}
+
+          {step === 2 && (
+            <>
+              <GhostButton
+                type="button"
+                disabled={!canContinue(2)}
+                onClick={handleAddToCartAndPickAnother}
+                className="px-4"
+              >
+                + Add to Cart
+              </GhostButton>
+              <GoldButton type="button" disabled={!canContinue(2)} onClick={handleContinueFromStep2}>
+                Continue
+              </GoldButton>
+            </>
+          )}
+
+          {step === 3 && (
+            <GoldButton
+              type="button"
+              disabled={!canContinue(3) || (me === null && requiresPetPhotos && !whatsappGuestMode)}
+              onClick={() => setStep(4)}
+            >
+              {isAnyUploading ? "Uploading..." : "Continue"}
+            </GoldButton>
+          )}
+
+          {step === 4 && (
+            <GoldButton type="button" disabled={!canContinue(4)} onClick={() => setStep(5)}>
+              Continue
+            </GoldButton>
+          )}
+
+          {step === 5 && (
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E]">
+              Step 5 of 5 · Confirm Above
+            </span>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -9,14 +9,40 @@ import DeliveryEstimator from "@/components/DeliveryEstimator";
 import { CATEGORIES, DELIVERY_WINDOW_TEXT, inr } from "@/lib/catalog";
 import type { DBProduct } from "@/lib/db";
 import { REVIEWS } from "@/lib/reviews";
+import { useAuth, type Me } from "@/lib/client";
 
 /* ---------- Hero: full 100dvh espresso stage so Scene 2 never peeks ---------- */
-function Hero() {
+function Hero({ me }: { me: Me | null }) {
+  const firstName = me?.name ? me.name.split(" ")[0] : null;
+  const dashHref = me?.role === "admin" ? "/admin" : "/dashboard";
+  const dashLabel = me?.role === "admin" ? "Studio Panel" : "My Orders";
+
   return (
     <section className="relative isolate flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-charcoal px-5 pb-6 pt-20 text-cream md:px-8 md:pb-8 md:pt-24">
-      <p className="relative z-[3] text-center text-[11px] font-semibold uppercase tracking-[0.26em] text-gold-light">
-        DIKOR · A BRAND OF QANIMO
-      </p>
+      <div className="relative z-[3] flex flex-col items-center gap-2">
+        <p className="text-center text-[11px] font-semibold uppercase tracking-[0.26em] text-gold-light">
+          DIKOR · A BRAND OF QANIMO
+        </p>
+        {me && (
+          <div className="flex flex-wrap items-center justify-center gap-2 rounded-sm border border-gold-light/35 bg-cream/10 px-3.5 py-1.5 text-xs text-cream">
+            <span>
+              Signed in as <strong className="text-gold-light">{firstName || me.email}</strong>
+            </span>
+            <span className="text-cream/35" aria-hidden="true">|</span>
+            <Link href={dashHref} className="font-bold text-gold-light underline underline-offset-2 hover:text-white">
+              {dashLabel}
+            </Link>
+            {me.role !== "admin" && (
+              <>
+                <span className="text-cream/35" aria-hidden="true">|</span>
+                <Link href="/order" className="font-bold text-cream underline underline-offset-2 hover:text-gold-light">
+                  Order Yours
+                </Link>
+              </>
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="relative my-2 flex flex-1 flex-col items-center justify-center">
         <div
@@ -52,12 +78,22 @@ function Hero() {
           Custom PLA 3D printed &amp; hand-painted from 4 photos
         </p>
 
-        <Link
-          href="/order"
-          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm bg-cream px-8 py-3 text-xs font-bold uppercase tracking-[0.16em] text-charcoal transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-light focus-visible:ring-offset-2 focus-visible:ring-offset-charcoal"
-        >
-          Start Your Order
-        </Link>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href="/order"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm bg-cream px-8 py-3 text-xs font-bold uppercase tracking-[0.16em] text-charcoal transition-all hover:bg-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-light focus-visible:ring-offset-2 focus-visible:ring-offset-charcoal"
+          >
+            Order Yours
+          </Link>
+          {me && (
+            <Link
+              href={dashHref}
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm border border-gold-light/60 bg-transparent px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-gold-light transition-all hover:border-cream hover:text-cream active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-light"
+            >
+              {dashLabel}
+            </Link>
+          )}
+        </div>
 
         <p className="w-full max-w-xl border-t border-cream/15 pt-3 text-xs font-medium tracking-wide text-cream/85 sm:text-sm">
           5&quot; ₹2,600 · 6&quot; ₹3,300 · Free Name Included · 11-17d Delivery
@@ -418,9 +454,9 @@ function PricesAndFaq({ products }: { products: DBProduct[] | null }) {
       <p className="mt-12 text-center">
         <Link
           href="/order"
-          className="inline-flex min-h-[44px] cursor-pointer items-center rounded-sm bg-charcoal px-7 py-3 text-xs font-bold uppercase tracking-[0.14em] text-cream transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
+          className="inline-flex min-h-[44px] cursor-pointer items-center rounded-sm bg-charcoal px-7 py-3 text-xs font-bold uppercase tracking-[0.14em] text-cream transition-all hover:bg-black active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
         >
-          Start Your Order
+          Order Yours
         </Link>
       </p>
     </section>
@@ -458,6 +494,7 @@ function StickyBuyBar() {
 }
 
 export default function HomePage() {
+  const { me } = useAuth();
   const [liveProducts, setLiveProducts] = useState<DBProduct[] | null>(null);
 
   useEffect(() => {
@@ -479,7 +516,7 @@ export default function HomePage() {
 
   return (
     <>
-      <Hero />
+      <Hero me={me} />
       <CategoryRows products={liveProducts} />
       <BestPieces />
       <CraftLine />

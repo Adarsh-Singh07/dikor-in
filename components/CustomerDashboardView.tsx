@@ -134,7 +134,7 @@ export default function CustomerDashboardView({
       <div className="mb-8 flex flex-col justify-between gap-4 border-b border-charcoal/10 pb-6 sm:flex-row sm:items-end">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rosegold-dark">
-            My DIKOR Studio
+            My DIKOR Studio · Signed In
           </p>
           <h1 className="mt-2 font-display text-3xl text-charcoal sm:text-4xl md:text-5xl">
             Hello, {firstName}.
@@ -146,16 +146,38 @@ export default function CustomerDashboardView({
         <div className="flex w-full flex-wrap gap-2.5 sm:w-auto">
           <Link
             href="/profile"
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-sm border border-charcoal/20 bg-white px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-charcoal transition-colors hover:border-charcoal hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 sm:flex-initial"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-sm border border-charcoal/20 bg-white px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-charcoal transition-all hover:border-charcoal hover:bg-[#FAF7F2] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 sm:flex-initial"
           >
             Edit Profile
           </Link>
           <Link
             href="/order#order-builder"
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-sm bg-[#1C1917] px-7 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF5EC] transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 sm:flex-initial"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-sm bg-[#1C1917] px-7 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF5EC] transition-all hover:bg-black active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 sm:flex-initial"
           >
-            + New Order
+            Order Yours
           </Link>
+        </div>
+      </div>
+
+      {/* Compact Dashboard Summary Strip */}
+      <div className="mb-7 grid grid-cols-3 gap-3 sm:gap-4">
+        <div className="rounded-sm border border-charcoal/10 bg-white p-3.5 sm:p-4">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-charcoal-muted sm:text-[11px]">
+            Total Orders
+          </p>
+          <p className="mt-1 font-display text-xl font-bold text-charcoal sm:text-2xl">{counts.all}</p>
+        </div>
+        <div className="rounded-sm border border-charcoal/10 bg-white p-3.5 sm:p-4">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-charcoal-muted sm:text-[11px]">
+            Needs Action
+          </p>
+          <p className="mt-1 font-display text-xl font-bold text-rosegold-dark sm:text-2xl">{counts.action}</p>
+        </div>
+        <div className="rounded-sm border border-charcoal/10 bg-white p-3.5 sm:p-4">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-charcoal-muted sm:text-[11px]">
+            Delivered
+          </p>
+          <p className="mt-1 font-display text-xl font-bold text-[#1D4E32] sm:text-2xl">{counts.delivered}</p>
         </div>
       </div>
 
