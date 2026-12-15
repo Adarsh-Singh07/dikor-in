@@ -94,6 +94,11 @@ function AuthContent() {
     setGoogleBusy(true);
     try {
       const targetNext = nextUrl || "/dashboard";
+      try {
+        window.localStorage.setItem("dikor_oauth_next", targetNext);
+      } catch {
+        // ignore
+      }
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(targetNext)}`;
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: "google",

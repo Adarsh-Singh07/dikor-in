@@ -142,29 +142,32 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-4xl px-5 pb-28 pt-32 md:px-8">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-charcoal/15 pb-6">
+      <div className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-charcoal/15 pb-5">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-gold-dark">
-            {isAdmin ? "Studio Admin Profile" : "Customer Profile"}
-          </p>
-          <h1 className="mt-2 font-display text-4xl text-charcoal">Account &amp; Delivery Details</h1>
+          <h1 className="font-display text-3xl text-charcoal sm:text-4xl">
+            {isAdmin ? "Studio Admin Profile" : "Account & Delivery Details"}
+          </h1>
           <p className="mt-1 text-sm text-charcoal-muted">
-            Saved details automatically pre-fill whenever you order.
+            {isAdmin
+              ? "Manage studio display name, email, and admin password."
+              : "Saved details pre-fill whenever you order."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2.5">
           <Link
             href={isAdmin ? "/admin" : "/dashboard"}
-            className="inline-flex min-h-[44px] items-center rounded-sm border border-charcoal/20 bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-charcoal hover:border-charcoal"
+            className="inline-flex min-h-[44px] items-center rounded-md border border-charcoal/20 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-wider text-charcoal transition-colors duration-150 hover:border-charcoal"
           >
-            {isAdmin ? "Back to Studio Panel" : "Back to My Orders"}
+            {isAdmin ? "Studio Panel" : "My Orders"}
           </Link>
-          <Link
-            href="/order"
-            className="inline-flex min-h-[44px] items-center rounded-sm bg-charcoal px-5 py-2 text-xs font-bold uppercase tracking-wider text-cream hover:bg-black"
-          >
-            Order Yours
-          </Link>
+          {!isAdmin && (
+            <Link
+              href="/order"
+              className="inline-flex min-h-[44px] items-center rounded-md bg-charcoal px-5 py-2 text-xs font-semibold uppercase tracking-wider text-cream transition-colors duration-150 hover:bg-black"
+            >
+              Order Yours
+            </Link>
+          )}
         </div>
       </div>
 

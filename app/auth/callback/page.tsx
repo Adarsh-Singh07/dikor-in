@@ -25,7 +25,14 @@ function CallbackHandler() {
     };
 
     const run = async () => {
-      const explicitNext = searchParams.get("next");
+      let storedNext: string | null = null;
+      try {
+        storedNext = window.localStorage.getItem("dikor_oauth_next");
+        if (storedNext) window.localStorage.removeItem("dikor_oauth_next");
+      } catch {
+        // ignore
+      }
+      const explicitNext = searchParams.get("next") || storedNext;
       const urlErr = searchParams.get("error_description") || searchParams.get("error");
       if (urlErr) {
         fail(urlErr, explicitNext);

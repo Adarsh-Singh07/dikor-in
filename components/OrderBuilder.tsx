@@ -1514,7 +1514,12 @@ export default function OrderBuilder({
     setError("");
     await persistCurrentDraft();
 
-    const targetNext = "/order?resume=1#order-builder";
+    const targetNext = "/order?resume=1";
+    try {
+      window.localStorage.setItem("dikor_oauth_next", targetNext);
+    } catch {
+      // ignore
+    }
     if (!supabase) {
       router.push(`/auth?next=${encodeURIComponent(targetNext)}`);
       return;
@@ -1913,22 +1918,22 @@ export default function OrderBuilder({
   return (
     <div
       id="order-builder"
-      className={`rounded-sm border border-[#1C1917]/15 bg-white ${
-        compact ? "p-5" : "p-5 sm:p-6 md:p-8"
+      className={`rounded-md border border-[#1C1917]/12 bg-white ${
+        compact ? "p-4 sm:p-5" : "p-4 sm:p-6 md:p-7"
       }`}
     >
-      {/* Restored draft banner */}
-      {restoredFromDraft && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[#9E7B34]/40 bg-[#FAF5EC] px-4 py-3 text-xs">
-          <p className="font-medium text-[#1C1917]">
+      {/* Quiet restored draft strip only when real items/photos exist */}
+      {restoredFromDraft && (allOrderedPhotos.length > 0 || cartItems.length > 0 || name.trim().length > 0) && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-md bg-[#FAF7F2] px-3.5 py-2 text-xs text-[#57534E]">
+          <span>
             {allOrderedPhotos.length > 0 || cartItems.length > 0
-              ? "Your saved draft, cart items, and uploaded photos were restored."
-              : "Your saved order draft was restored."}
-          </p>
+              ? "Saved cart & photos restored."
+              : "Previous progress restored."}
+          </span>
           <button
             type="button"
             onClick={handleResetDraft}
-            className="min-h-[44px] cursor-pointer rounded-sm px-3 font-bold uppercase tracking-wider text-[#934F5B] underline hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+            className="min-h-[44px] cursor-pointer px-2 font-semibold text-[#1C1917] underline underline-offset-2 hover:text-[#934F5B]"
           >
             Start fresh
           </button>
@@ -2732,19 +2737,16 @@ export default function OrderBuilder({
               )}
 
               <div className="grid gap-4 lg:grid-cols-2">
-                {/* Option 1: Sign In to Upload Photos Online */}
-                <div className="flex min-w-0 flex-col justify-between rounded-sm border-2 border-[#1C1917] bg-[#FAF5EC] p-5">
+                {/* Option 1: Sign In to Upload Photos */}
+                <div className="flex min-w-0 flex-col justify-between rounded-md border border-[#1C1917]/20 bg-[#FAF7F2]/60 p-5">
                   <div>
-                    <span className="inline-block rounded-sm border border-[#9E7B34]/50 bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#6D5218]">
-                      Option 1 · Online Upload
-                    </span>
-                    <h3 className="mt-2.5 font-display text-xl text-[#1C1917]">
+                    <h3 className="font-display text-lg text-[#1C1917]">
                       {requiresPetPhotos
-                        ? "Upload Photos Online (Sign In)"
-                        : "Sign In to Upload Sketches & Pay Online"}
+                        ? "Sign in & upload photos now"
+                        : "Sign in to attach sketches"}
                     </h3>
                     <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                      Sign in via Email OTP right here or Continue with Google to unlock online uploaders without losing your cart or selections.
+                      Keep your order in your account, upload photos here, and watch your 360-degree craft video before dispatch.
                     </p>
                   </div>
 
@@ -2765,7 +2767,7 @@ export default function OrderBuilder({
                       googleBusy={googleBusy}
                       otpMessage={otpMessage}
                       otpError={otpError}
-                      verifyLabel="Verify & Unlock Uploader"
+                      verifyLabel="Verify & Continue"
                       onGoogleSignIn={() => void handleGoogleSignIn()}
                       onRequestOtp={() => void handleRequestInlineOtp()}
                       onVerifyOtp={() => void handleVerifyInlineOtp()}
@@ -2773,21 +2775,18 @@ export default function OrderBuilder({
                   </div>
                 </div>
 
-                {/* Option 2: WhatsApp Guest (No Login Needed) */}
-                <div className="flex min-w-0 flex-col justify-between rounded-sm border border-[#1C1917]/20 bg-white p-5">
+                {/* Option 2: WhatsApp Fast Track */}
+                <div className="flex min-w-0 flex-col justify-between rounded-md border border-[#1C1917]/15 bg-white p-5">
                   <div>
-                    <span className="inline-block rounded-sm border border-[#B76E79]/40 bg-[#F7E8E4] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#934F5B]">
-                      Option 2 · No Login Needed
-                    </span>
-                    <h3 className="mt-2.5 font-display text-xl text-[#1C1917]">
-                      Continue as WhatsApp Guest
+                    <h3 className="font-display text-lg text-[#1C1917]">
+                      Send photos on WhatsApp instead
                     </h3>
                     <p className="mt-1 text-xs leading-relaxed text-[#57534E]">
-                      Skip website login and online photo uploads. Fill in your delivery details now and share any photos directly in our WhatsApp chat (+91 98780 70123).
+                      Skip signing in right now. Finish delivery details first and send your 4 pet photos in our WhatsApp chat (+91 98780 70123).
                     </p>
                     {whatsappGuestMode && (
-                      <p className="mt-3 rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-3 py-2 text-xs font-semibold text-[#1D4E32]">
-                        WhatsApp Guest mode is selected. You can proceed directly to Step 4.
+                      <p className="mt-3 rounded-md bg-[#EFF5F0] px-3 py-2 text-xs font-medium text-[#1D4E32]">
+                        WhatsApp selected. Click Continue below.
                       </p>
                     )}
                   </div>
@@ -2801,10 +2800,10 @@ export default function OrderBuilder({
                         setError("");
                         setStep(4);
                       }}
-                      className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-sm border border-[#1C1917] bg-white px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:bg-[#FAF5EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2"
+                      className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-[#1C1917]/25 bg-white px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#1C1917] transition-colors duration-150 hover:border-[#1C1917] hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2"
                     >
-                      <MessageCircle className="h-4 w-4 text-[#934F5B]" aria-hidden="true" />
-                      Continue as WhatsApp Guest (No Login Needed)
+                      <MessageCircle className="h-4 w-4 text-[#1D4E32]" aria-hidden="true" />
+                      Send Photos via WhatsApp
                     </button>
                   </div>
                 </div>
@@ -3382,7 +3381,10 @@ export default function OrderBuilder({
       )}
 
       {/* Fixed Non-Jumping Step Navigation Bar across ALL 5 steps */}
-      <div className="sticky bottom-0 z-20 -mx-5 mt-6 flex items-center justify-between gap-2.5 border-t border-[#1C1917]/15 bg-white/95 px-5 py-3.5 backdrop-blur-sm sm:-mx-6 sm:px-6 md:-mx-8 md:px-8">
+      <div
+        className="sticky bottom-0 z-20 -mx-4 mt-6 flex items-center justify-between gap-2.5 border-t border-[#1C1917]/12 bg-white/95 px-4 pt-3 backdrop-blur-sm sm:-mx-6 sm:px-6 md:-mx-7 md:px-7"
+        style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+      >
         <div className="shrink-0">
           {step > 1 ? (
             <GhostButton type="button" onClick={() => setStep(step - 1)} className="px-5">
@@ -3391,7 +3393,7 @@ export default function OrderBuilder({
           ) : (
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center rounded-sm border border-[#1C1917]/20 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#1C1917] transition-all hover:border-[#1C1917] active:scale-[0.98]"
+              className="inline-flex min-h-[44px] items-center rounded-md border border-[#1C1917]/20 bg-white px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#1C1917] transition-colors duration-150 hover:border-[#1C1917]"
             >
               Home
             </Link>

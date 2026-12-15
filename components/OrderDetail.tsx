@@ -10,8 +10,6 @@ import { whatsappOrderLink, DELIVERY_WINDOW_TEXT } from "@/lib/catalog";
 import { startRazorpayCheckout, prefetchRazorpayCheckout } from "@/lib/razorpay-client";
 import { inr, advanceAmount, balanceAmount, STATUS_LABELS, type Order, type OrderEvent, type OrderStatus } from "@/lib/types";
 
-type SectionTab = "all" | "overview" | "video" | "photos" | "audit";
-
 interface UploadedSlotPhoto {
   url: string;
   key: string;
@@ -113,7 +111,7 @@ async function uploadReferencePhotoFile(file: File): Promise<UploadedSlotPhoto> 
 
 function Card({ children, className = "", id }: { children: React.ReactNode; className?: string; id?: string }) {
   return (
-    <div id={id} className={`rounded-sm border border-charcoal/10 bg-white p-5 sm:p-6 md:p-8 ${className}`}>
+    <div id={id} className={`rounded-md border border-charcoal/12 bg-white p-5 sm:p-6 ${className}`}>
       {children}
     </div>
   );
@@ -195,7 +193,6 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
   const [revNote, setRevNote] = useState("");
   const [showRev, setShowRev] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [activeTab, setActiveTab] = useState<SectionTab>("all");
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
 
   // Post-login 4-angle reference photo uploader state
@@ -408,10 +405,9 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
   }
   const waUrl = whatsappOrderLink(waText);
 
-  const showOverview = activeTab === "all" || activeTab === "overview";
-  const showVideo = activeTab === "all" || activeTab === "video";
-  const showPhotos = activeTab === "all" || activeTab === "photos";
-  const showAudit = activeTab === "all" || activeTab === "audit";
+  const showOverview = true;
+  const showVideo = true;
+  const showPhotos = true;
 
   const hasVideoSection =
     Boolean(order.approvalVideoUrl) ||
@@ -426,32 +422,24 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
   const canUploadMissingPhotos =
     me !== null && photoCount < 4 && !order.photosPurgedAt && order.status !== "cancelled";
 
-  const sectionTabs: { key: SectionTab; label: string }[] = [
-    { key: "all", label: "All Sections" },
-    { key: "overview", label: "Overview & Payment" },
-    { key: "video", label: "360° Proof Video" },
-    { key: "photos", label: `Reference Photos (${photoCount})` },
-    { key: "audit", label: `Audit Log (${order.events?.length || 0})` },
-  ];
-
   const events = Array.isArray(order.events) ? [...order.events].reverse() : [];
 
   return (
-    <div className="mx-auto max-w-6xl px-5 pb-28 pt-28 md:px-8 md:pt-32">
+    <div className="mx-auto max-w-6xl px-4 pb-24 pt-24 sm:px-6 md:px-8 md:pt-28">
       <Reveal>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href={backHref}
-            className="inline-flex min-h-[44px] items-center rounded-sm text-sm font-medium text-charcoal-muted hover:text-rosegold-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
+            className="inline-flex min-h-[44px] items-center rounded-md text-sm font-medium text-charcoal-muted hover:text-charcoal"
           >
-            Back to orders
+            ← Back to orders
           </Link>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {(order.advancePaid || order.balancePaid || ["shipped", "delivered"].includes(order.status)) && (
               <Link
                 href={invoiceHref}
                 target="_blank"
-                className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-gold-dark bg-white px-5 py-2 text-xs font-bold uppercase tracking-wider text-charcoal transition-colors hover:bg-cream-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-charcoal/20 bg-white px-4 py-2 text-xs font-semibold text-charcoal transition-colors duration-150 hover:border-charcoal"
               >
                 Tax Invoice
               </Link>
@@ -460,23 +448,23 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
               href={waUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-sm border border-[#1D4E32]/25 bg-[#EFF5F0] px-5 py-2 text-xs font-bold uppercase tracking-wider text-[#1D4E32] transition-colors hover:bg-[#E1ECE3] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#1D4E32]/25 bg-[#EFF5F0] px-4 py-2 text-xs font-semibold text-[#1D4E32] transition-colors duration-150 hover:bg-[#E1ECE3]"
             >
               {waLabel}
             </a>
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
+        <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-[0.24em] text-gold-dark">
-              {order.category} · #{order.id}
+            <p className="text-xs font-medium text-charcoal-muted">
+              Order #{order.id} · {order.category}
             </p>
-            <h1 className="mt-1 break-words font-display text-3xl font-bold text-charcoal md:text-5xl">
+            <h1 className="mt-1 break-words font-display text-2xl text-charcoal sm:text-3xl md:text-4xl">
               {order.title}
             </h1>
-            <p className="mt-1.5 text-xs text-charcoal-muted">
-              Standard turnaround: {DELIVERY_WINDOW_TEXT} (8 days crafting in Jalandhar + courier transit)
+            <p className="mt-1 text-xs text-charcoal-muted">
+              Estimated arrival: {DELIVERY_WINDOW_TEXT} (8 days studio craft + courier transit)
             </p>
           </div>
           <StatusPill status={order.status} />
@@ -532,29 +520,6 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
           </Link>
         </div>
       )}
-
-      {/* Section Tabs */}
-      <div className="mt-6 flex flex-wrap gap-2" role="tablist" aria-label="Order detail sections">
-        {sectionTabs.map((t) => {
-          const active = activeTab === t.key;
-          return (
-            <button
-              key={t.key}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(t.key)}
-              className={`inline-flex min-h-[44px] items-center rounded-sm border px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 ${
-                active
-                  ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
-                  : "border-charcoal/15 bg-white text-charcoal-soft hover:border-rosegold-dark hover:text-charcoal"
-              }`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
@@ -725,7 +690,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
           )}
 
           {/* 360° Video Proof & Approval */}
-          {showVideo && (hasVideoSection || activeTab === "video") && (
+          {showVideo && hasVideoSection && (
             <Reveal>
               <Card id="proof-video" className="border border-gold/40">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1140,38 +1105,37 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
             </Reveal>
           )}
 
-          {/* Live Event Audit Log */}
-          {showAudit && (
-            <Reveal>
-              <Card id="audit-log">
-                <CardTitle>Live Event Audit Log</CardTitle>
-                {events.length === 0 ? (
-                  <p className="text-xs text-charcoal-muted">No audit events recorded yet.</p>
-                ) : (
-                  <ol className="divide-y divide-charcoal/10">
-                    {events.map((ev: OrderEvent, idx: number) => (
-                      <li key={idx} className="flex flex-col gap-1.5 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-sm border border-charcoal/15 bg-[#FAF7F2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-charcoal">
-                              {STATUS_LABELS[ev.status as OrderStatus] || ev.status}
-                            </span>
-                            <span className="text-xs font-semibold text-charcoal-soft">
-                              by {ev.by || "Studio"}
-                            </span>
-                          </div>
-                          {ev.note && <p className="text-sm text-charcoal">{ev.note}</p>}
-                        </div>
-                        <time className="shrink-0 text-xs text-charcoal-muted">
-                          {formatDateTime(ev.at)}
-                        </time>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </Card>
-            </Reveal>
-          )}
+          {/* Collapsible Timeline History (kept clean for non-tech buyers) */}
+          <details className="rounded-md border border-charcoal/12 bg-white px-5 py-4">
+            <summary className="flex min-h-[40px] cursor-pointer list-none items-center justify-between text-sm font-semibold text-charcoal">
+              <span>Timeline History ({events.length})</span>
+              <span className="text-xs font-medium text-charcoal-muted">View updates</span>
+            </summary>
+            <div className="mt-4 border-t border-charcoal/10 pt-4">
+              {events.length === 0 ? (
+                <p className="text-xs text-charcoal-muted">No updates recorded yet.</p>
+              ) : (
+                <ol className="divide-y divide-charcoal/10">
+                  {events.map((ev: OrderEvent, idx: number) => (
+                    <li
+                      key={idx}
+                      className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between"
+                    >
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-semibold text-charcoal">
+                          {STATUS_LABELS[ev.status as OrderStatus] || ev.status}
+                        </span>
+                        {ev.note && <p className="text-xs text-charcoal-muted">{ev.note}</p>}
+                      </div>
+                      <time className="shrink-0 text-xs text-charcoal-muted">
+                        {formatDateTime(ev.at)}
+                      </time>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          </details>
         </div>
 
         {/* Timeline sidebar */}

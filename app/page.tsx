@@ -81,14 +81,14 @@ function Hero({ me }: { me: Me | null }) {
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Link
             href="/order"
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm bg-cream px-8 py-3 text-xs font-bold uppercase tracking-[0.16em] text-charcoal transition-all hover:bg-white active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-light focus-visible:ring-offset-2 focus-visible:ring-offset-charcoal"
+            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md bg-cream px-8 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-charcoal transition-colors duration-150 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-light focus-visible:ring-offset-2 focus-visible:ring-offset-charcoal"
           >
             Order Yours
           </Link>
           {me && (
             <Link
               href={dashHref}
-              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm border border-gold-light/60 bg-transparent px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-gold-light transition-all hover:border-cream hover:text-cream active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-light"
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-md border border-gold-light/60 bg-transparent px-6 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-gold-light transition-colors duration-150 hover:border-cream hover:text-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-light"
             >
               {dashLabel}
             </Link>
@@ -454,7 +454,7 @@ function PricesAndFaq({ products }: { products: DBProduct[] | null }) {
       <p className="mt-12 text-center">
         <Link
           href="/order"
-          className="inline-flex min-h-[44px] cursor-pointer items-center rounded-sm bg-charcoal px-7 py-3 text-xs font-bold uppercase tracking-[0.14em] text-cream transition-all hover:bg-black active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
+          className="inline-flex min-h-[44px] cursor-pointer items-center rounded-md bg-charcoal px-7 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-cream transition-colors duration-150 hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
         >
           Order Yours
         </Link>

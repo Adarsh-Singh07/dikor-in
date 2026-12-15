@@ -507,7 +507,7 @@ export const dikorDB = {
     }
     if (patch.phone !== undefined) {
       sets.push(`phone = $${idx++}`);
-      vals.push(patch.phone ? patch.phone.trim() : null);
+      vals.push(patch.phone ? patch.phone.trim() : "");
     }
     if (patch.city !== undefined) {
       sets.push(`city = $${idx++}`);
@@ -561,14 +561,16 @@ export const dikorDB = {
 
     const id = `usr_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
     const email = user.email ? user.email.trim().toLowerCase() : null;
-    const phone = user.phone || null;
+    const phone = (user.phone || "").trim();
     const password = user.password || "";
     const role = user.role || "customer";
 
     const res = await query(
       `INSERT INTO users (id, name, email, phone, password_hash, role, created_at)
        VALUES ($1, $2, $3, $4, $5, $6, NOW())
-       RETURNING id, name, email, phone, role, password_hash, created_at`,
+       ON CONFLICT (email) DO UPDATE SET
+         name = COALESCE(NULLIF(users.name, ''), EXCLUDED.name)
+       RETURNING id, name, email, phone, city, pincode, address, role, password_hash, created_at`,
       [id, user.name, email, phone, password, role]
     );
 

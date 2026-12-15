@@ -101,7 +101,7 @@ export default function Navbar() {
             <Link
               href="/order?view=cart#cart"
               aria-label={`Cart (${cartCount} items)`}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 text-xs font-bold uppercase tracking-wider transition active:scale-[0.98] ${
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-xs font-semibold tracking-wide transition-colors duration-150 ${
                 onDark
                   ? "border-cream/25 bg-cream/10 text-cream hover:border-gold-light"
                   : "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
@@ -111,7 +111,7 @@ export default function Navbar() {
               <span>Cart</span>
               {cartCount > 0 && (
                 <span
-                  className={`ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 text-[11px] font-bold ${
+                  className={`ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded px-1 text-[11px] font-bold ${
                     onDark ? "bg-gold text-charcoal" : "bg-charcoal text-cream"
                   }`}
                 >
@@ -133,7 +133,7 @@ export default function Navbar() {
               )}
               <Link
                 href="/profile"
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 text-xs font-semibold transition active:scale-[0.98] ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors duration-150 ${
                   onDark
                     ? "border-cream/25 bg-cream/10 text-cream hover:border-gold-light"
                     : "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
@@ -145,8 +145,8 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={logout}
-                className={`min-h-[44px] cursor-pointer px-2 text-xs font-semibold uppercase tracking-wider active:scale-[0.98] ${
-                  onDark ? "text-cream/70 hover:text-cream" : "text-charcoal-muted hover:text-charcoal"
+                className={`min-h-[44px] cursor-pointer px-2 text-xs font-semibold tracking-wide transition-colors duration-150 ${
+                  onDark ? "text-cream/75 hover:text-cream" : "text-charcoal-muted hover:text-charcoal"
                 }`}
               >
                 Sign out
@@ -155,7 +155,7 @@ export default function Navbar() {
           ) : (
             <Link
               href="/auth"
-              className={`inline-flex min-h-[44px] items-center rounded-sm border px-4 text-xs font-bold uppercase tracking-wider transition active:scale-[0.98] ${
+              className={`inline-flex min-h-[44px] items-center rounded-md border px-4 text-xs font-semibold tracking-wide transition-colors duration-150 ${
                 onDark
                   ? "border-cream/30 text-cream hover:border-gold-light"
                   : "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
