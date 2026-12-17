@@ -23,7 +23,7 @@ const nextConfig = {
             value: [
               "default-src 'self'",
               "img-src 'self' data: blob: https:",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://www.googletagmanager.com",
               "style-src 'self' 'unsafe-inline'",
               "font-src 'self' data: https:",
               "connect-src 'self' https:",

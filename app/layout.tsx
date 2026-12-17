@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { Fraunces, Inter, Inter_Tight } from "next/font/google";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -134,6 +135,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <DikorChatbot />
         </AuthProvider>
         <SWRegister />
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=G-1NWXN6SHLX"
+          strategy="afterInteractive"
+        />
+        <Script id="ga4-init" strategy="afterInteractive">
+          {`window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-1NWXN6SHLX');`}
+        </Script>
       </body>
     </html>
   );
