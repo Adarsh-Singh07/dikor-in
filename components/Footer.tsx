@@ -51,7 +51,12 @@ export default function Footer() {
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Help</p>
             <ul className="mt-3 space-y-1 text-sm">
               <li>
-                <Link href="/#faq" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                <Link href="/about" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                  About DIKOR
+                </Link>
+              </li>
+              <li>
+                <Link href="/faq" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
                   Prices &amp; FAQ
                 </Link>
               </li>
@@ -86,24 +91,26 @@ export default function Footer() {
               <li>
                 <Link
                   href="/terms-and-conditions"
+                  prefetch={false}
                   className="inline-flex min-h-[44px] items-center hover:text-gold-light"
                 >
                   Terms &amp; Conditions
                 </Link>
               </li>
               <li>
-                <Link href="/privacy-policy" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                <Link href="/privacy-policy" prefetch={false} className="inline-flex min-h-[44px] items-center hover:text-gold-light">
                   Privacy Policy
                 </Link>
               </li>
               <li>
-                <Link href="/cookie-policy" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                <Link href="/cookie-policy" prefetch={false} className="inline-flex min-h-[44px] items-center hover:text-gold-light">
                   Cookie Policy
                 </Link>
               </li>
               <li>
                 <Link
                   href="/return-refund-policy"
+                  prefetch={false}
                   className="inline-flex min-h-[44px] items-center hover:text-gold-light"
                 >
                   Return &amp; Refund Policy
@@ -114,6 +121,11 @@ export default function Footer() {
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Studio &amp; Contact</p>
             <ul className="mt-3 space-y-1 text-sm">
+              <li>
+                <a href="tel:+919878070123" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
+                  Phone: +91 98780 70123
+                </a>
+              </li>
               <li>
                 <a
                   href={WHATSAPP_URL}
@@ -160,8 +172,8 @@ export default function Footer() {
         </div>
       </div>
       <p
-        aria-hidden
-        className="select-none whitespace-nowrap text-center font-grotesk text-[14vw] font-extrabold uppercase leading-none tracking-[-0.04em] text-cream/10"
+        aria-hidden="true"
+        className="select-none whitespace-nowrap text-center font-grotesk text-[14vw] font-extrabold uppercase leading-none tracking-[-0.04em] text-cream/40"
       >
         DIKOR
       </p>

@@ -1,0 +1,63 @@
+{
+  "brand": "DIKOR",
+  "legalAttribution": "DIKOR · A Brand of Qanimo",
+  "url": "https://dikor.in",
+  "location": {
+    "city": "Jalandhar",
+    "state": "Punjab",
+    "postalCode": "144001",
+    "country": "IN"
+  },
+  "contact": {
+    "email": "orders@dikor.in",
+    "supportEmail": "dikorgifts@gmail.com",
+    "telephone": "+91-98780-70123",
+    "whatsapp": "https://wa.me/919878070123",
+    "instagram": "https://www.instagram.com/dikor_in/"
+  },
+  "currency": "INR",
+  "dispatchDays": 8,
+  "deliveryWindowDays": "11-17",
+  "products": [
+    {
+      "id": "dog-5",
+      "category": "Dogs",
+      "name": "5-inch Custom Dog Miniature",
+      "price": 2600,
+      "currency": "INR",
+      "url": "https://dikor.in/keepsakes/dogs"
+    },
+    {
+      "id": "dog-6",
+      "category": "Dogs",
+      "name": "6-inch Custom Dog Miniature",
+      "price": 3300,
+      "currency": "INR",
+      "url": "https://dikor.in/keepsakes/dogs"
+    },
+    {
+      "id": "cat-5",
+      "category": "Cats",
+      "name": "5-inch Custom Cat Miniature",
+      "price": 2600,
+      "currency": "INR",
+      "url": "https://dikor.in/keepsakes/cats"
+    },
+    {
+      "id": "cat-6",
+      "category": "Cats",
+      "name": "6-inch Custom Cat Miniature",
+      "price": 3300,
+      "currency": "INR",
+      "url": "https://dikor.in/keepsakes/cats"
+    },
+    {
+      "id": "gifting",
+      "category": "Gifting",
+      "name": "Custom Gifting & Display Bases",
+      "price": null,
+      "priceNote": "Confirmed on WhatsApp",
+      "url": "https://dikor.in/keepsakes/gifting"
+    }
+  ]
+}

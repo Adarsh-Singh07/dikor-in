@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { SectionHeading } from "@/components/ui";
+import { BreadcrumbJsonLd } from "@/components/JsonLd";
 import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS } from "@/lib/catalog";
 
 export const metadata: Metadata = {
   title: "Terms & Conditions",
   description:
-    "Terms and Conditions for DIKOR (A Brand of Qanimo): custom 3D printed PLA pet miniatures, checkout payment terms, photo guidelines, shipping, and 48-hour damage replacement.",
+    "Terms and Conditions for DIKOR: custom 3D printed PLA pet miniatures, checkout payment terms, photo guidelines, and 48-hour damage replacement.",
+  alternates: { canonical: "/terms-and-conditions" },
 };
 
 const SECTIONS: { title: string; body: ReactNode[] }[] = [
@@ -75,7 +77,14 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
 export default function TermsPage() {
   return (
     <div className="mx-auto max-w-4xl px-5 pb-28 pt-32 md:px-8">
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", url: "https://dikor.in/" },
+          { name: "Terms & Conditions", url: "https://dikor.in/terms-and-conditions" },
+        ]}
+      />
       <SectionHeading
+        as="h1"
         eyebrow="DIKOR · A Brand of Qanimo"
         title="Terms & Conditions"
         sub="Clear terms governing custom PLA miniatures, checkout payment terms, guest WhatsApp orders, photo retention, and pan-India insured delivery."

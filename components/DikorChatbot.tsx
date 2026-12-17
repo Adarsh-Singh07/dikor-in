@@ -466,7 +466,7 @@ export default function DikorChatbot() {
           ref={launcherRef}
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Open DIKOR Studio Assistant"
+          aria-label="Studio Help — open DIKOR Studio Assistant"
           className="pointer-events-auto inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center gap-2.5 rounded-full border border-[#9E7B34]/60 bg-[#1C1917] px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF7F2] shadow-card transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2"
         >
           <svg

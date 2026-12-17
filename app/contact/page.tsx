@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Mail, MapPin, MessageCircle, Clock } from "lucide-react";
+import { Mail, MapPin, MessageCircle, Clock, Phone } from "lucide-react";
 import { SectionHeading } from "@/components/ui";
+import { BreadcrumbJsonLd } from "@/components/JsonLd";
 import DeliveryEstimator from "@/components/DeliveryEstimator";
 import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS, INSTAGRAM_HANDLE, whatsappOrderLink } from "@/lib/catalog";
 import { INSTAGRAM_URL } from "@/lib/client";
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
   title: "Contact Us",
   description:
     "Contact DIKOR (A Brand of Qanimo) in Jalandhar, Punjab for custom 3D pet miniatures, Display Base quotes, and order support.",
+  alternates: { canonical: "/contact" },
 };
 
 const QUICK_WHATSAPP_TOPICS = [
@@ -33,7 +35,14 @@ const QUICK_WHATSAPP_TOPICS = [
 export default function ContactPage() {
   return (
     <div className="mx-auto max-w-7xl px-5 pb-28 pt-32 md:px-8">
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", url: "https://dikor.in/" },
+          { name: "Contact", url: "https://dikor.in/contact" },
+        ]}
+      />
       <SectionHeading
+        as="h1"
         eyebrow="DIKOR · A Brand of Qanimo"
         title="Contact our Jalandhar studio"
         sub="Talk directly with our studio artists for custom gifting quotes, Display Base pedestals, photo checks, or order support."
@@ -88,8 +97,15 @@ export default function ContactPage() {
               <div className="flex items-start gap-3">
                 <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-rosegold-dark" aria-hidden />
                 <div>
-                  <dt className="font-semibold text-charcoal">WhatsApp &amp; Instagram</dt>
+                  <dt className="font-semibold text-charcoal">Phone, WhatsApp &amp; Instagram</dt>
                   <dd className="space-y-1">
+                    <a
+                      href="tel:+919878070123"
+                      className="flex min-h-[44px] items-center gap-2 font-semibold text-charcoal underline"
+                    >
+                      <Phone className="h-3.5 w-3.5 shrink-0 text-rosegold-dark" aria-hidden />
+                      +91 98780 70123 (Call)
+                    </a>
                     <a
                       href={whatsappOrderLink("Hi DIKOR Studio! I have a question.")}
                       target="_blank"

@@ -5,6 +5,7 @@ import Footer from "@/components/Footer";
 import LenisProvider from "@/components/LenisProvider";
 import SWRegister from "@/components/SWRegister";
 import DikorChatbot from "@/components/DikorChatbot";
+import { JsonLd } from "@/components/JsonLd";
 import { AuthProvider } from "@/lib/client";
 import "./globals.css";
 
@@ -29,9 +30,11 @@ const grotesk = Inter_Tight({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://dikor.in"),
   title: { default: "DIKOR · Custom 3D Pet Miniatures & Gifting | A Brand of Qanimo", template: "%s · DIKOR" },
   description:
-    "DIKOR (A Brand of Qanimo) crafts custom PLA 3D printed and hand-painted dog and cat miniatures (5-inch ₹2,600 & 6-inch ₹3,300) with free personalised name included. Video approved before dispatch, delivered across India in 11-17 days.",
+    "Handmade sculpted pet keepsakes from your photos. Custom dog & cat miniatures (₹2,600–₹3,300) by DIKOR, Jalandhar. Delivered across India in 11–17 days.",
+  alternates: { canonical: "/" },
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "DIKOR" },
   other: { "mobile-web-app-capable": "yes" },
@@ -41,7 +44,74 @@ export const metadata: Metadata = {
     description:
       "Turn 4 clear photos into a PLA 3D printed, hand-painted dog or cat miniature or custom gift. Jalandhar studio · 11-17 days delivery.",
     type: "website",
+    url: "https://dikor.in/",
+    siteName: "DIKOR",
+    locale: "en_IN",
+    images: [
+      {
+        url: "/og/dikor-og.png",
+        width: 1200,
+        height: 630,
+        alt: "DIKOR handmade sculpted pet keepsakes",
+      },
+    ],
   },
+  twitter: {
+    card: "summary_large_image",
+    title: "DIKOR · Custom 3D Pet Miniatures & Gifting",
+    description:
+      "Custom dog & cat miniatures from your photos. 5-inch ₹2,600 · 6-inch ₹3,300. Pan-India delivery in 11–17 days.",
+    images: ["/og/dikor-og.png"],
+  },
+};
+
+const ORGANIZATION_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": ["Organization", "LocalBusiness"],
+  "@id": "https://dikor.in/#organization",
+  name: "DIKOR",
+  legalName: "DIKOR · A Brand of Qanimo",
+  url: "https://dikor.in/",
+  logo: "https://dikor.in/brand/dikor-mark.png",
+  image: "https://dikor.in/og/dikor-og.png",
+  description:
+    "Handmade sculpted pet keepsakes — custom PLA 3D printed and hand-painted dog and cat miniatures made from your photos.",
+  telephone: "+91-98780-70123",
+  email: "orders@dikor.in",
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: "Jalandhar",
+    addressRegion: "Punjab",
+    postalCode: "144001",
+    addressCountry: "IN",
+  },
+  openingHoursSpecification: [
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+      opens: "10:00",
+      closes: "19:30",
+    },
+  ],
+  sameAs: ["https://www.instagram.com/dikor_in/"],
+  contactPoint: [
+    {
+      "@type": "ContactPoint",
+      telephone: "+91-98780-70123",
+      email: "orders@dikor.in",
+      contactType: "customer support",
+      areaServed: "IN",
+      availableLanguage: ["en", "hi"],
+    },
+    {
+      "@type": "ContactPoint",
+      telephone: "+91-98780-70123",
+      email: "dikorgifts@gmail.com",
+      contactType: "customer support",
+      areaServed: "IN",
+      availableLanguage: ["en", "hi"],
+    },
+  ],
 };
 
 export const viewport: Viewport = {
@@ -52,8 +122,9 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${grotesk.variable}`}>
+    <html lang="en-IN" className={`${display.variable} ${body.variable} ${grotesk.variable}`}>
       <body className="min-h-screen font-body bg-cream text-charcoal antialiased">
+        <JsonLd data={ORGANIZATION_JSON_LD} />
         <AuthProvider>
           <LenisProvider>
             <Navbar />

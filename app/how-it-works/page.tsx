@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import CraftFlowDiagram from "@/components/CraftFlowDiagram";
 import DeliveryEstimator from "@/components/DeliveryEstimator";
+import { BreadcrumbJsonLd } from "@/components/JsonLd";
 import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS, INCLUDED_ALWAYS, whatsappOrderLink } from "@/lib/catalog";
 
 export const metadata: Metadata = {
   title: "Craft Process",
   description:
-    "Explore DIKOR's 5-stage studio workflow from 4 photo angles and 8-day PLA sculpting and hand-painting to 360-degree video proof and 11-17 day insured pan-India delivery.",
+    "Explore DIKOR's 5-stage studio workflow from 4 photo angles and 8-day PLA sculpting and hand-painting to 360-degree video proof and 11-17 day insured delivery.",
+  alternates: { canonical: "/how-it-works" },
 };
 
 const SCALES = [
@@ -30,6 +32,12 @@ const SCALES = [
 export default function HowItWorksPage() {
   return (
     <div className="mx-auto max-w-7xl px-5 pb-28 pt-28 md:px-8 md:pt-32">
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", url: "https://dikor.in/" },
+          { name: "Craft Process", url: "https://dikor.in/how-it-works" },
+        ]}
+      />
       <div className="mb-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rosegold-dark">

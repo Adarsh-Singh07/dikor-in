@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { SectionHeading } from "@/components/ui";
+import { BreadcrumbJsonLd } from "@/components/JsonLd";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "Privacy Policy for DIKOR (A Brand of Qanimo): customer data, Email OTP & Google sign-in, Razorpay payments, and 30-day photo / 7-day video retention.",
+    "Privacy Policy for DIKOR (A Brand of Qanimo): customer data, Email OTP & Google sign-in, Razorpay payments, and 30-day photo retention.",
+  alternates: { canonical: "/privacy-policy" },
 };
 
 const SECTIONS: { title: string; body: ReactNode[] }[] = [
@@ -70,7 +72,14 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
 export default function PrivacyPolicyPage() {
   return (
     <div className="mx-auto max-w-4xl px-5 pb-28 pt-32 md:px-8">
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", url: "https://dikor.in/" },
+          { name: "Privacy Policy", url: "https://dikor.in/privacy-policy" },
+        ]}
+      />
       <SectionHeading
+        as="h1"
         eyebrow="DIKOR · A Brand of Qanimo"
         title="Privacy Policy"
         sub="How DIKOR collects, secures, and automatically cleans up customer data, authentication records, and pet media."

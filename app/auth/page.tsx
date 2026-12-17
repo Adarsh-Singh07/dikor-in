@@ -514,8 +514,9 @@ export default function AuthPage() {
     <Suspense
       fallback={
         <div className="mx-auto flex min-h-screen max-w-7xl items-center justify-center bg-[#FAF7F2] px-5 pt-28">
-          <div className="w-full max-w-md border border-[#1C1917]/15 bg-white p-8 text-center text-sm text-[#57534E]">
-            Loading DIKOR sign-in...
+          <div className="w-full max-w-md border border-[#1C1917]/15 bg-white p-8 text-center">
+            <h1 className="font-display text-2xl text-[#1C1917]">Sign in to DIKOR</h1>
+            <p className="mt-2 text-sm text-[#57534E]">Loading DIKOR sign-in...</p>
           </div>
         </div>
       }

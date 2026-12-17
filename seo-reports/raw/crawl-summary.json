@@ -1,0 +1,217 @@
+{
+  "start_url": "https://dikor.in",
+  "pages_crawled": 19,
+  "errors_count": 0,
+  "pages": [
+    {
+      "url": "https://dikor.in",
+      "final_url": "https://dikor.in",
+      "status_code": 200,
+      "depth": 0,
+      "title": "DIKOR \u00b7 Custom 3D Pet Miniatures & Gifting | A Brand of Qanimo",
+      "h1": "DIKOR Custom 3D Printed and Hand-Painted Pet Miniatures",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 2690
+    },
+    {
+      "url": "https://dikor.in/",
+      "final_url": "https://dikor.in/",
+      "status_code": 200,
+      "depth": 1,
+      "title": "DIKOR \u00b7 Custom 3D Pet Miniatures & Gifting | A Brand of Qanimo",
+      "h1": "DIKOR Custom 3D Printed and Hand-Painted Pet Miniatures",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 2690
+    },
+    {
+      "url": "https://dikor.in/order",
+      "final_url": "https://dikor.in/order",
+      "status_code": 200,
+      "depth": 1,
+      "title": "Order Yours \u00b7 DIKOR",
+      "h1": "Order Yours",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 2037
+    },
+    {
+      "url": "https://dikor.in/how-to-order",
+      "final_url": "https://dikor.in/how-to-order",
+      "status_code": 200,
+      "depth": 1,
+      "title": "DIKOR \u00b7 Custom 3D Pet Miniatures & Gifting | A Brand of Qanimo",
+      "h1": "",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 1872
+    },
+    {
+      "url": "https://dikor.in/gallery",
+      "final_url": "https://dikor.in/gallery",
+      "status_code": 200,
+      "depth": 1,
+      "title": "DIKOR \u00b7 Custom 3D Pet Miniatures & Gifting | A Brand of Qanimo",
+      "h1": "Finished pieces from Jalandhar.",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 2101
+    },
+    {
+      "url": "https://dikor.in/testimonials",
+      "final_url": "https://dikor.in/testimonials",
+      "status_code": 200,
+      "depth": 1,
+      "title": "DIKOR \u00b7 Custom 3D Pet Miniatures & Gifting | A Brand of Qanimo",
+      "h1": "Delivered across India. Kept for life.",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 2487
+    },
+    {
+      "url": "https://dikor.in/order?view=cart",
+      "final_url": "https://dikor.in/order?view=cart",
+      "status_code": 200,
+      "depth": 1,
+      "title": "Order Yours \u00b7 DIKOR",
+      "h1": "Order Yours",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 2037
+    },
+    {
+      "url": "https://dikor.in/auth",
+      "final_url": "https://dikor.in/auth",
+      "status_code": 200,
+      "depth": 1,
+      "title": "DIKOR \u00b7 Custom 3D Pet Miniatures & Gifting | A Brand of Qanimo",
+      "h1": "",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 1867
+    },
+    {
+      "url": "https://dikor.in/order?product=prod_dogs",
+      "final_url": "https://dikor.in/order?product=prod_dogs",
+      "status_code": 200,
+      "depth": 1,
+      "title": "Order Yours \u00b7 DIKOR",
+      "h1": "Order Yours",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 2037
+    },
+    {
+      "url": "https://dikor.in/order?product=prod_cats",
+      "final_url": "https://dikor.in/order?product=prod_cats",
+      "status_code": 200,
+      "depth": 1,
+      "title": "Order Yours \u00b7 DIKOR",
+      "h1": "Order Yours",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 2037
+    },
+    {
+      "url": "https://dikor.in/order?product=prod_gifting",
+      "final_url": "https://dikor.in/order?product=prod_gifting",
+      "status_code": 200,
+      "depth": 1,
+      "title": "Order Yours \u00b7 DIKOR",
+      "h1": "Order Yours",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 2037
+    },
+    {
+      "url": "https://dikor.in/how-it-works",
+      "final_url": "https://dikor.in/how-it-works",
+      "status_code": 200,
+      "depth": 1,
+      "title": "Craft Process \u00b7 DIKOR",
+      "h1": "From phone photo to doorstep.",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 3358
+    },
+    {
+      "url": "https://dikor.in/contact",
+      "final_url": "https://dikor.in/contact",
+      "status_code": 200,
+      "depth": 1,
+      "title": "Contact Us \u00b7 DIKOR",
+      "h1": "",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 3560
+    },
+    {
+      "url": "https://dikor.in/terms-and-conditions",
+      "final_url": "https://dikor.in/terms-and-conditions",
+      "status_code": 200,
+      "depth": 1,
+      "title": "Terms & Conditions \u00b7 DIKOR",
+      "h1": "",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 3584
+    },
+    {
+      "url": "https://dikor.in/privacy-policy",
+      "final_url": "https://dikor.in/privacy-policy",
+      "status_code": 200,
+      "depth": 1,
+      "title": "Privacy Policy \u00b7 DIKOR",
+      "h1": "",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 3505
+    },
+    {
+      "url": "https://dikor.in/cookie-policy",
+      "final_url": "https://dikor.in/cookie-policy",
+      "status_code": 200,
+      "depth": 1,
+      "title": "Cookie Policy \u00b7 DIKOR",
+      "h1": "",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 2936
+    },
+    {
+      "url": "https://dikor.in/return-refund-policy",
+      "final_url": "https://dikor.in/return-refund-policy",
+      "status_code": 200,
+      "depth": 1,
+      "title": "Return & Refund Policy \u00b7 DIKOR",
+      "h1": "",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 3270
+    },
+    {
+      "url": "https://dikor.in/how-to-order?from=order",
+      "final_url": "https://dikor.in/how-to-order?from=order",
+      "status_code": 200,
+      "depth": 2,
+      "title": "DIKOR \u00b7 Custom 3D Pet Miniatures & Gifting | A Brand of Qanimo",
+      "h1": "",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 1872
+    },
+    {
+      "url": "https://dikor.in/dashboard",
+      "final_url": "https://dikor.in/auth",
+      "status_code": 200,
+      "depth": 2,
+      "title": "DIKOR \u00b7 Custom 3D Pet Miniatures & Gifting | A Brand of Qanimo",
+      "h1": "",
+      "canonical": "",
+      "meta_robots": "",
+      "word_count_approx": 1867
+    }
+  ],
+  "errors": []
+}

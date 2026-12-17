@@ -82,11 +82,13 @@ export function SectionHeading({
   title,
   sub,
   align = "left",
+  as: Tag = "h2",
 }: {
   eyebrow?: string;
   title: ReactNode;
   sub?: string;
   align?: "center" | "left";
+  as?: "h1" | "h2" | "h3";
 }) {
   const a = align === "center" ? "text-center mx-auto" : "text-left";
   return (
@@ -96,10 +98,10 @@ export function SectionHeading({
           {eyebrow}
         </p>
       )}
-      <h2 className="font-display text-3xl leading-tight text-charcoal sm:text-4xl md:text-5xl">
+      <Tag className="font-display text-3xl leading-tight text-charcoal sm:text-4xl md:text-5xl">
         {title}
-      </h2>
-      {sub && <p className="mt-3 text-sm leading-relaxed text-charcoal-muted sm:text-base">{sub}</p>}
+      </Tag>
+      {sub && <p className="mt-3 text-sm leading-relaxed text-charcoal-soft sm:text-base">{sub}</p>}
       <div className={`mt-5 h-px w-20 bg-gold ${align === "center" ? "mx-auto" : ""}`} />
     </div>
   );

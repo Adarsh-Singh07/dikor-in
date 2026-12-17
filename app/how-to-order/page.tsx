@@ -48,11 +48,27 @@ const QUICK_PHOTO_TIPS = [
   },
 ];
 
-function HowToOrderContent() {
+function SearchParamsSync({
+  setFromOrder,
+  setActiveStep,
+}: {
+  setFromOrder: (v: boolean) => void;
+  setActiveStep: (v: "2" | "3" | null) => void;
+}) {
   const searchParams = useSearchParams();
-  const fromOrder = searchParams.get("from") === "order";
-  const stepParam = searchParams.get("step");
-  const activeStep = stepParam === "2" || stepParam === "3" ? stepParam : null;
+  const from = searchParams.get("from") === "order";
+  const step = searchParams.get("step");
+  const activeStep = step === "2" || step === "3" ? step : null;
+  useEffect(() => {
+    setFromOrder(from);
+    setActiveStep(activeStep);
+  }, [from, activeStep, setFromOrder, setActiveStep]);
+  return null;
+}
+
+export default function HowToOrderPage() {
+  const [fromOrder, setFromOrder] = useState(false);
+  const [activeStep, setActiveStep] = useState<"2" | "3" | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -91,6 +107,9 @@ function HowToOrderContent() {
 
   return (
     <div className="bg-[#FAF5EC] pb-28 pt-20 md:pt-24">
+      <Suspense fallback={null}>
+        <SearchParamsSync setFromOrder={setFromOrder} setActiveStep={setActiveStep} />
+      </Suspense>
       {/* Prominent Top Action Bar */}
       <div className="border-b border-[#1C1917]/15 bg-[#FAF7F2] md:sticky md:top-16 md:z-30">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-3.5 md:px-8 lg:flex-row lg:items-center lg:justify-between">
@@ -423,21 +442,5 @@ function HowToOrderContent() {
         </div>
       </div>
     </div>
-  );
-}
-
-export default function HowToOrderPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="mx-auto min-h-screen max-w-7xl bg-[#FAF5EC] px-5 pb-28 pt-28 md:px-8 md:pt-32">
-          <div className="rounded-sm border border-[#1C1917]/15 bg-white p-8 text-sm text-[#57534E]">
-            Loading How to Order guide...
-          </div>
-        </div>
-      }
-    >
-      <HowToOrderContent />
-    </Suspense>
   );
 }

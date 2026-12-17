@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SectionHeading } from "@/components/ui";
+import { BreadcrumbJsonLd } from "@/components/JsonLd";
 
 export const metadata: Metadata = {
   title: "Cookie Policy",
   description:
     "Cookie and browser storage policy for DIKOR (A Brand of Qanimo): essential authentication cookies, order draft continuity, and Razorpay checkout.",
+  alternates: { canonical: "/cookie-policy" },
 };
 
 const SECTIONS = [
@@ -46,7 +48,14 @@ const SECTIONS = [
 export default function CookiePolicyPage() {
   return (
     <div className="mx-auto max-w-4xl px-5 pb-28 pt-32 md:px-8">
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", url: "https://dikor.in/" },
+          { name: "Cookie Policy", url: "https://dikor.in/cookie-policy" },
+        ]}
+      />
       <SectionHeading
+        as="h1"
         eyebrow="DIKOR · A Brand of Qanimo"
         title="Cookie Policy"
         sub="Transparent overview of essential session cookies, order draft storage, and Razorpay payment scripts used on dikor.in."

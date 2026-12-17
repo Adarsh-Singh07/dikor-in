@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { SectionHeading } from "@/components/ui";
+import { BreadcrumbJsonLd } from "@/components/JsonLd";
 import { whatsappOrderLink } from "@/lib/catalog";
 
 export const metadata: Metadata = {
   title: "Return & Refund Policy",
   description:
-    "Return, Cancellation & Refund Policy for DIKOR (A Brand of Qanimo): custom PLA miniature rules, 360-degree pre-dispatch video approval, and 48h transit damage replacement.",
+    "Return, Cancellation & Refund Policy for DIKOR: custom PLA miniature rules, 360-degree pre-dispatch video approval, and 48h damage replacement.",
+  alternates: { canonical: "/return-refund-policy" },
 };
 
 const SECTIONS: { title: string; body: ReactNode[] }[] = [
@@ -67,7 +69,14 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
 export default function ReturnRefundPolicyPage() {
   return (
     <div className="mx-auto max-w-4xl px-5 pb-28 pt-32 md:px-8">
+      <BreadcrumbJsonLd
+        items={[
+          { name: "Home", url: "https://dikor.in/" },
+          { name: "Return & Refund Policy", url: "https://dikor.in/return-refund-policy" },
+        ]}
+      />
       <SectionHeading
+        as="h1"
         eyebrow="DIKOR · A Brand of Qanimo"
         title="Return, Cancellation & Refund Policy"
         sub="Clear terms for bespoke PLA keepsakes, 360-degree pre-dispatch video approval, cancellations, and 48-hour transit damage replacement."

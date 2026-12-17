@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { SectionHeading } from "@/components/ui";
+import { JsonLd } from "@/components/JsonLd";
 import { scrollToId } from "@/components/LenisProvider";
 import FaqAccordion from "@/components/FaqAccordion";
 import DeliveryEstimator from "@/components/DeliveryEstimator";
-import { CATEGORIES, DELIVERY_WINDOW_TEXT, inr } from "@/lib/catalog";
+import { CATEGORIES, DELIVERY_WINDOW_TEXT, FAQS, inr } from "@/lib/catalog";
 import type { DBProduct } from "@/lib/db";
 import { REVIEWS } from "@/lib/reviews";
 import { useAuth, type Me } from "@/lib/client";
@@ -57,13 +59,13 @@ function Hero({ me }: { me: Me | null }) {
         <h1 className="sr-only">DIKOR Custom 3D Printed and Hand-Painted Pet Miniatures</h1>
 
         <div className="relative z-[2] flex translate-y-[3%] flex-col items-center justify-center pb-3 md:translate-y-[4%]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/dikor-dog-cutout.png"
+          <Image
+            src="/images/dikor-dog-cutout.webp"
             alt="DIKOR custom painted PLA dog figurine (display base sold separately under Gifting)"
-            width={1011}
-            height={1441}
-            fetchPriority="high"
+            width={547}
+            height={780}
+            priority
+            sizes="(max-width: 768px) 35vw, 280px"
             className="hero-float h-[34dvh] max-h-[340px] w-auto select-none object-contain sm:h-[38dvh] md:h-[42dvh] md:max-h-[390px]"
             draggable={false}
           />
@@ -102,7 +104,7 @@ function Hero({ me }: { me: Me | null }) {
         <button
           type="button"
           onClick={() => scrollToId("categories-scene")}
-          aria-label="Scroll to sculpted categories"
+          aria-label="Explore collections — scroll to sculpted categories"
           className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-sm px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-light transition-colors hover:text-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-light"
         >
           <span>Explore collections</span>
@@ -181,7 +183,7 @@ function CategoryRows({ products }: { products: DBProduct[] | null }) {
       className="mx-auto max-w-7xl scroll-mt-20 px-5 py-20 md:px-8 md:py-[6.5rem]"
     >
       <SectionHeading
-        title="Sculpted from your photos"
+        title="Custom dog & cat keepsakes sculpted from your photos"
         sub="Fixed pricing for PLA 3D printed dogs and cats in 5-inch or 6-inch with free personalised name included, plus custom gifting and display bases."
       />
       <div className="space-y-16 md:space-y-24">
@@ -192,15 +194,16 @@ function CategoryRows({ products }: { products: DBProduct[] | null }) {
           >
             <div className={`${i % 2 ? "md:order-2" : ""}`}>
               <div className="overflow-hidden rounded-sm border border-charcoal/10 bg-[#F3ECE1] p-3 sm:p-4">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.image}
-                  alt={`${item.title} (${item.category}) by DIKOR`}
-                  width={800}
-                  height={600}
-                  className="aspect-[4/3] w-full bg-[#F3ECE1] object-contain"
-                  loading="lazy"
-                />
+                <div className="relative aspect-[4/3] w-full bg-[#F3ECE1]">
+                  <Image
+                    src={item.image}
+                    alt={`${item.title} (${item.category}) by DIKOR`}
+                    fill
+                    sizes="(max-width: 768px) 92vw, 45vw"
+                    unoptimized={item.image.startsWith("http")}
+                    className="object-contain"
+                  />
+                </div>
               </div>
               {item.showBaseNote && (
                 <p className="mt-2 text-[11px] text-[#57534E]">* Base sold separately under Gifting</p>
@@ -272,15 +275,15 @@ function BestPieces() {
         {BEST_PIECES.map((p) => (
           <div key={p.name}>
             <div className="overflow-hidden rounded-sm border border-charcoal/10 bg-[#F3ECE1] p-3 sm:p-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={p.src}
-                alt={p.alt}
-                width={600}
-                height={600}
-                className="aspect-square w-full bg-[#F3ECE1] object-contain"
-                loading="lazy"
-              />
+              <div className="relative aspect-square w-full bg-[#F3ECE1]">
+                <Image
+                  src={p.src}
+                  alt={p.alt}
+                  fill
+                  sizes="(max-width: 640px) 92vw, 30vw"
+                  className="object-contain"
+                />
+              </div>
             </div>
             {p.hasBaseCaption && (
               <p className="mt-1.5 text-[11px] text-[#57534E]">* Base sold separately under Gifting</p>
@@ -516,6 +519,17 @@ export default function HomePage() {
 
   return (
     <>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: FAQS.map((f) => ({
+            "@type": "Question",
+            name: f.q,
+            acceptedAnswer: { "@type": "Answer", text: f.a },
+          })),
+        }}
+      />
       <Hero me={me} />
       <CategoryRows products={liveProducts} />
       <BestPieces />
