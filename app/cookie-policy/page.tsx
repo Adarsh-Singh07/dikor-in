@@ -20,15 +20,15 @@ const SECTIONS = [
   {
     title: "2. Strictly Necessary Cookies",
     body: [
-      "dikor_session (HttpOnly, SameSite=Lax): Stores your HMAC-signed authentication session after you sign in with Email OTP or Google Sign-In. Without this cookie, your order dashboard, invoice downloads, and 360-degree video approvals cannot remain signed in.",
+      "dikor_session keeps you signed in to view orders, upload photos and download invoices. It is an HttpOnly, SameSite=Lax cookie.",
       "Supabase OAuth State Storage: Temporary short-lived cookies/storage used exclusively during Google OAuth redirection to prevent CSRF attacks and verify your Google account.",
     ],
   },
   {
     title: "3. Local Draft Storage (localStorage & IndexedDB)",
     body: [
-      "When you configure a custom miniature in the Order Builder, DIKOR saves your progress (selected category, 5-inch or 6-inch scale, uploaded photo URLs or local compressed previews, pet name, PIN code, and step position) in browser localStorage and IndexedDB.",
-      "This ensures zero data loss if you refresh the page or redirect to sign in via Email OTP or Google before completing payment. Once your order is placed, the temporary draft is cleared automatically.",
+      "We save your cart, order details and photo references in this browser so you can resume after signing in.",
+      "Your draft clears when you place the order. Clear it earlier with Start over.",
     ],
   },
   {

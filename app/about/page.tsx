@@ -25,7 +25,7 @@ export default function AboutPage() {
         as="h1"
         eyebrow={`DIKOR · ${BRAND_ATTRIBUTION}`}
         title="Crafted in Jalandhar, kept for life."
-        sub="We turn 4 everyday phone photos into a custom PLA 3D printed, hand-painted keepsake — approved by you on 360-degree video before it ever ships."
+        sub="Hand-painted miniatures made from your photos in Jalandhar."
       />
 
       <div className="grid items-center gap-10 lg:grid-cols-12">
@@ -35,13 +35,13 @@ export default function AboutPage() {
             hand-painting studio focused on custom dog and cat miniatures and bespoke 3D gifts.
           </p>
           <p>
-            Every keepsake begins with 4 clear reference photos (front, left, right, and tail view). Our digital
+            Send clear photos from the front, sides and back. Our digital
             sculptors model your pet&apos;s posture, ear tilt, and coat contours, print the figurine in durable PLA, and
             hand-paint every marking in our studio over {DISPATCH_DAYS} days.
           </p>
           <p>
-            Before packing, we share a 360-degree turntable proof video in your order dashboard so you can inspect
-            likeness and request tweaks free of charge. Insured pan-India courier delivery completes in{" "}
+            We’ll send a video on WhatsApp before shipping. Check the
+            likeness and reply there for free tweaks. Delivery across India takes{" "}
             {DELIVERY_WINDOW_TEXT}.
           </p>
 

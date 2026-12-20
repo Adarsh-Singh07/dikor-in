@@ -235,9 +235,9 @@ export default function InvoicePage() {
                   <dd className="font-semibold text-[#1C1917]">{issueDate}</dd>
                 </div>
                 <div className="flex justify-between gap-4 sm:justify-end print:justify-end">
-                  <dt>Payment Split Mode:</dt>
+                  <dt>Payment:</dt>
                   <dd className="font-semibold text-[#1C1917]">
-                    {advPct}% / {balPct}%
+                    {statusLabel}
                   </dd>
                 </div>
               </dl>

@@ -1199,7 +1199,7 @@ export default function AdminDashboardView({
                 <a
                   href={(() => {
                     const waDigits = normalizePhoneForWa(createdOrderMeta?.phone);
-                    const msg = `Hi ${createdOrderMeta?.name || "there"}, your DIKOR 3D order #${createdOrderMeta?.id || ""} has been logged. Track live craft progress & approve your 360-degree video here: ${createdOrderLink}`;
+                    const msg = `Hi ${createdOrderMeta?.name || "there"}, your DIKOR 3D order #${createdOrderMeta?.id || ""} has been logged. We’ll send updates and your preview in this chat. View your order: ${createdOrderLink}`;
                     return waDigits
                       ? `https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}`
                       : `https://wa.me/?text=${encodeURIComponent(msg)}`;

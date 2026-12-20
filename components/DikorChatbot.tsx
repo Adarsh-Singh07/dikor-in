@@ -23,7 +23,7 @@ interface ChatMessage {
 const GUEST_PROMPTS = [
   "What are dog & cat prices?",
   "Check delivery for PIN 110001",
-  "Which 4 photos do I need?",
+  "Which photo angles help?",
   "How do I pay?",
 ];
 
@@ -31,7 +31,7 @@ const CUSTOMER_PROMPTS = [
   "Where is my order?",
   "Check delivery for PIN 400001",
   "What are dog & cat prices?",
-  "Which 4 photos do I need?",
+  "Which photo angles help?",
 ];
 
 const ADMIN_PROMPTS = [
@@ -437,7 +437,7 @@ export default function DikorChatbot() {
                 placeholder={
                   isAdmin && chatMode === "admin"
                     ? "Ask about orders, queue, or drafts..."
-                    : "Ask price, 4 photos, or 6-digit PIN..."
+                    : "Ask about prices, photos or delivery…"
                 }
                 className="min-h-[44px] min-w-0 flex-1 rounded-sm border border-[#1C1917]/20 bg-[#FAF7F2] px-3 py-2 text-sm text-[#1C1917] placeholder:text-[#57534E]/75 focus:border-[#9E7B34] focus:outline-none focus:ring-2 focus:ring-[#9E7B34]/30"
               />

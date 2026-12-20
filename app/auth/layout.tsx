@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Sign In",
-  description: "Sign in to your DIKOR account to track your custom pet miniature order and approve your 360-degree craft video.",
+  description: "Sign in to track your DIKOR orders, upload photos and view invoices.",
   robots: { index: false, follow: false },
 };
 

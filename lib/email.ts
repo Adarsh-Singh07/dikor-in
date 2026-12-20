@@ -244,7 +244,7 @@ export async function sendStatusUpdateEmail(params: {
           ? `<div style="margin:20px 0;padding:18px;background-color:#FAF7F2;border:1px solid #E5DEC9;">${courierHtml}${params.note ? `<p style="margin:0;">${escapeHtml(sanitizeText(params.note))}</p>` : ""}</div>`
           : ""
       }
-      ${ctaButton(params.trackingUrl, "View Order & Proof")}
+      ${ctaButton(params.trackingUrl, "View order")}
     `,
   });
 

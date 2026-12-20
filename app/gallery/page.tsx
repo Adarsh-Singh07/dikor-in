@@ -37,7 +37,7 @@ const PIECES: Piece[] = [
   {
     category: "Dogs",
     title: "Border Collie & Pug Studio Set",
-    note: "Approved on 360-degree video before insured cushioned courier packing (11-17 days delivery)",
+    note: "Approved on WhatsApp before shipping",
     image: "/images/pets-group.webp",
     scale: "5-inch & 6-inch",
     baseCaption: true,
@@ -53,7 +53,7 @@ const PIECES: Piece[] = [
   {
     category: "Cats",
     title: "Simba · Collector Angle",
-    note: "Fine feline posture and whisker detailing approved on 360° video before shipping",
+    note: "Hand-painted whiskers and coat details",
     image: "/images/cat-figurine.jpg",
     scale: "6-inch",
   },
