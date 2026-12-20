@@ -48,6 +48,8 @@ select:not(:disabled),
   color: #2a2320;
 }
 
+@media (max-width: 359px) { nav > a:first-child > span {display:none} }
+.order-flow :is(input,textarea) { scroll-margin-block: 6rem; }
 /* allow vertical page scroll over the 3D canvas on touch devices */
 .hero-canvas canvas {
   touch-action: pan-y !important;
@@ -89,4 +91,13 @@ select:not(:disabled),
   .hero-float {
     animation: none;
   }
+}
+
+.order-flow { overflow-anchor: none; }
+.order-flow :is(input,textarea,select) { font-size: 16px; min-width: 0; }
+.order-actions { padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+@media (max-width: 640px) {
+  .order-actions button { padding: .625rem .5rem; font-size: .8125rem; letter-spacing: normal; text-transform: none; }
+  .order-flow button { overflow-wrap: anywhere; }
+  .order-flow :is(div,span,label) { min-width: 0; }
 }

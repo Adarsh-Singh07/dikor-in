@@ -162,7 +162,7 @@ export default function Footer() {
               <li className="pt-1 text-xs text-cream/65">Jalandhar, Punjab · Dispatch in {DISPATCH_DAYS} days</li>
             </ul>
             <p className="mt-4 text-xs leading-relaxed text-cream/60">
-              360° video approved by you before dispatch. Delivery in {DELIVERY_WINDOW_TEXT} across India.
+              WhatsApp approval before shipping. Delivery in {DELIVERY_WINDOW_TEXT}.
             </p>
           </div>
         </div>

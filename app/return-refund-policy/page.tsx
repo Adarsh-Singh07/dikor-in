@@ -20,20 +20,20 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
     ],
   },
   {
-    title: "2. 360-Degree Pre-Dispatch Video Approval Guarantee",
+    title: "2. Approval before shipping",
     body: [
-      "Nothing leaves our Jalandhar studio without your sign-off. After crafting (approx. 8 days), we upload a 360-degree proof video to your DIKOR order dashboard.",
-      "You inspect the fur markings, facial likeness, posture, and free personalised name before clearing any remaining balance (where applicable). If something looks off, you can request paint or detail tweaks free of charge until you approve it for dispatch.",
+      "We send your video on WhatsApp before dispatch. Check the markings, likeness, posture and name.",
+      "Reply there to approve or request free paint and detail changes. We ship only after approval.",
     ],
   },
   {
     title: "3. Order Cancellation, Payment & Refund Rules",
     body: [
-      "Checkout Payment Terms: Partial advance payments (such as 75% advance upfront with the remaining balance settled after 360-degree video approval) apply only to select bespoke crafted products; for applicable products, customers can choose between the product's minimum advance (70%-100%) and full 100% payment at checkout, while other items may require full payment upfront.",
-      "Before Sculpting Begins: If you cancel before our artists begin 3D sculpting, your upfront or advance payment is eligible for a 100% refund.",
+      "Full payment is due before production.",
+      "Cancel before sculpting begins for a full refund.",
       "During Crafting: Once 3D sculpting, PLA printing, or hand-painting has started, cancellation refunds are calculated based on the studio stage completed and material/artist hours already invested.",
       <>
-        Custom Gifting &amp; Display Base Orders: Quoted on WhatsApp or confirmed directly at checkout prior to crafting. See{" "}
+        We confirm custom gift prices on WhatsApp. See{" "}
         <Link href="/how-to-order" className="font-semibold text-rosegold-dark underline">
           How to Order
         </Link>{" "}
@@ -44,7 +44,7 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
   {
     title: "4. 48-Hour Unboxing Transit Damage Replacement",
     body: [
-      "All keepsakes ship in insured cushioned packaging (display base sold separately under Gifting). In the rare event your parcel arrives damaged in transit, DIKOR provides a free studio repair or full replacement.",
+      "All keepsakes ship in insured cushioned packaging. In the rare event your parcel arrives damaged in transit, DIKOR provides a free studio repair or full replacement.",
       <>
         To claim a transit damage replacement, please record a continuous, unedited unboxing video showing the sealed shipping label and damaged item, and share it with your Order ID within 48 hours of delivery via WhatsApp (+91 98780 70123) or email at{" "}
         <a href="mailto:orders@dikor.in" className="font-semibold text-charcoal underline">

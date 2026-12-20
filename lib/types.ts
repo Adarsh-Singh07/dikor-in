@@ -97,15 +97,15 @@ export interface Order {
 export const PIPELINE_STEPS: { key: string; label: string; statuses: OrderStatus[]; blurb: string }[] = [
   {
     key: "photos",
-    label: "Photos received",
+    label: "Order received",
     statuses: ["photos_received", "advance_pending"],
-    blurb: "Your 4+ reference photos are in: our studio studies every detail.",
+    blurb: "We’ll contact you on WhatsApp.",
   },
   {
     key: "advance",
-    label: "75% advance paid",
+    label: "Payment received",
     statuses: ["advance_paid"],
-    blurb: "The advance confirms your order and reserves your studio slot.",
+    blurb: "Your order is confirmed.",
   },
   {
     key: "production",
@@ -115,19 +115,19 @@ export const PIPELINE_STEPS: { key: string; label: string; statuses: OrderStatus
   },
   {
     key: "approval",
-    label: "Approval video shared",
+    label: "WhatsApp review",
     statuses: ["approval_shared", "changes_requested"],
-    blurb: "Inspect the 360-degree video of the finished piece before anything ships.",
+    blurb: "Reply to the studio on WhatsApp.",
   },
   {
     key: "approved",
     label: "You approved it",
     statuses: ["approved", "balance_pending"],
-    blurb: "Clear the 25% balance and your piece dispatches via insured courier.",
+    blurb: "Getting ready to ship.",
   },
   {
     key: "balance",
-    label: "25% balance paid",
+    label: "Paid",
     statuses: ["balance_paid"],
     blurb: "Balance cleared. Packed in insured cushioned protective packaging for dispatch.",
   },
@@ -146,15 +146,15 @@ export const PIPELINE_STEPS: { key: string; label: string; statuses: OrderStatus
 ];
 
 export const STATUS_LABELS: Record<OrderStatus, string> = {
-  photos_received: "Photos received",
-  advance_pending: "Advance pending (75%)",
-  advance_paid: "Advance paid (75%)",
+  photos_received: "Order received",
+  advance_pending: "Payment due",
+  advance_paid: "Payment received",
   in_production: "Printing & painting",
-  approval_shared: "Approval video shared",
+  approval_shared: "WhatsApp review",
   changes_requested: "Changes requested",
   approved: "Approved by customer",
-  balance_pending: "Balance pending (25%)",
-  balance_paid: "Balance paid (25%)",
+  balance_pending: "Payment due",
+  balance_paid: "Paid",
   shipped: "Shipped",
   delivered: "Delivered",
   cancelled: "Order cancelled",
@@ -163,12 +163,12 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
 export const CATEGORIES: { key: "Dogs" | "Cats" | "Gifting"; tagline: string; from: string }[] = [
   { key: "Dogs", tagline: "Lifelike 5\" and 6\" dog keepsakes", from: "₹2,600" },
   { key: "Cats", tagline: "Hand-painted 5\" and 6\" cat miniatures", from: "₹2,600" },
-  { key: "Gifting", tagline: "Custom 3D gifts & bases quoted on WhatsApp", from: "Confirmed on WhatsApp" },
+  { key: "Gifting", tagline: "Custom 3D gifts quoted on WhatsApp", from: "Confirmed on WhatsApp" },
 ];
 
 export const inr = (n: number) => "₹" + (n || 0).toLocaleString("en-IN");
 export const advanceAmount = (o: { totalPrice: number; advancePct: number }) =>
-  o.totalPrice ? Math.round((o.totalPrice * (o.advancePct || 75)) / 100) : 0;
+  o.totalPrice ? Math.round((o.totalPrice * (o.advancePct || 100)) / 100) : 0;
 export const balanceAmount = (o: { totalPrice: number; advancePct: number }) =>
   o.totalPrice ? o.totalPrice - advanceAmount(o) : 0;
 

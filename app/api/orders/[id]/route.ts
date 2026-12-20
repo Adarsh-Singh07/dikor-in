@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { db, type OrderStatus } from "@/lib/store";
 import { getSessionUser, json, err } from "@/lib/api-lib";
-import { sendEmail, sendStatusUpdateEmail, generateInvoiceEmailHtml } from "@/lib/email";
+import { sendEmail, generateInvoiceEmailHtml } from "@/lib/email";
 import { deleteMediaObject } from "@/lib/storage";
 
 const STATUSES: OrderStatus[] = [
@@ -101,31 +101,15 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     if (!Number.isFinite(p) || p < 0) return err("Enter a valid price (0 or higher)", 400);
     patch.totalPrice = Math.round(p);
   }
-  if (body.advancePct !== undefined) {
-    const a = Number(body.advancePct);
-    if (Number.isFinite(a) && a >= 10 && a <= 100) {
-      patch.advancePct = Math.round(a);
-    }
-  }
   if (body.timelineDays !== undefined) {
     const t = Number(body.timelineDays);
     if (!Number.isFinite(t) || t < 1 || t > 90) return err("Timeline must be 1-90 days", 400);
     patch.timelineDays = Math.round(t);
   }
 
-  if (body.approvalVideoUrl === null || typeof body.approvalVideoUrl === "string") {
-    patch.approvalVideoUrl = body.approvalVideoUrl;
-  }
-  if (body.proofVideoPath === null || typeof body.proofVideoPath === "string") {
-    patch.proofVideoPath = body.proofVideoPath;
-  }
-  if (body.proofVideoProvider === null || typeof body.proofVideoProvider === "string") {
-    patch.proofVideoProvider = body.proofVideoProvider;
-  }
   if (typeof body.studioNotes === "string") patch.studioNotes = body.studioNotes.slice(0, 1000);
   if (typeof body.trackingNumber === "string") patch.trackingNumber = body.trackingNumber;
   if (typeof body.courierPartner === "string") patch.courierPartner = body.courierPartner;
-  if (Array.isArray(body.approvalPhotos)) patch.approvalPhotos = body.approvalPhotos;
   if (body.advancePaid !== undefined) patch.advancePaid = Boolean(body.advancePaid);
   if (body.balancePaid !== undefined) patch.balancePaid = Boolean(body.balancePaid);
 
@@ -136,6 +120,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       patch.deliveredAt = new Date().toISOString();
     }
   }
+  if ((patch.advancePaid || body.status==="advance_paid") && Number(patch.totalPrice ?? order.totalPrice) <= 0) return err("Set a price before recording payment.",400);
+  if (["shipped","delivered"].includes(body.status) && order.balanceAmount>0 && !(patch.balancePaid ?? order.balancePaid)) return err("Record the outstanding payment before dispatch.",400);
+  if (["in_production","approval_shared","approved","shipped","delivered"].includes(body.status) && order.advancePct === 100 &&
+      (!(patch.advancePaid ?? order.advancePaid) || Number(patch.totalPrice ?? order.totalPrice) <= 0)) {
+    return err("Confirm the full payment before production.",400);
+  }
+  if (order.advancePaid && patch.totalPrice !== undefined && patch.totalPrice !== order.totalPrice) return err("Paid orders cannot be repriced.",409);
 
   const eventNote = typeof body.note === "string" ? body.note.slice(0, 300) : undefined;
   const updated = await db.updateOrder(params.id, patch, eventNote, me.name || "admin");
@@ -143,27 +134,6 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (!updated) return err("Failed to update order", 500);
 
   const hostUrl = req.headers.get("origin") || process.env.NEXT_PUBLIC_SITE_URL || "https://dikor.in";
-  const trackingUrl = `${hostUrl}/dashboard/orders/${updated.id}?token=${updated.trackingToken}`;
-
-  // Send approval video or shipping notifications when status changes
-  if (
-    updated.customerEmail &&
-    patch.status &&
-    patch.status !== order.status &&
-    (patch.status === "approval_shared" || patch.status === "shipped")
-  ) {
-    sendStatusUpdateEmail({
-      to: updated.customerEmail,
-      customerName: updated.customerName,
-      orderId: updated.id,
-      title: updated.title,
-      status: patch.status as string,
-      note: eventNote,
-      courierPartner: updated.courierPartner,
-      trackingNumber: updated.trackingNumber,
-      trackingUrl,
-    }).catch((mailErr) => console.error("Status notification email failed:", mailErr));
-  }
 
   // Automated invoice generation & dispatch on delivery
   if (patch.status === "delivered" && order.status !== "delivered") {

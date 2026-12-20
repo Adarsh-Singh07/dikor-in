@@ -107,9 +107,10 @@ export async function POST(req: NextRequest) {
   const rawType = body.paymentType ?? body.type;
   const payType = rawType === "balance" ? "balance" : "advance";
 
+  const paymentPart = payType==="advance" && order.advancePct===100 ? "full" : payType;
   if (
     existingPayment &&
-    (existingPayment.orderId !== order.id || existingPayment.paymentType !== payType)
+    (existingPayment.orderId !== order.id || (existingPayment.paymentType !== paymentPart && existingPayment.paymentType !== payType))
   ) {
     return err("This Razorpay payment has already been applied to another order", 409);
   }
@@ -139,7 +140,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (payType === "balance" && !order.advancePaid && advanceAmount(order) > 0) {
-    return err("75% advance must be paid before clearing the final balance", 400);
+    return err("No payment is due at this stage.", 400);
   }
 
   const amountInr =
@@ -188,7 +189,7 @@ export async function POST(req: NextRequest) {
 
   await db.recordPayment({
     orderId: order.id,
-    paymentType: payType,
+    paymentType: paymentPart,
     amount: amountInr,
     gateway: "razorpay",
     transactionId: razorpayPaymentId,
@@ -202,7 +203,7 @@ export async function POST(req: NextRequest) {
             status: "advance_paid",
             advancePaid: true,
           },
-          `75% Advance payment of ₹${amountInr.toLocaleString("en-IN")} verified via Razorpay (${razorpayPaymentId})`,
+          `Payment of ₹${amountInr.toLocaleString("en-IN")} verified via Razorpay (${razorpayPaymentId})`,
           order.customerName || "customer"
         )
       : await db.updateOrder(
@@ -211,7 +212,7 @@ export async function POST(req: NextRequest) {
             status: "balance_paid",
             balancePaid: true,
           },
-          `25% Final balance of ₹${amountInr.toLocaleString("en-IN")} verified via Razorpay (${razorpayPaymentId}). Preparing for dispatch.`,
+          `Payment of ₹${amountInr.toLocaleString("en-IN")} verified via Razorpay (${razorpayPaymentId}). Preparing for dispatch.`,
           order.customerName || "customer"
         );
 
@@ -223,7 +224,7 @@ export async function POST(req: NextRequest) {
       customerName: updated.customerName,
       orderId: updated.id,
       title: updated.title,
-      paymentType: payType,
+      paymentType: paymentPart,
       amount: amountInr,
       transactionId: razorpayPaymentId,
       trackingUrl,

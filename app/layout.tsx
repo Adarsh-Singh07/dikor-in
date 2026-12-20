@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://dikor.in"),
   title: { default: "DIKOR · Custom 3D Pet Miniatures & Gifting | A Brand of Qanimo", template: "%s · DIKOR" },
   description:
-    "Handmade sculpted pet keepsakes from your photos. Custom dog & cat miniatures (₹2,600–₹3,300) by DIKOR, Jalandhar. Delivered across India in 11–17 days.",
+    "Handmade sculpted pet keepsakes from your photos. Custom dog & cat miniatures by DIKOR, Jalandhar. Delivered across India in 11–17 days.",
   alternates: { canonical: "/" },
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "DIKOR" },
@@ -61,7 +61,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "DIKOR · Custom 3D Pet Miniatures & Gifting",
     description:
-      "Custom dog & cat miniatures from your photos. 5-inch ₹2,600 · 6-inch ₹3,300. Pan-India delivery in 11–17 days.",
+      "Custom dog & cat miniatures from your photos. Pan-India delivery in 11–17 days.",
     images: ["/og/dikor-og.png"],
   },
 };
@@ -119,6 +119,7 @@ export const viewport: Viewport = {
   themeColor: "#2A2320",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

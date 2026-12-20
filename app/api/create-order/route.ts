@@ -81,14 +81,14 @@ export async function POST(req: NextRequest) {
     const payType = rawType === "balance" ? "balance" : "advance";
 
     if (payType === "advance" && order.advancePaid) {
-      return err("Advance already paid", 400);
+      return err("Already paid", 400);
     }
     if (payType === "balance") {
       if (order.balancePaid) {
         return err("Balance already paid", 400);
       }
       if (!order.advancePaid && advanceAmount(order) > 0) {
-        return err("75% advance must be paid before clearing the final balance", 400);
+        return err("No payment is due at this stage.", 400);
       }
     }
 

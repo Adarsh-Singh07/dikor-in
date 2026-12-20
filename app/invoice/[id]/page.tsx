@@ -109,7 +109,7 @@ export default function InvoicePage() {
     year: "numeric",
   });
 
-  const advPct = order.advancePct || 75;
+  const advPct = order.advancePct || 100;
   const balPct = Math.max(0, 100 - advPct);
   const total = order.totalPrice || 0;
   const advTotal =
@@ -134,8 +134,8 @@ export default function InvoicePage() {
   const statusLabel = isPaidFull
     ? "PAID IN FULL"
     : order.advancePaid
-      ? `${advPct}% ADVANCE PAID`
-      : "PENDING ADVANCE";
+      ? "PART PAID"
+      : "PAYMENT DUE";
 
   const statusToneCls = isPaidFull
     ? "border-[#1D4E32]/35 bg-[#EFF5F0] text-[#1D4E32]"
@@ -312,7 +312,7 @@ export default function InvoicePage() {
                             Category: {item.category}
                           </p>
                           <p className="mt-1 text-[11px] leading-relaxed text-[#57534E]">
-                            Material &amp; Finish: {materialLabel}. Display Base sold separately under Gifting.
+                            Material &amp; Finish: {materialLabel}.
                           </p>
                           {item.subjectName && item.tagText && item.subjectName !== item.tagText && (
                             <p className="mt-1 text-[11px] text-[#57534E]">
@@ -366,7 +366,7 @@ export default function InvoicePage() {
                         Category: {order.category}
                       </p>
                       <p className="mt-1 text-[11px] leading-relaxed text-[#57534E]">
-                        Material &amp; Finish: {materialLabel}. Display Base sold separately under Gifting.
+                        Material &amp; Finish: {materialLabel}.
                       </p>
                     </td>
                     <td className="px-3 py-4 align-top font-semibold text-[#1C1917]">{order.size}</td>
@@ -415,9 +415,7 @@ export default function InvoicePage() {
                 Payment Terms &amp; 48h Transit Cover
               </h3>
               <p>
-                {advPct === 100
-                  ? "1. Full Payment (100%): Full upfront settlement reserves your sculpting & PLA print slot with zero remaining balance at dispatch."
-                  : `1. Split Payment (${advPct}% / ${balPct}%): ${advPct}% advance reserves your sculpting & PLA print slot; ${balPct}% balance is settled after 360-degree craft proof video approval.`}
+                1. {advPct===100 ? "Full payment before production." : "Payment as agreed at checkout."} Approval via WhatsApp.
               </p>
               <p>
                 2. Custom made-to-order pieces are covered by our 48-hour unboxing transit damage replacement guarantee when shared with an unedited unboxing video via WhatsApp (+91 98780 70123) or orders@dikor.in.
@@ -444,7 +442,7 @@ export default function InvoicePage() {
                 </div>
                 <div className="flex justify-between text-[#1D4E32]">
                   <span>
-                    {advPct}% {advPct === 100 ? "Upfront" : "Advance"} ({order.advancePaid ? "Paid" : "Pending"})
+                    Payment ({order.advancePaid ? "Paid" : "Pending"})
                   </span>
                   <span className="font-semibold">
                     {order.advancePaid
@@ -455,7 +453,7 @@ export default function InvoicePage() {
                 {balPct > 0 && (
                   <div className="flex justify-between text-[#1D4E32]">
                     <span>
-                      {balPct}% Balance ({order.balancePaid ? "Paid" : "Pending"})
+                      Balance ({order.balancePaid ? "Paid" : "Pending"})
                     </span>
                     <span className="font-semibold">
                       {order.balancePaid

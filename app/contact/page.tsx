@@ -10,7 +10,7 @@ import { INSTAGRAM_URL } from "@/lib/client";
 export const metadata: Metadata = {
   title: "Contact Us",
   description:
-    "Contact DIKOR (A Brand of Qanimo) in Jalandhar, Punjab for custom 3D pet miniatures, Display Base quotes, and order support.",
+    "Contact DIKOR (A Brand of Qanimo) in Jalandhar, Punjab for custom 3D pet miniatures, and order support.",
   alternates: { canonical: "/contact" },
 };
 
@@ -21,9 +21,9 @@ const QUICK_WHATSAPP_TOPICS = [
     prefill: "Hi DIKOR! I would like to ask about ordering a custom dog or cat miniature.",
   },
   {
-    label: "Display Base / Custom Gifting Quote",
-    note: "Get pricing for a standalone Display Base pedestal or bespoke 3D gift.",
-    prefill: "Hi DIKOR! I would like a quote for a standalone Display Base pedestal or custom 3D gift.",
+    label: "Custom Gifting Quote",
+    note: "Get pricing for bespoke 3D gift.",
+    prefill: "Hi DIKOR! I would like a quote for custom 3D gift.",
   },
   {
     label: "Existing Order Support",
@@ -45,7 +45,7 @@ export default function ContactPage() {
         as="h1"
         eyebrow="DIKOR · A Brand of Qanimo"
         title="Contact our Jalandhar studio"
-        sub="Talk directly with our studio artists for custom gifting quotes, Display Base pedestals, photo checks, or order support."
+        sub="Talk directly with our studio artists for custom gifting quotes, photo checks, or order support."
       />
 
       <div className="grid gap-8 lg:grid-cols-12">

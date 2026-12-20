@@ -6,9 +6,9 @@ import { BreadcrumbJsonLd } from "@/components/JsonLd";
 import { whatsappOrderLink } from "@/lib/catalog";
 
 export const metadata: Metadata = {
-  title: "Custom Gifting & Display Bases",
+  title: "Custom Gifting",
   description:
-    "Standalone Display Base pedestals for pet miniatures, personalised 3D name signs, keepsake trays, and bespoke sculptural gifts by DIKOR.",
+    "Personalised 3D name signs, keepsake trays, and bespoke sculptural gifts by DIKOR.",
   alternates: { canonical: "/keepsakes/gifting" },
 };
 
@@ -18,15 +18,15 @@ export default function GiftingKeepsakesPage() {
       <BreadcrumbJsonLd
         items={[
           { name: "Home", url: "https://dikor.in/" },
-          { name: "Custom Gifting & Display Bases", url: "https://dikor.in/keepsakes/gifting" },
+          { name: "Custom Gifting", url: "https://dikor.in/keepsakes/gifting" },
         ]}
       />
 
       <SectionHeading
         as="h1"
-        eyebrow="Gifting & Pedestals"
-        title="Custom Gifting & Display Bases"
-        sub="Standalone Display Base pedestals for pet miniatures, personalised 3D name signs, and custom sculptural gifts quoted directly on WhatsApp."
+        eyebrow="Gifting"
+        title="Custom Gifting"
+        sub="Personalised 3D name signs, and custom sculptural gifts quoted directly on WhatsApp."
       />
 
       <div className="grid items-center gap-10 lg:grid-cols-12">
@@ -34,7 +34,7 @@ export default function GiftingKeepsakesPage() {
           <div className="relative aspect-[4/3] w-full">
             <Image
               src="/images/decor.webp"
-              alt="DIKOR custom sculptural gifts and display bases"
+              alt="DIKOR custom sculptural gifts"
               fill
               priority
               sizes="(max-width: 1024px) 92vw, 45vw"
@@ -45,8 +45,7 @@ export default function GiftingKeepsakesPage() {
 
         <div className="space-y-5 text-base leading-relaxed text-charcoal-soft lg:col-span-6">
           <p>
-            Looking for a standalone <strong className="text-charcoal">Display Base</strong> pedestal for your 5-inch or
-            6-inch pet miniature, a personalised 3D name plaque, or a custom family/couple sculpture?
+            Looking for a personalised sign, a family sculpture or a one-of-a-kind gift?
           </p>
           <p>
             Because every gifting piece varies in size, finish, and text, pricing is confirmed directly with our studio
@@ -55,7 +54,7 @@ export default function GiftingKeepsakesPage() {
 
           <div className="flex flex-wrap gap-3 pt-2">
             <a
-              href={whatsappOrderLink("Hi DIKOR! I would like a quote for a custom gift or Display Base.")}
+              href={whatsappOrderLink("Hi DIKOR! I would like a quote for a custom gift.")}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-[44px] items-center rounded-sm bg-charcoal px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-cream transition-colors hover:bg-black"

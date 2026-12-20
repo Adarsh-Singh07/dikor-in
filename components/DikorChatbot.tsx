@@ -1,5 +1,5 @@
 "use client";
-
+import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/client";
@@ -24,7 +24,7 @@ const GUEST_PROMPTS = [
   "What are dog & cat prices?",
   "Check delivery for PIN 110001",
   "Which 4 photos do I need?",
-  "How much is a Display Base?",
+  "How do I pay?",
 ];
 
 const CUSTOMER_PROMPTS = [
@@ -142,6 +142,7 @@ function MarkdownMessage({ content, onNavigate }: { content: string; onNavigate:
 }
 
 export default function DikorChatbot() {
+  const pathname=usePathname();
   const { me } = useAuth();
   const isAdmin = me?.role === "admin";
 
@@ -244,7 +245,7 @@ export default function DikorChatbot() {
       setBusy(false);
     }
   };
-
+  if(pathname==="/order" || pathname.startsWith("/dashboard/orders/")) return null;
   return (
     <div className="pointer-events-none fixed bottom-20 right-4 z-40 print:hidden md:bottom-6 md:right-6">
       {open ? (
@@ -322,7 +323,7 @@ export default function DikorChatbot() {
                   <p className="mt-1 text-[#57534E]">
                     {isAdmin && chatMode === "admin"
                       ? "Ask for today's queue summary, action-needed orders, cleanup candidates, or a WhatsApp follow-up draft."
-                      : "Ask about 5\" or 6\" pet miniatures, 4 required photo angles, Display Base quotes, or enter a 6-digit PIN code for delivery dates."}
+                      : "Ask about pricing, photos or delivery."}
                   </p>
                 </div>
 

@@ -53,6 +53,7 @@ export interface OrderDraft {
   pincode: string;
   notes: string;
   step: number;
+  quantity?: number;
 }
 
 const DRAFT_STORAGE_KEY = "dikor_order_draft_v2";
@@ -295,12 +296,8 @@ export async function loadDraft(): Promise<OrderDraft | null> {
         extras: extras.filter((x): x is DraftPhotoItem => Boolean(x)),
       },
       cartItems,
-      customerAdvancePct:
-        typeof parsed.customerAdvancePct === "number" &&
-        parsed.customerAdvancePct >= 70 &&
-        parsed.customerAdvancePct <= 100
-          ? Math.round(parsed.customerAdvancePct)
-          : 75,
+      customerAdvancePct: 100,
+      quantity: Math.min(10,Math.max(1, Number(parsed.quantity)||1)),
       name: typeof parsed.name === "string" ? parsed.name : "",
       tagText: typeof parsed.tagText === "string" ? parsed.tagText : "",
       ownerName: typeof parsed.ownerName === "string" ? parsed.ownerName : "",

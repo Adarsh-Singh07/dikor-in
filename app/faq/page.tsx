@@ -8,7 +8,7 @@ import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS, FAQS, INCLUDED_ALWAYS } from "@/li
 export const metadata: Metadata = {
   title: "Prices & FAQ",
   description:
-    "Answers to common questions about DIKOR custom dog and cat miniatures: ₹2,600 & ₹3,300 pricing, 4 photo angles, 360° video proof, and 11–17 day delivery.",
+    "DIKOR orders, photo tips, payment, WhatsApp approvals and delivery.",
   alternates: { canonical: "/faq" },
 };
 
@@ -37,7 +37,7 @@ export default function FaqPage() {
         as="h1"
         eyebrow="DIKOR · Help & Pricing"
         title="Frequently asked questions"
-        sub={`Fixed pricing (5-inch ₹2,600 · 6-inch ₹3,300), ${DISPATCH_DAYS}-day studio crafting, 360-degree video proof, and ${DELIVERY_WINDOW_TEXT} pan-India delivery.`}
+        sub="Photos, payment, approval and delivery."
       />
 
       <FaqAccordion />

@@ -22,7 +22,7 @@ const PIECES: Piece[] = [
   {
     category: "Dogs",
     title: "Golden Retriever · Hand-Painted PLA",
-    note: "Free personalised name & insured delivery included · ₹2,600 (5-inch) / ₹3,300 (6-inch)",
+    note: "Hand-painted with a personalised name",
     image: "/images/hero-dog.webp",
     scale: "5-inch & 6-inch",
     baseCaption: true,
@@ -45,7 +45,7 @@ const PIECES: Piece[] = [
   {
     category: "Cats",
     title: "Simba · Ginger Tabby Cat",
-    note: "Hand-painted PLA coat stripes with free personalised name · ₹2,600 (5-inch) / ₹3,300 (6-inch)",
+    note: "Hand-painted coat markings",
     image: "/images/cat-figurine-card.jpg",
     scale: "5-inch & 6-inch",
     baseCaption: true,
@@ -56,14 +56,6 @@ const PIECES: Piece[] = [
     note: "Fine feline posture and whisker detailing approved on 360° video before shipping",
     image: "/images/cat-figurine.jpg",
     scale: "6-inch",
-  },
-  {
-    category: "Gifting",
-    title: "Display Base Pedestal (Add-On)",
-    note: "Standalone custom Display Base pedestal sized for 5-inch & 6-inch pet miniatures · Sold separately under Gifting",
-    image: "/images/hero-dog.webp",
-    scale: "Fits 5\" & 6\"",
-    quoteMessage: "Hi DIKOR! I would like a quote for a standalone Display Base Pedestal for my pet miniature.",
   },
   {
     category: "Gifting",
@@ -126,7 +118,7 @@ export default function GalleryPage() {
           Finished pieces from Jalandhar.
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[#57534E] sm:text-base">
-          PLA 3D printed and hand-painted dog and cat miniatures, Display Base pedestals, and custom gifting keepsakes.
+          PLA 3D printed and hand-painted dog and cat miniatures, and custom gifting keepsakes.
         </p>
         <div className="mt-5 h-px w-20 bg-gold" />
       </div>
@@ -171,7 +163,7 @@ export default function GalleryPage() {
             <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {[0, 1, 2].map((slot) => (
                 <div key={slot} className="rounded-sm border border-charcoal/10 bg-white p-4">
-                  <div className="aspect-[4/3] w-full rounded-sm bg-[#F3ECE1]" />
+                  <div className="h-36 w-full sm:aspect-[4/3] sm:h-auto rounded-sm bg-[#F3ECE1]" />
                   <div className="mt-4 h-5 w-2/3 rounded-sm bg-[#FAF7F2]" />
                   <div className="mt-2 h-4 w-full rounded-sm bg-[#FAF7F2]" />
                 </div>
@@ -189,18 +181,7 @@ export default function GalleryPage() {
                   pricedSizes.length > 0
                     ? Math.min(...pricedSizes.map((s) => Number(s.price)))
                     : p.basePrice;
-                const maxPrice =
-                  pricedSizes.length > 0
-                    ? Math.max(...pricedSizes.map((s) => Number(s.price)))
-                    : p.basePrice;
-                const priceSummary =
-                  pricedSizes.length > 0
-                    ? minPrice === maxPrice
-                      ? inr(minPrice)
-                      : `From ${inr(minPrice)}`
-                    : p.basePrice > 0
-                      ? inr(p.basePrice)
-                      : "Made to quote";
+                const priceSummary = hasPrice ? `From ${inr(minPrice)}` : "WhatsApp quote";
 
                 return (
                   <article key={p.id} className="flex flex-col justify-between border-t border-charcoal/15 pt-5">
@@ -212,26 +193,18 @@ export default function GalleryPage() {
                           alt={p.title}
                           width={800}
                           height={600}
-                          className="aspect-[4/3] w-full bg-[#F3ECE1] object-contain"
+                          className="h-36 w-full sm:aspect-[4/3] sm:h-auto bg-[#F3ECE1] object-contain"
                           loading="lazy"
                         />
                       </div>
-                      {(cat === "Dogs" || cat === "Cats") && (
-                        <p className="mt-1.5 text-[11px] text-[#57534E]">* Base sold separately under Gifting</p>
-                      )}
                       <div className="mt-3 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.18em]">
                         <span className="text-gold-dark">{p.category}</span>
                         <span className="text-[#57534E]">{priceSummary}</span>
                       </div>
-                      <h3 className="mt-1 font-display text-2xl text-charcoal">{p.title}</h3>
+                      <h3 className="mt-1 font-display text-xl sm:text-2xl text-charcoal">{p.title}</h3>
                       <p className="mt-1 text-sm text-[#57534E]">
                         {p.description || p.tagline || "Custom crafted in our Jalandhar studio."}
                       </p>
-                      {pricedSizes.length > 0 && (
-                        <p className="mt-2 text-xs font-medium text-charcoal">
-                          {pricedSizes.map((s) => `${s.label}: ${inr(Number(s.price))}`).join(" · ")}
-                        </p>
-                      )}
                     </div>
 
                     <div className="mt-4">
@@ -292,18 +265,15 @@ export default function GalleryPage() {
                     alt={p.title}
                     width={800}
                     height={600}
-                    className="aspect-[4/3] w-full bg-[#F3ECE1] object-contain"
+                    className="h-36 w-full sm:aspect-[4/3] sm:h-auto bg-[#F3ECE1] object-contain"
                     loading="lazy"
                   />
                 </div>
-                {p.baseCaption && (
-                  <p className="mt-1.5 text-[11px] text-[#57534E]">* Base sold separately under Gifting</p>
-                )}
                 <div className="mt-3 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.18em]">
                   <span className="text-gold-dark">{p.category}</span>
                   <span className="text-[#57534E]">{p.scale}</span>
                 </div>
-                <h3 className="mt-1 font-display text-2xl text-charcoal">{p.title}</h3>
+                <h3 className="mt-1 font-display text-xl sm:text-2xl text-charcoal">{p.title}</h3>
                 <p className="mt-1 text-sm text-[#57534E]">{p.note}</p>
                 {p.quoteMessage && (
                   <a

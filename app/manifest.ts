@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "DIKOR · Custom 3D Miniatures & Gifting",
     short_name: "DIKOR",
     description:
-      "Hand-painted dog and cat PLA 3D miniatures (₹2,600 / ₹3,300) and custom gifting with 11-17 days pan-India delivery.",
+      "Hand-painted dog and cat PLA 3D miniatures and custom gifting with 11-17 days pan-India delivery.",
     start_url: "/",
     display: "standalone",
     background_color: "#FAF5EC",

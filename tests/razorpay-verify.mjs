@@ -250,7 +250,21 @@ async function runTests() {
     }
     console.log("PASS: POST /api/verify-payment verifies valid HMAC-SHA256 signature");
 
-    // 8. End-to-end DIKOR 75%/25% order payment lifecycle (in-memory DB)
+    // Seed the isolated test catalogue and use its real IDs for the checkout checks.
+    const fixtureLogin = await fetch(`${baseUrl}/api/auth/login`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      email:process.env.DIKOR_ADMIN_EMAIL || "admin@dikor.in",
+      password:process.env.DIKOR_ADMIN_PASS || "DikorAdmin#2026"
+    })});
+    assert.equal(fixtureLogin.status,200);
+    const seedItem = async (category,basePrice)=>{
+      const result=await fetch(`${baseUrl}/api/admin/products`,{method:"POST",headers:{"Content-Type":"application/json",Cookie:fixtureLogin.headers.get("set-cookie").split(";")[0]},body:JSON.stringify({category,title:"QA "+category,basePrice,advancePct:70})});
+      assert.equal(result.status,201);
+      const {product}=await result.json();
+      assert.equal(product.advancePct,100);
+      return {productId:product.id,category,unitPrice:basePrice,quantity:1,title:product.title};
+    };
+    const dog=await seedItem("Dogs",2600), cat=await seedItem("Cats",3300), gift=await seedItem("Gifting",0);
+    // 8. Full-payment lifecycle
     {
       const createOrderRes = await fetch(`${baseUrl}/api/orders`, {
         method: "POST",
@@ -261,13 +275,13 @@ async function runTests() {
           customerName: "Test Buyer",
           customerPhone: "9876543210",
           size: "5-inch · Custom Dog Miniature",
-          price: 2600,
+          price:2600, items:[dog], advancePct:70,
         }),
       });
       assert.equal(createOrderRes.status, 201);
       const { order } = await createOrderRes.json();
-      assert.equal(order.advanceAmount, 1950);
-      assert.equal(order.balanceAmount, 650);
+      assert.equal(order.advanceAmount,2600);
+      assert.equal(order.balanceAmount,0);
 
       // Security check: unauthenticated GET without trackingToken must return 403
       const unauthOrderGet = await fetch(`${baseUrl}/api/orders/${order.id}`);
@@ -298,7 +312,7 @@ async function runTests() {
       });
       assert.equal(badCurrency.status, 400, "Non-INR currency for DIKOR order must return 400");
 
-      // Create Razorpay order for 75% advance
+      // Pay in full
       const rzpAdvRes = await fetch(`${baseUrl}/api/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -310,7 +324,7 @@ async function runTests() {
       });
       const rzpAdv = await rzpAdvRes.json();
       assert.equal(rzpAdvRes.status, 200);
-      assert.equal(rzpAdv.amount, 195000, "Server must enforce 75% advance amount in paise (195000)");
+      assert.equal(rzpAdv.amount,260000,"Charge the full catalogue price");
 
       // Security check: standalone/wrong Razorpay order_id with valid HMAC signature MUST NOT mark DIKOR order paid
       const cheapOrderRes = await fetch(`${baseUrl}/api/create-order`, {
@@ -388,7 +402,7 @@ async function runTests() {
       });
       assert.equal(dupAdv.status, 400, "Already-paid advance must return 400");
 
-      // Create Razorpay order for 25% balance
+      // A paid order has no additional payment
       const rzpBalRes = await fetch(`${baseUrl}/api/create-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -398,29 +412,7 @@ async function runTests() {
           trackingToken: order.trackingToken,
         }),
       });
-      const rzpBal = await rzpBalRes.json();
-      assert.equal(rzpBalRes.status, 200);
-      assert.equal(rzpBal.amount, 65000, "Server must enforce 25% balance amount in paise (65000)");
-
-      const balPayId = "pay_bal_valid_001";
-      const balSig = signPayment(rzpBal.order_id, balPayId, keySecret);
-      const goodBalVerify = await fetch(`${baseUrl}/api/verify-payment`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          razorpay_order_id: rzpBal.order_id,
-          razorpay_payment_id: balPayId,
-          razorpay_signature: balSig,
-          orderId: order.id,
-          paymentType: "balance",
-          trackingToken: order.trackingToken,
-        }),
-      });
-      const goodBalData = await goodBalVerify.json();
-      assert.equal(goodBalVerify.status, 200);
-      assert.equal(goodBalData.order.balancePaid, true);
-      assert.equal(goodBalData.order.status, "balance_paid");
-
+      assert.equal(rzpBalRes.status,400);
       // Security check: cross-order payment replay and legacy /pay endpoint must be rejected
       const order2Res = await fetch(`${baseUrl}/api/orders`, {
         method: "POST",
@@ -431,7 +423,7 @@ async function runTests() {
           customerName: "Second Buyer",
           customerPhone: "9876543211",
           size: "6-inch · Custom Cat Miniature",
-          price: 3300,
+          price:3300, items:[cat],
         }),
       });
       assert.equal(order2Res.status, 201);
@@ -447,7 +439,7 @@ async function runTests() {
           customerName: "Gift Buyer",
           customerPhone: "9876543212",
           size: "Custom Gifting Quote",
-          price: 0,
+          price:0, items:[gift],
         }),
       });
       assert.equal(giftingRes.status, 201);
@@ -479,7 +471,7 @@ async function runTests() {
       const order2Data = await checkOrder2.json();
       assert.equal(order2Data.order.advancePaid, false, "Second order must remain unpaid after replay & legacy /pay attempts");
     }
-    console.log("PASS: Full DIKOR 75% advance + 25% balance Razorpay order & verification flow passed");
+    console.log("PASS: Full Razorpay payment flow");
 
     // 9. Verify /dashboard SSR payment prompt visibility across order states
     {
@@ -568,7 +560,7 @@ async function runTests() {
             customerEmail: process.env.DIKOR_TEST_CUSTOMER_EMAIL || "customer@dikor.in",
             customerPhone: "9876543210",
             size: "5-inch · Custom Dog Miniature",
-            price: c.patch.price,
+            price: c.patch.price, items:[dog],
           }),
         });
         assert.equal(createRes.status, 201, `Create order for ${c.title} should return 201`);
@@ -593,20 +585,11 @@ async function runTests() {
         const marker = `/dashboard/orders/${item.id}`;
         const start = dashHtml.indexOf(marker);
         assert.ok(start !== -1, `Dashboard should render card for ${item.title} (${item.id})`);
-        const end = dashHtml.indexOf("</article>", start);
+        const end = dashHtml.indexOf("</a>", start);
         assert.ok(end !== -1, `Card article should close for ${item.title}`);
         const cardHtml = dashHtml.slice(start, end);
 
-        assert.equal(
-          cardHtml.includes("Pay 75% Advance ("),
-          item.expectAdvance,
-          `${item.title}: expected advance prompt=${item.expectAdvance}, got ${cardHtml.includes("Pay 75% Advance (")}`
-        );
-        assert.equal(
-          cardHtml.includes("Pay 25% Balance ("),
-          item.expectBalance,
-          `${item.title}: expected balance prompt=${item.expectBalance}, got ${cardHtml.includes("Pay 25% Balance (")}`
-        );
+        assert.equal(cardHtml.includes("Pay now"),item.expectAdvance);
       }
     }
     console.log("PASS: /dashboard prompt conditions verified across paid/unpaid/cancelled/balance/zero-balance/delivered states");
@@ -704,7 +687,7 @@ async function runTests() {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: adminCookie },
         body: JSON.stringify({
-          title: "QA Display Pedestal",
+          title: "QA Sign",
           category: "Gifting",
           basePrice: 850,
           advancePct: 80,
@@ -713,15 +696,15 @@ async function runTests() {
       });
       assert.equal(createProdRes.status, 201, "Admin POST /api/admin/products should return 201");
       const { product } = await createProdRes.json();
-      assert.equal(product.title, "QA Display Pedestal");
-      assert.equal(product.advancePct, 80, "advancePct must persist in PostgreSQL");
+      assert.equal(product.title, "QA Sign");
+      assert.equal(product.advancePct,100);
 
       // Verify public /api/products exposes the newly created Gifting product
       const pubProdRes = await fetch(`${baseUrl}/api/products`);
       assert.equal(pubProdRes.status, 200, "Public GET /api/products should return 200");
       const pubProdData = await pubProdRes.json();
       assert.ok(
-        Array.isArray(pubProdData.products) && pubProdData.products.some((p) => p.id === product.id && p.advancePct === 80),
+        Array.isArray(pubProdData.products) && pubProdData.products.some((p) => p.id === product.id && p.advancePct === 100),
         "Public GET /api/products must include live Admin product with persisted advancePct"
       );
 
@@ -740,7 +723,7 @@ async function runTests() {
       assert.equal(patchProdRes.status, 200);
       const patched = await patchProdRes.json();
       assert.equal(patched.product.basePrice, 950);
-      assert.equal(patched.product.advancePct, 90);
+      assert.equal(patched.product.advancePct,100);
       assert.equal(patched.product.isActive, false);
 
       const delProdRes = await fetch(`${baseUrl}/api/admin/products?id=${encodeURIComponent(product.id)}&permanent=1`, {
@@ -749,49 +732,28 @@ async function runTests() {
       });
       assert.equal(delProdRes.status, 200);
 
-      // Multi-item Cart order creation with custom 85% advance split
+      // Ignore a client-supplied fraction and total.
       const cartOrderRes = await fetch(`${baseUrl}/api/orders`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: adminCookie },
         body: JSON.stringify({
-          title: "2 items: QA Dog Miniature + QA Display Pedestal",
+          title:"QA cart",
           category: "Dogs",
           customerName: "Cart QA Buyer",
           size: "5-inch + Standard",
           price: 3450,
           advancePct: 85,
-          items: [
-            {
-              id: "ci_1",
-              productId: "prod_dogs",
-              title: "Custom Dog Miniature",
-              category: "Dogs",
-              sizeLabel: "5-inch",
-              quantity: 1,
-              unitPrice: 2600,
-              advancePct: 75,
-            },
-            {
-              id: "ci_2",
-              productId: "prod_base",
-              title: "Display Base Pedestal",
-              category: "Gifting",
-              sizeLabel: "Standard",
-              quantity: 1,
-              unitPrice: 850,
-              advancePct: 80,
-            },
-          ],
+          items:[dog,cat],
         }),
       });
       assert.equal(cartOrderRes.status, 201, "Multi-item cart order should return 201");
       const { order: cartOrder } = await cartOrderRes.json();
-      assert.equal(cartOrder.totalPrice, 3450);
-      assert.equal(cartOrder.advancePct, 85);
-      assert.equal(cartOrder.advanceAmount, Math.round(3450 * 0.85));
+      assert.equal(cartOrder.totalPrice,5900);
+      assert.equal(cartOrder.advancePct,100);
+      assert.equal(cartOrder.advanceAmount,5900);
       assert.equal(cartOrder.items?.length, 2);
       await fetch(`${baseUrl}/api/orders/${cartOrder.id}`, { method: "DELETE", headers: { Cookie: adminCookie } });
-      console.log("PASS: Multi-item Cart order with custom 85% advance split verified");
+      console.log("PASS: Full cart pricing");
     }
     console.log("PASS: /api/admin/products CRUD + public /api/products + permanent delete verified");
 

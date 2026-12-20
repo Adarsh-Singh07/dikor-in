@@ -1,5 +1,5 @@
-/* DIKOR demo service worker — cache-first for static assets, network-first for pages. */
-const CACHE = "dikor-v1";
+/* DIKOR service worker — cache-first for static assets, network-first for pages. */
+const CACHE = "dikor-v2";
 const STATIC_PATTERNS = ["/_next/static/", "/icon", "/apple-icon", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
@@ -26,7 +26,7 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
-  if (url.pathname.startsWith("/api/")) return; // always live
+  if (/^\/(api|dashboard|admin|profile|auth|invoice|order)(\/|$)/.test(url.pathname) || request.headers.has("RSC")) return;
   event.respondWith(
     fetch(request)
       .then((res) => {

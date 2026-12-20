@@ -73,7 +73,6 @@ function normalizeImageMime(file: File): string {
 
 const MAX_PRODUCT_IMAGE_BYTES = 75 * 1024 * 1024;
 const ALLOWED_PRODUCT_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const ADVANCE_PRESETS = [70, 75, 100] as const;
 
 async function uploadProductImageFile(file: File): Promise<string> {
   const mime = normalizeImageMime(file);
@@ -143,17 +142,17 @@ async function uploadProductImageFile(file: File): Promise<string> {
 
 function getActionReason(o: DBOrder): string | null {
   if (o.status === "cancelled" || o.status === "delivered") return null;
-  const advPct = o.advancePct || 75;
+  const advPct = o.advancePct || 100;
   const balPct = Math.max(0, 100 - advPct);
   if (o.status === "changes_requested") return "Revision requested by customer";
   if (o.status === "balance_paid") return "Balance paid, ready to ship";
-  if (o.status === "approval_shared") return "360° video awaiting customer approval";
+  if(o.status==="approval_shared")return "Awaiting WhatsApp approval";
   if (o.status === "approved" || o.status === "balance_pending") {
-    return balPct > 0 ? `Approved, awaiting ${balPct}% balance` : "Approved, ready to ship";
+    return balPct>0 && !o.balancePaid?"Payment due":"Approved, ready to ship";
   }
   if (o.totalPrice === 0) return "Gifting quote needed";
   if (!o.advancePaid) {
-    return advPct === 100 ? "100% upfront payment unpaid" : `${advPct}% advance unpaid`;
+    return "Payment due";
   }
   return null;
 }
@@ -236,7 +235,7 @@ export default function AdminDashboardView({
   const [manualName, setManualName] = useState("");
   const [manualPhone, setManualPhone] = useState("");
   const [manualEmail, setManualEmail] = useState("");
-  const [manualPrice, setManualPrice] = useState("2600");
+  const [manualPrice, setManualPrice] = useState(String(initialProducts.find(p=>p.category==="Dogs")?.sizes[0]?.price || initialProducts.find(p=>p.category==="Dogs")?.basePrice || 0));
   const [manualSize, setManualSize] = useState("5-inch · Custom Miniature");
   const [manualSource, setManualSource] = useState<"instagram" | "whatsapp" | "manual_admin">("instagram");
   const [manualCity, setManualCity] = useState("");
@@ -261,7 +260,6 @@ export default function AdminDashboardView({
   const [newProdDesc, setNewProdDesc] = useState("");
   const [newProdImage, setNewProdImage] = useState("/images/decor.webp");
   const [newProdPrice, setNewProdPrice] = useState("0");
-  const [newProdAdvPct, setNewProdAdvPct] = useState("75");
   const [newProdActive, setNewProdActive] = useState(true);
   const [newProdSizes, setNewProdSizes] = useState<DBProductSize[]>([
     { id: "standard", label: "Standard Custom Piece", price: null },
@@ -402,20 +400,15 @@ export default function AdminDashboardView({
     }
   };
 
-  // Manual Order Presets
-  const applyManualPreset = (cat: "Dogs" | "Cats" | "Gifting", sizePreset?: "5in" | "6in") => {
-    setManualCat(cat);
-    if (cat === "Gifting") {
-      setManualPrice("0");
-      setManualSize("Custom Gifting Piece");
-    } else if (sizePreset === "6in") {
-      setManualPrice("3300");
-      setManualSize(`6-inch · Custom ${cat === "Dogs" ? "Dog" : "Cat"} Miniature`);
-    } else {
-      setManualPrice("2600");
-      setManualSize(`5-inch · Custom ${cat === "Dogs" ? "Dog" : "Cat"} Miniature`);
-    }
-  };
+  const manualChoices=products.filter(p=>p.isActive).flatMap(p=>
+    (p.sizes.length?p.sizes:[{id:"standard",label:p.title,price:p.basePrice}]).map(sz=>({
+      key:p.id+"-"+sz.id, title:p.title,category:p.category as Category, size:sz.label, price:sz.price||p.basePrice
+    })));
+  function choosePreset(option:typeof manualChoices[number]){
+    setManualCat(option.category);
+    setManualSize(option.size);
+    setManualPrice(String(option.price));
+  }
 
   // Create Manual Order
   const handleCreateManualOrder = async (e: React.FormEvent) => {
@@ -437,13 +430,13 @@ export default function AdminDashboardView({
           customerName: manualName.trim(),
           customerPhone: manualPhone.trim(),
           customerEmail: manualEmail.trim(),
-          price: manualCat === "Gifting" ? Number(manualPrice) || 0 : Number(manualPrice) || 2600,
+          price: Number(manualPrice) || 0,
           size: manualSize.trim() || "5-inch · Custom Miniature",
           city: manualCity.trim() || "Pan India",
-          tagText: manualTagText.trim(),
+          subjectName: manualTagText.trim(),
           source: manualSource,
           description: manualNotes.trim(),
-          photos: [manualCat === "Cats" ? "/images/cat-figurine-card.jpg" : manualCat === "Gifting" ? "/images/decor.webp" : "/images/hero-dog.webp"],
+          photos: [],
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -493,7 +486,7 @@ export default function AdminDashboardView({
       return;
     }
     const clampedPrice = Math.max(0, Math.round(Number(draft.basePrice) || 0));
-    const clampedAdv = Math.min(100, Math.max(10, Math.round(Number(draft.advancePct) || 75)));
+    const clampedAdv = 100;
     setBusy(true);
     setError("");
     setNotice("");
@@ -536,7 +529,7 @@ export default function AdminDashboardView({
       showError("Enter a product title.");
       return;
     }
-    const clampedAdv = Math.min(100, Math.max(10, Math.round(Number(newProdAdvPct) || 75)));
+    const clampedAdv = 100;
     setBusy(true);
     setError("");
     setNotice("");
@@ -569,7 +562,6 @@ export default function AdminDashboardView({
       setNewProdDesc("");
       setNewProdImage("/images/decor.webp");
       setNewProdPrice("0");
-      setNewProdAdvPct("75");
       setNewProdActive(true);
       setNewProdSizes([{ id: "standard", label: "Standard Custom Piece", price: null }]);
       setShowNewProduct(false);
@@ -758,7 +750,7 @@ export default function AdminDashboardView({
       <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
         {list.map((o) => {
           const reason = showReasonBadge ? getActionReason(o) : null;
-          const advPct = o.advancePct || 75;
+          const advPct = o.advancePct || 100;
           return (
             <Link
               key={o.id}
@@ -801,7 +793,7 @@ export default function AdminDashboardView({
                     {o.totalPrice ? inr(o.totalPrice) : "Quote"}
                   </span>
                   <span className={`text-[11px] font-semibold ${o.advancePaid ? "text-[#1D4E32]" : "text-[#7D2B33]"}`}>
-                    Adv ({advPct}%): {o.advancePaid ? "Paid" : "Due"}
+                    Payment {o.advancePaid ? "received" : "due"}
                   </span>
                   {advPct < 100 && (
                     <span className={`text-[11px] font-semibold ${o.balancePaid ? "text-[#1D4E32]" : "text-charcoal-muted"}`}>
@@ -935,7 +927,7 @@ export default function AdminDashboardView({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-2xl text-charcoal">Orders Requiring Action</h2>
             <p className="text-xs text-charcoal-muted">
-              Unpaid advances, approval waiting, customer revision requests, and balance-paid orders ready for courier.
+              Payments, WhatsApp reviews and dispatch.
             </p>
           </div>
           {renderOrderTableOrCards(needsActionOrders, true)}
@@ -1042,47 +1034,15 @@ export default function AdminDashboardView({
               Add Manual Instagram / WhatsApp DM Order
             </h2>
             <p className="mt-1 text-xs text-charcoal-muted">
-              Log offline orders with Dogs/Cats ₹2,600 / ₹3,300 presets or Gifting quotes, then send the tracking link on WhatsApp.
+              Choose a catalogue price or enter a custom quote.
             </p>
           </div>
 
           {/* Quick Presets */}
           <div className="mb-6 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => applyManualPreset("Dogs", "5in")}
-              className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
-            >
-              Dog 5-inch (₹2,600)
-            </button>
-            <button
-              type="button"
-              onClick={() => applyManualPreset("Dogs", "6in")}
-              className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
-            >
-              Dog 6-inch (₹3,300)
-            </button>
-            <button
-              type="button"
-              onClick={() => applyManualPreset("Cats", "5in")}
-              className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
-            >
-              Cat 5-inch (₹2,600)
-            </button>
-            <button
-              type="button"
-              onClick={() => applyManualPreset("Cats", "6in")}
-              className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
-            >
-              Cat 6-inch (₹3,300)
-            </button>
-            <button
-              type="button"
-              onClick={() => applyManualPreset("Gifting")}
-              className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
-            >
-              Custom Gifting / Base
-            </button>
+            {manualChoices.map(option=><button type="button" key={option.key} className="min-h-11 rounded-md border px-3 py-2 text-xs" onClick={()=>choosePreset(option)}>
+              {option.size===option.title?option.title:option.size} · {option.price?inr(option.price):"Quote"}
+            </button>)}
           </div>
 
           <form onSubmit={handleCreateManualOrder} className="space-y-4">
@@ -1104,11 +1064,11 @@ export default function AdminDashboardView({
                 <span className="mb-1.5 block text-xs font-semibold text-charcoal">Category</span>
                 <select
                   value={manualCat}
-                  onChange={(e) => applyManualPreset(e.target.value as "Dogs" | "Cats" | "Gifting")}
+                  onChange={e=>{const option=manualChoices.find(p=>p.category===e.target.value); if(option)choosePreset(option);else {setManualCat(e.target.value as Category);setManualPrice("0");setManualSize("");}}}
                   className={`${inputCls} min-h-[44px] text-xs`}
                 >
-                  <option value="Dogs">Dogs (5&quot; ₹2,600 / 6&quot; ₹3,300)</option>
-                  <option value="Cats">Cats (5&quot; ₹2,600 / 6&quot; ₹3,300)</option>
+                  <option value="Dogs">Dogs</option>
+                  <option value="Cats">Cats</option>
                   <option value="Gifting">Gifting (Custom Quote)</option>
                 </select>
               </label>
@@ -1196,7 +1156,7 @@ export default function AdminDashboardView({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-charcoal">
-                  Free Personalised Name (Optional)
+                  Subject name (optional)
                 </span>
                 <input
                   type="text"
@@ -1276,7 +1236,7 @@ export default function AdminDashboardView({
                   Studio Catalog &amp; Pricing Management
                 </h2>
                 <p className="mt-1 text-xs text-charcoal-muted">
-                  Edit titles, categories, base prices, advance percentages, individual 5&quot;/6&quot; size prices, or add new Gifting items.
+                  Manage products, sizes and prices.
                 </p>
               </div>
               <GoldButton type="button" onClick={() => setShowNewProduct((v) => !v)}>
@@ -1313,7 +1273,7 @@ export default function AdminDashboardView({
                       type="text"
                       value={newProdTitle}
                       onChange={(e) => setNewProdTitle(e.target.value)}
-                      placeholder="e.g. Walnut Display Base Pedestal"
+                      placeholder="e.g. Personalised name sign"
                       className={`${inputCls} min-h-[44px] text-xs`}
                       required
                     />
@@ -1356,39 +1316,6 @@ export default function AdminDashboardView({
                     />
                   </label>
 
-                  <div>
-                    <label htmlFor="new-prod-adv-pct" className="mb-1 block text-xs font-semibold text-charcoal">
-                      Minimum Advance % (10 to 100)
-                    </label>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <input
-                        id="new-prod-adv-pct"
-                        type="number"
-                        min={10}
-                        max={100}
-                        value={newProdAdvPct}
-                        onChange={(e) => setNewProdAdvPct(e.target.value)}
-                        className={`${inputCls} min-h-[44px] w-28 text-xs font-bold`}
-                      />
-                      {ADVANCE_PRESETS.map((pct) => {
-                        const isSelected = Number(newProdAdvPct) === pct;
-                        return (
-                          <button
-                            key={pct}
-                            type="button"
-                            onClick={() => setNewProdAdvPct(String(pct))}
-                            className={`min-h-[44px] cursor-pointer rounded-sm border px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark ${
-                              isSelected
-                                ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
-                                : "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
-                            }`}
-                          >
-                            {pct}%
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
                 </div>
 
                 {/* Product Image Upload + Preview + Editable URL */}
@@ -1568,7 +1495,7 @@ export default function AdminDashboardView({
                         </h3>
                         <p className="mt-0.5 text-[11px] text-charcoal-muted">
                           {draft.basePrice > 0 ? inr(draft.basePrice) : "WhatsApp Quote"} ·{" "}
-                          {(draft.sizes || []).length} size(s) · Min Adv {draft.advancePct || 75}%
+                          {(draft.sizes || []).length} size(s)
                         </p>
                       </div>
                     </div>
@@ -1683,42 +1610,6 @@ export default function AdminDashboardView({
                           className={`${inputCls} min-h-[44px] text-xs font-bold`}
                         />
                       </label>
-                      <div>
-                        <label
-                          htmlFor={`prod-adv-pct-${p.id}`}
-                          className="mb-1 block text-[11px] font-semibold text-charcoal-muted"
-                        >
-                          Minimum Advance % (10 to 100)
-                        </label>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <input
-                            id={`prod-adv-pct-${p.id}`}
-                            type="number"
-                            min={10}
-                            max={100}
-                            value={draft.advancePct}
-                            onChange={(e) => updateDraft(p.id, { advancePct: Number(e.target.value) })}
-                            className={`${inputCls} min-h-[44px] w-20 text-xs font-bold`}
-                          />
-                          {ADVANCE_PRESETS.map((pct) => {
-                            const selected = Number(draft.advancePct) === pct;
-                            return (
-                              <button
-                                key={pct}
-                                type="button"
-                                onClick={() => updateDraft(p.id, { advancePct: pct })}
-                                className={`min-h-[44px] cursor-pointer rounded-sm border px-2.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark ${
-                                  selected
-                                    ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
-                                    : "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
-                                }`}
-                              >
-                                {pct}%
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
                     </div>
 
                     <label className="block">

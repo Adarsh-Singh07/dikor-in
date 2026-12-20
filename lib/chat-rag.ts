@@ -35,7 +35,6 @@ const SYNONYM_GROUPS: string[][] = [
   ["advance", "deposit", "split", "partial", "upfront", "balance", "payment", "pay", "razorpay", "upi", "cod", "cash"],
   ["deliver", "delivery", "shipping", "dispatch", "courier", "arrive", "arrival", "time", "days", "long", "when", "pincode", "pin"],
   ["photo", "photos", "picture", "pictures", "image", "images", "angle", "angles", "front", "side", "tail", "upload", "skip"],
-  ["base", "plinth", "pedestal", "stand", "addon", "separate", "separately", "included"],
   ["gift", "gifting", "decor", "custom", "nameplate", "keychain", "couple", "memorial"],
   ["size", "sizes", "inch", "inches", "5", "6", "cm", "big", "tall", "small", "compare"],
   ["material", "pla", "3d", "print", "printed", "paint", "painted", "acrylic", "finish", "durable", "box", "packaging"],
@@ -79,37 +78,36 @@ function buildStaticAndCatalogChunks(products: DBProduct[]): RagChunk[] {
           ? `Fixed ₹${Math.round(p.basePrice).toLocaleString("en-IN")}`
           : "Quoted on WhatsApp";
 
-    const adv = p.advancePct || 75;
     chunks.push({
       id: `prod_${p.id}`,
       title: `Catalog: ${p.title}`,
       category: "catalog",
-      text: `${p.title} (Category: ${p.category}). Tagline: ${p.tagline || "Custom studio piece"}. Details: ${p.description || "Handcrafted in Jalandhar PLA studio"}. Options & pricing: ${sizeLines}. Minimum upfront checkout advance: ${adv}%.`,
+      text: `${p.title} (Category: ${p.category}). Tagline: ${p.tagline || "Custom studio piece"}. Details: ${p.description || "Handcrafted in Jalandhar PLA studio"}. Options & pricing: ${sizeLines}. Full payment upfront.`,
       keywords: [p.category.toLowerCase(), p.title.toLowerCase(), "price", "size", "advance"],
     });
   }
 
   chunks.push({
     id: "inclusions_craft",
-    title: "Material, Inclusions & Base Policy",
+    title: "Materials and packaging",
     category: "process",
-    text: `Every pet miniature is PLA 3D printed and hand-painted in layered acrylic in Jalandhar (${BRAND_ATTRIBUTION}). ${INCLUDED_ALWAYS.join(". ")}. Display bases / plinths are NOT included with Dogs or Cats; Display Base pedestals are sold separately under Gifting.`,
-    keywords: ["pla", "material", "paint", "base", "plinth", "pedestal", "included", "packaging", "free", "name"],
+    text: `Every pet miniature is PLA 3D printed and hand-painted in Jalandhar (${BRAND_ATTRIBUTION}). ${INCLUDED_ALWAYS.join(". ")}.`,
+    keywords: ["pla", "material", "paint", "included", "packaging", "free", "name"],
   });
 
   chunks.push({
     id: "craft_workflow",
     title: "Craft Workflow & 4 Photo Angles",
     category: "process",
-    text: `${FLOW_STEPS.map((s) => `Step ${s.n} (${s.title}): ${s.copy}${s.eta ? ` [${s.eta}]` : ""}`).join(" ")} Required 4 pet angles: (1) Main Eye-Level Front, (2) Left Side Profile, (3) Right Side Profile, (4) Tail View, plus up to 4 optional extras (75 MB max each). Signed-in users can also choose "Skip photos for now" and upload inside their order page after payment, or order via WhatsApp Guest without logging in.`,
+    text: `${FLOW_STEPS.map(s=>s.copy).join(" ")} Choose several photos at once. Front, left, right and back views are ideal. Add photos later in My Orders or share them on WhatsApp as a guest.`,
     keywords: ["photo", "angle", "front", "side", "tail", "upload", "skip", "whatsapp", "guest", "flow", "steps", "how"],
   });
 
   chunks.push({
     id: "payments_cart",
-    title: "Cart, Razorpay Split Payment & COD",
+    title: "Cart and payment",
     category: "policy",
-    text: `Customers can bundle multiple dogs, cats, display bases, or custom gifting items together in the Order Cart and pay online via Razorpay (UPI, cards, credit/debit, netbanking). For custom keepsakes where partial advance applies, customers can select between the product's minimum advance (typically 75%, or 70-100%) and 100% upfront at checkout, paying any remainder only after approving the 360-degree craft proof video. Cash on Delivery (COD) is NOT available because every piece is sculpted individually.`,
+    text: "Pay in full before production. Razorpay accepts UPI, cards and netbanking. No cash on delivery. For custom gifts, confirm the quote on WhatsApp first.",
     keywords: ["payment", "razorpay", "upi", "card", "advance", "split", "balance", "cod", "cash", "cart", "multiple"],
   });
 
@@ -125,7 +123,7 @@ function buildStaticAndCatalogChunks(products: DBProduct[]): RagChunk[] {
     id: "returns_cancellations",
     title: "Return, Refund, Revisions & Cancellation Policy",
     category: "policy",
-    text: `Unlimited paint & finish tweaks are included free on your 360-degree craft proof video BEFORE dispatch. Because every sculpture is custom made from your pet photos, non-defective returns or post-sculpting cancellations are not eligible after crafting begins. If a parcel arrives damaged in courier transit (unboxing video within 48 hours of delivery), DIKOR repairs or replaces the piece at zero cost.`,
+    text: "Approve or request free tweaks on WhatsApp before dispatch. Cancel before sculpting for a full refund. After work starts, refunds depend on materials and artist hours. Finished approved pieces are non-returnable. For transit damage, send your order ID and a continuous unedited unboxing video showing the shipping label and damage within 48 hours of delivery for repair or replacement.",
     keywords: ["return", "refund", "cancel", "cancellation", "damage", "broken", "tweak", "revision", "replace", "unboxing"],
   });
 
@@ -133,7 +131,7 @@ function buildStaticAndCatalogChunks(products: DBProduct[]): RagChunk[] {
     id: "privacy_retention",
     title: "Privacy, Login & Media Auto-Deletion Rules",
     category: "policy",
-    text: `Sign in securely with Google or 6-digit Email OTP (Studio Admin uses password login). 360-degree approval videos are automatically removed from studio cloud storage 7 days after delivery (downloadable beforehand in your order dashboard). Extra reference pet photos are cleaned up after 30 days while retaining 1 main front recognition photo and your tax invoice.`,
+    text: "Sign in with Google or email OTP. Track orders and add photos in My Orders. Updates and approval videos arrive on WhatsApp. Reply there to approve or request changes.",
     keywords: ["privacy", "login", "google", "otp", "video", "delete", "retention", "7", "30", "storage", "download"],
   });
 
@@ -216,7 +214,7 @@ export function retrieveDikorRagContext(params: {
       .slice(0, 5)
       .map(
         (o) =>
-          `#${o.id} (${o.title}, ${o.size}): status=${STATUS_LABELS[o.status] || o.status}, total=₹${o.totalPrice}, advPaid=${o.advancePaid}, balPaid=${o.balancePaid}${o.trackingNumber ? `, AWB=${o.trackingNumber}` : ""}`
+          `#${o.id} (${o.title}, ${o.size}): ${STATUS_LABELS[o.status]}, total=₹${o.totalPrice}, payment received=${o.advancePaid}`
       )
       .join(" | ");
     lines.unshift(`[USER LIVE ORDERS] ${ordSummary}`);

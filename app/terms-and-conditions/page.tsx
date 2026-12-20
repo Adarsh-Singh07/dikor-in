@@ -33,23 +33,23 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
   {
     title: "2. Custom Made-to-Order Products & Pricing",
     body: [
-      "Dogs & Cats Miniatures: Fixed pricing of ₹2,600 for 5-inch and ₹3,300 for 6-inch replicas, 3D printed in PLA, hand-painted in acrylic, and inclusive of a free personalised name plus insured pan-India courier delivery.",
-      "Display Bases & Custom Gifting: Optional standalone Display Base pedestals and bespoke Gifting items are sold separately under Gifting, either at listed catalog prices or quoted directly with you on WhatsApp prior to payment.",
+      "Pet miniature prices depend on the size you select. Your total includes a personalised name and insured delivery across India.",
+      "We confirm custom gift quotes on WhatsApp before payment.",
       "Handcrafted Variation: Each miniature is sculpted and painted by hand from your photographs. Minor organic brush and sculpted likeness variations are natural qualities of bespoke studio work.",
     ],
   },
   {
     title: "3. Reference Photos & WhatsApp Guest Orders",
     body: [
-      "Signed-In Web Orders: Uploading high-resolution reference photos to your DIKOR account requires signing in via Google or Email OTP. For Dogs & Cats, we request 4 angles (Eye-Level Front, Left Side Profile, Right Side Profile, Tail View) to ensure accurate 360-degree likeness.",
+      "Sign in to upload photos together at checkout or later in My Orders. Front, left, right and back views are recommended.",
       "WhatsApp Guest Orders: Customers ordering as guests without signing in submit order details online and share reference photographs directly inside our official WhatsApp chat (+91 98780 70123), keeping website media storage lean.",
-      "Media Retention: Reference photos beyond your 1 primary recognition image are automatically purged 30 days after order creation. Approved 360-degree craft proof videos are removed 7 days after confirmed delivery; please download your proof video before that window expires.",
+      "We share updates and the approval video on WhatsApp. Reply there to approve or request changes before dispatch.",
     ],
   },
   {
-    title: "4. Checkout Payments & Partial Advance Policy",
+    title: "4. Payment",
     body: [
-      "All online payments in INR are processed via Razorpay (UPI, cards, and netbanking). Partial advance payments (such as 75% advance upfront with the remaining balance settled after 360-degree video approval) apply only to select bespoke crafted products; for applicable products, customers can choose between the product's minimum advance (70%-100%) and full 100% payment at checkout, while other items may require full payment upfront.",
+      "Pay in full before production. Online checkout uses Razorpay in INR and accepts UPI, cards and netbanking.",
       <>
         Cash on Delivery is unavailable for custom sculpted work. Payment gateway receipts and verified DIKOR tax invoices remain accessible in your account and order link. Review the full flow on our{" "}
         <Link href="/how-to-order" className="font-semibold text-rosegold-dark underline">

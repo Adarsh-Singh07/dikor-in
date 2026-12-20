@@ -30,11 +30,7 @@ export async function POST(req: NextRequest) {
   const basePriceNum = Number(body.basePrice);
   const basePrice = Number.isFinite(basePriceNum) && basePriceNum >= 0 ? Math.round(basePriceNum) : 0;
 
-  const advancePctNum = Number(body.advancePct);
-  const advancePct =
-    Number.isFinite(advancePctNum) && advancePctNum >= 10 && advancePctNum <= 100
-      ? Math.round(advancePctNum)
-      : 75;
+  const advancePct=100;
 
   const sizes: DBProductSize[] = Array.isArray(body.sizes)
     ? body.sizes
@@ -80,14 +76,10 @@ export async function PATCH(req: NextRequest) {
     return err("Base price must be 0 or higher", 400);
   }
 
-  const parsedAdv = advancePct !== undefined ? Number(advancePct) : undefined;
-  if (parsedAdv !== undefined && (!Number.isFinite(parsedAdv) || parsedAdv < 10 || parsedAdv > 100)) {
-    return err("Advance percentage must be between 10 and 100", 400);
-  }
 
   const ok = await dikorDB.updateProduct(String(id), {
     basePrice: parsedPrice !== undefined ? Math.round(parsedPrice) : undefined,
-    advancePct: parsedAdv !== undefined ? Math.round(parsedAdv) : undefined,
+    advancePct: 100,
     sizes: Array.isArray(sizes) ? sizes : undefined,
     title: typeof title === "string" && title.trim() ? title.trim() : undefined,
     category: category !== undefined ? String(category) : undefined,

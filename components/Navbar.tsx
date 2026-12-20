@@ -75,13 +75,43 @@ export default function Navbar() {
           : "text-charcoal-soft hover:text-charcoal"
     }`;
 
+  const account = me && (
+    <details
+      className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") e.currentTarget.open = false;
+      }}
+    >
+      <summary
+        onClick={() => setOpen(false)}
+        className={`flex min-h-11 cursor-pointer list-none items-center gap-1 text-xs font-semibold ${onDark ? "text-cream" : "text-charcoal"}`}
+      >
+        <User className="hidden h-4 w-4 sm:block" />
+        <span className="max-w-[16vw] truncate sm:max-w-24">{me.name?.split(" ")[0] || "Account"}</span>⌄
+      </summary>
+      <div
+        onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")}
+        className="absolute right-0 top-full grid w-40 rounded-lg border bg-white p-2 text-sm text-charcoal shadow-lg [&>*]:px-3 [&>*]:py-3 [&>*]:text-left"
+      >
+        <Link href="/profile">Profile</Link>
+        <Link href={isAdmin ? "/admin" : "/dashboard"}>{isAdmin ? "Studio panel" : "My orders"}</Link>
+        {!isAdmin && <Link href="/order">Order now</Link>}
+        <button type="button" onClick={logout}>
+          Sign out
+        </button>
+      </div>
+    </details>
+  );
   return (
     <header
       className={`fixed inset-x-0 top-0 z-50 transition-colors duration-200 print:hidden ${
         scrolled ? "border-b border-charcoal/10 bg-cream/95 backdrop-blur-sm" : "bg-transparent"
       }`}
     >
-      <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 md:px-8">
+      <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1 px-2 sm:gap-4 sm:px-5 md:px-8">
         <Logo dark={onDark} />
 
         <div className="hidden items-center gap-6 lg:flex">
@@ -99,7 +129,7 @@ export default function Navbar() {
         <div className="hidden items-center gap-3 lg:flex">
           {!hideCart && (
             <Link
-              href="/order?view=cart#cart"
+              href="/order?view=cart"
               aria-label={`Cart (${cartCount} items)`}
               className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-xs font-semibold tracking-wide transition-colors duration-150 ${
                 onDark
@@ -122,36 +152,7 @@ export default function Navbar() {
           )}
 
           {me ? (
-            <div className="flex items-center gap-3">
-              {!isAdmin && (
-                <Link
-                  href="/dashboard"
-                  className={`inline-flex min-h-[44px] items-center ${linkCls(pathname === "/dashboard")}`}
-                >
-                  My Orders
-                </Link>
-              )}
-              <Link
-                href="/profile"
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors duration-150 ${
-                  onDark
-                    ? "border-cream/25 bg-cream/10 text-cream hover:border-gold-light"
-                    : "border-charcoal/20 bg-white text-charcoal hover:border-charcoal"
-                }`}
-              >
-                <User className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span>{isAdmin ? "Admin Profile" : me.name ? me.name.split(" ")[0] : "Profile"}</span>
-              </Link>
-              <button
-                type="button"
-                onClick={logout}
-                className={`min-h-[44px] cursor-pointer px-2 text-xs font-semibold tracking-wide transition-colors duration-150 ${
-                  onDark ? "text-cream/75 hover:text-cream" : "text-charcoal-muted hover:text-charcoal"
-                }`}
-              >
-                Sign out
-              </button>
-            </div>
+            account
           ) : (
             <Link
               href="/auth"
@@ -166,10 +167,11 @@ export default function Navbar() {
           )}
         </div>
 
-        <div className="flex items-center gap-2 lg:hidden">
+        <div className="flex items-center gap-1 lg:hidden">
+          {account}
           {!hideCart && (
             <Link
-              href="/order?view=cart#cart"
+              href="/order?view=cart"
               aria-label={`Cart (${cartCount} items)`}
               className={`inline-flex h-11 items-center gap-1.5 rounded-sm border px-3 text-xs font-bold ${
                 onDark ? "border-cream/30 text-cream" : "border-charcoal/20 bg-white/90 text-charcoal"
@@ -194,7 +196,7 @@ export default function Navbar() {
       </nav>
 
       {open && (
-        <div className="border-t border-charcoal/10 bg-cream px-5 py-4 shadow-md lg:hidden">
+        <div className="max-h-[calc(100dvh-4rem)] overflow-auto border-t border-charcoal/10 bg-cream px-5 py-4 shadow-md lg:hidden">
           <div className="flex flex-col space-y-1">
             {navLinks.map((l) => (
               <Link
@@ -220,13 +222,6 @@ export default function Navbar() {
                     My Orders
                   </Link>
                 )}
-                <Link
-                  href="/profile"
-                  onClick={() => setOpen(false)}
-                  className="flex min-h-[44px] items-center rounded-sm px-3 text-sm font-semibold text-charcoal hover:bg-cream-dark"
-                >
-                  {isAdmin ? "Admin Profile" : "Edit Profile"}
-                </Link>
                 <button
                   type="button"
                   onClick={logout}

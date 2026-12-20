@@ -39,8 +39,7 @@ function extractIndianPincode(messages: IncomingMessage[]): string | null {
 function formatCustomerOrderLine(o: DBOrder): string {
   const label = STATUS_LABELS[o.status] || o.status;
   const pricePart = o.totalPrice > 0 ? `₹${o.totalPrice.toLocaleString("en-IN")}` : "Quoted on WhatsApp";
-  const advPct = o.advancePct || 75;
-  const payPart = `${advPct}% Adv: ${o.advancePaid ? "Paid" : "Due"}, Bal: ${o.balancePaid ? "Paid" : "Due"}`;
+  const payPart = o.advancePaid ? "Payment received" : "Awaiting payment";
   const trackPart = o.trackingNumber ? `, Courier: ${o.courierPartner || "BlueDart"} AWB ${o.trackingNumber}` : "";
   return `- #${o.id} (${o.title}, ${o.size}): ${label} | ${pricePart} | ${payPart}${trackPart}`;
 }
@@ -112,7 +111,7 @@ function buildCustomerSystemPrompt(params: {
 Use the RETRIEVED STUDIO KNOWLEDGE below to answer accurately, thoughtfully, and conversationally. Think through the customer's exact question and context from prior turns rather than repeating generic boilerplate.
 Rules:
 1. NEVER use em dashes; use commas, colons, or hyphens instead.
-2. Answer directly based on the retrieved facts, catalog prices, policies, and live order/PIN data. If a detail is custom (e.g. Gifting or Display Base pricing), explain why and offer the WhatsApp link (${WHATSAPP_LINK}).
+2. Full payment is required before production. All approval videos, changes and updates are via WhatsApp. Only offer current catalogue items. Answer directly based on the retrieved facts, catalog prices, policies, and live order/PIN data. If a detail is custom (e.g. Gifting pricing), explain why and offer the WhatsApp link (${WHATSAPP_LINK}).
 3. Never invent prices, fake order statuses, or unverified claims.
 4. Keep responses concise, structured, and helpful. Only link to valid DIKOR routes: [Order Yours](/order), [How to Order](/how-to-order), [Craft Process](/how-it-works), [My Orders](/dashboard), [Profile](/profile), [Return & Refund Policy](/return-refund-policy), [Terms & Conditions](/terms-and-conditions), [Privacy Policy](/privacy-policy), or [WhatsApp Studio](${WHATSAPP_LINK}).
 
@@ -133,7 +132,7 @@ function buildAdminSystemPrompt(
   const summaryLines = snapshot.recentOrders
     .map((o) => {
       const label = STATUS_LABELS[o.status] || o.status;
-      return `- #${o.id} | ${o.customerName} (${o.city}) | ${o.title} (${o.size}) | ${label} | ₹${o.totalPrice} | Adv:${o.advancePaid ? "Y" : "N"} Bal:${o.balancePaid ? "Y" : "N"}${o.trackingNumber ? ` | AWB:${o.trackingNumber}` : ""}`;
+      return `- #${o.id} | ${o.title} | ${label} | ₹${o.totalPrice} | Payment received: ${o.advancePaid}`;
     })
     .join("\n");
 
@@ -153,9 +152,9 @@ ${ragContext}
 
 === LIVE STUDIO QUEUE ===
 - Total Orders: ${snapshot.totalOrders}
-- Waiting Sculpt / Advance: ${snapshot.counts.waitingSculpt}
+- Awaiting production: ${snapshot.counts.waitingSculpt}
 - In Production (Printing & Painting): ${snapshot.counts.inProduction}
-- Video Proof Pending Review / Changes Requested: ${snapshot.counts.pendingReview}
+- WhatsApp review / Changes Requested: ${snapshot.counts.pendingReview}
 - Approved / Ready to Ship: ${snapshot.counts.readyToShip}
 - Shipped: ${snapshot.counts.shipped}
 - Delivered: ${snapshot.counts.delivered}
@@ -242,7 +241,7 @@ function buildRagSynthesizedFallback(params: {
   if (q.includes("order") && (q.includes("my") || q.includes("status") || q.includes("track") || q.includes("where"))) {
     if (params.orders.length > 0) {
       const list = params.orders.slice(0, 4).map(formatCustomerOrderLine).join("\n");
-      return `Here are your DIKOR orders${params.meName ? ` for ${params.meName}` : ""}:\n${list}\n\nOpen [My Orders](/dashboard) to watch your 360-degree craft video, clear payments, or download your tax invoice.`;
+      return `Your orders\n${list}\n\n[My Orders](/dashboard) · Updates and approval via WhatsApp.`;
     }
     return `Sign in with Google or the email used on your order to view live updates in [My Orders](/dashboard), or reach us on [WhatsApp](${whatsappOrderLink("Hi DIKOR, I would like to check my order status.")}).`;
   }
@@ -260,7 +259,7 @@ function buildRagSynthesizedFallback(params: {
   }
 
   const activeTitles = params.products.filter((p) => p.isActive).map((p) => p.title).join(", ");
-  return `I can help with DIKOR catalog (${activeTitles}), 4-angle photo requirements, PIN-code arrival estimates, split payments, and your orders. Ask anything specific or [Order Yours](/order).`;
+  return `Ask about ${activeTitles}, photos, payment or delivery.`;
 }
 
 function buildDeterministicAdminReply(
@@ -306,9 +305,9 @@ function buildDeterministicAdminReply(
 
   return [
     `**Today's DIKOR Studio Queue (${snapshot.totalOrders} total orders):**`,
-    `- Waiting sculpt / advance: ${snapshot.counts.waitingSculpt}`,
+    `- Awaiting production: ${snapshot.counts.waitingSculpt}`,
     `- In production (PLA print & hand-paint): ${snapshot.counts.inProduction}`,
-    `- Video proof pending review / tweaks: ${snapshot.counts.pendingReview}`,
+    `- WhatsApp review / tweaks: ${snapshot.counts.pendingReview}`,
     `- Approved / ready to ship: ${snapshot.counts.readyToShip}`,
     `- Shipped: ${snapshot.counts.shipped} | Delivered: ${snapshot.counts.delivered}`,
     `- Cleanup queue: ${snapshot.counts.expiredProofVideosOver7d} expired proof videos (>7d), ${snapshot.counts.purgeablePhotosOver30d} purgeable photo sets (>30d)`,

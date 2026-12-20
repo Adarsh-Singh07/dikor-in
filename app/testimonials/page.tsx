@@ -142,7 +142,7 @@ export default function TestimonialsPage() {
         <div>
           <h2 className="font-display text-3xl text-charcoal">Ready to start yours?</h2>
           <p className="mt-1 text-sm text-[#57534E]">
-            Dogs &amp; Cats from ₹2,600 (5-inch) and ₹3,300 (6-inch). Delivery in {DELIVERY_WINDOW_TEXT}.
+            Hand-painted in Jalandhar. Delivery in {DELIVERY_WINDOW_TEXT}.
           </p>
         </div>
         <Link

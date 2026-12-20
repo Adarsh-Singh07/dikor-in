@@ -237,7 +237,7 @@ seedFallbackData();
 
 function computePaymentSplit(total: number, pct: number) {
   const tot = Number(total) || 0;
-  const advPct = Number(pct) || 75;
+  const advPct = Number(pct) || 100;
   const advanceAmount = tot > 0 ? Math.round((tot * advPct) / 100) : 0;
   const balanceAmount = tot > 0 ? tot - advanceAmount : 0;
   return { totalPrice: tot, advancePct: advPct, advanceAmount, balanceAmount };
@@ -266,13 +266,13 @@ export const dikorDB = {
     const res = await query(
       `SELECT id, slug, name, category, tagline, description, image, price, advance_pct, sizes, photo_hint, active
        FROM products
-       ${whereClause}
+       ${whereClause} AND id <> 'prod_base' AND COALESCE(slug,'') <> 'display-base'
        ORDER BY sort ASC, created_at ASC`
     );
-    if (res && res.rows.length > 0) {
+    if (res) {
       return res.rows.map(mapRowToProduct);
     }
-    const cached = Array.from(localCache.products.values());
+    const cached = Array.from(localCache.products.values()).filter(p=>p.id!=="prod_base");
     return includeInactive ? cached : cached.filter((p) => p.isActive);
   },
 
@@ -302,7 +302,7 @@ export const dikorDB = {
     const slug = input.slug?.trim() || `${baseSlug || "item"}-${Date.now().toString(36)}`;
     const basePrice = Number.isFinite(Number(input.basePrice)) ? Math.max(0, Math.round(Number(input.basePrice))) : 0;
     const rawAdv = Number(input.advancePct);
-    const advancePct = Number.isFinite(rawAdv) ? Math.min(100, Math.max(10, Math.round(rawAdv))) : 75;
+    const advancePct = Number.isFinite(rawAdv) ? Math.min(100, Math.max(10, Math.round(rawAdv))) : 100;
     const sizes = Array.isArray(input.sizes) ? input.sizes : [];
     const imageUrl = input.imageUrl?.trim() || "/images/decor.webp";
     const isActive = input.isActive !== false;
@@ -384,7 +384,7 @@ export const dikorDB = {
     }
     if (patch.advancePct !== undefined) {
       sets.push(`advance_pct = $${idx++}`);
-      vals.push(Math.min(100, Math.max(10, Math.round(Number(patch.advancePct) || 75))));
+      vals.push(Math.min(100, Math.max(10, Math.round(Number(patch.advancePct) || 100))));
     }
     if (patch.sizes !== undefined) {
       sets.push(`sizes = $${idx++}::jsonb`);
@@ -802,7 +802,7 @@ export const dikorDB = {
     );
     if (res && res.rows.length > 0) {
       const r = res.rows[0];
-      const split = computePaymentSplit(Number(r.price) || 0, Number(r.advance_pct) || 75);
+      const split = computePaymentSplit(Number(r.price) || 0, Number(r.advance_pct) || 100);
       return {
         id: r.id,
         userId: r.user_id ?? null,
@@ -874,7 +874,7 @@ export const dikorDB = {
         : typeof data.price === "number"
           ? data.price
           : 0;
-    const advancePct = data.advancePct || 75;
+    const advancePct = 100;
     const { advanceAmount, balanceAmount } = computePaymentSplit(finalPrice, advancePct);
     const material = data.material || DEFAULT_MATERIAL;
     const timelineDays =
@@ -925,7 +925,7 @@ export const dikorDB = {
         null,
         "",
         0,
-        "Pending Advance",
+        "Payment pending",
         false,
         false,
         "BlueDart Express",
@@ -1388,15 +1388,7 @@ function mapRowToProduct(r: Record<string, any>): DBProduct {
     parsedSizes = [];
   }
 
-  if (parsedSizes.length === 0 && (r.category === "Dogs" || r.category === "Cats" || r.category === "Pets")) {
-    parsedSizes = [
-      { id: r.category === "Cats" ? "cat-5" : "dog-5", label: "5-inch · Custom Miniature", price: 2600, popular: true },
-      { id: r.category === "Cats" ? "cat-6" : "dog-6", label: "6-inch · Collector Miniature", price: 3300 },
-    ];
-  }
-
-  const rawAdv = Number(r.advance_pct);
-  const advancePct = Number.isFinite(rawAdv) && rawAdv >= 10 && rawAdv <= 100 ? Math.round(rawAdv) : 75;
+  const advancePct = 100;
 
   return {
     id: r.id,
@@ -1418,7 +1410,7 @@ function mapRowToOrder(r: Record<string, any>): DBOrder {
   const rawPrice = r.price !== undefined && r.price !== null ? r.price : r.total_price;
   const { totalPrice, advancePct, advanceAmount, balanceAmount } = computePaymentSplit(
     Number(rawPrice) || 0,
-    Number(r.advance_pct) || 75
+    Number(r.advance_pct) || 100
   );
 
   const parsedPhotos = parseJsonArray(r.photos);

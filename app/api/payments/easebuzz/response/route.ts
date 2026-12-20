@@ -42,10 +42,15 @@ export async function POST(req: NextRequest) {
       const order = await db.getOrder(udf1);
       if (order) {
         const payType = udf2 === "balance" ? "balance" : "advance";
+        const expected = payType==="advance" ? order.advanceAmount : order.balanceAmount;
+        if (order.status==="cancelled" || expected<=0 || Number(amount)!==expected || (payType==="balance" && !order.advancePaid)) {
+          return NextResponse.redirect(new URL(`/dashboard/orders/${udf1}?payment=failed`,req.url),303);
+        }
+        if (payType==="advance" ? order.advancePaid : order.balancePaid) return NextResponse.redirect(new URL(`/dashboard/orders/${udf1}`,req.url),303);
         await db.recordPayment({
           orderId: order.id,
-          paymentType: payType,
-          amount: parseFloat(amount) || (payType === "advance" ? order.advanceAmount : order.balanceAmount),
+          paymentType: order.advancePct===100?"full":payType,
+          amount: expected,
           gateway: "easebuzz",
           transactionId: easepayid || txnid,
         });
@@ -54,14 +59,14 @@ export async function POST(req: NextRequest) {
           await db.updateOrder(
             order.id,
             { status: "advance_paid", advancePaid: true },
-            `Easebuzz Advance Payment of ₹${amount} confirmed (Txn: ${txnid})`,
+            `Easebuzz Payment of ₹${amount} confirmed (Txn: ${txnid})`,
             "Easebuzz Gateway"
           );
         } else {
           await db.updateOrder(
             order.id,
             { status: "balance_paid", balancePaid: true },
-            `Easebuzz Final Balance Payment of ₹${amount} confirmed (Txn: ${txnid})`,
+            `Easebuzz Payment of ₹${amount} confirmed (Txn: ${txnid})`,
             "Easebuzz Gateway"
           );
         }

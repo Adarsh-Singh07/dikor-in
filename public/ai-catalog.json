@@ -23,7 +23,7 @@
       "id": "dog-5",
       "category": "Dogs",
       "name": "5-inch Custom Dog Miniature",
-      "price": 2600,
+      "priceUrl": "https://dikor.in/order",
       "currency": "INR",
       "url": "https://dikor.in/keepsakes/dogs"
     },
@@ -31,7 +31,7 @@
       "id": "dog-6",
       "category": "Dogs",
       "name": "6-inch Custom Dog Miniature",
-      "price": 3300,
+      "priceUrl": "https://dikor.in/order",
       "currency": "INR",
       "url": "https://dikor.in/keepsakes/dogs"
     },
@@ -39,7 +39,7 @@
       "id": "cat-5",
       "category": "Cats",
       "name": "5-inch Custom Cat Miniature",
-      "price": 2600,
+      "priceUrl": "https://dikor.in/order",
       "currency": "INR",
       "url": "https://dikor.in/keepsakes/cats"
     },
@@ -47,14 +47,14 @@
       "id": "cat-6",
       "category": "Cats",
       "name": "6-inch Custom Cat Miniature",
-      "price": 3300,
+      "priceUrl": "https://dikor.in/order",
       "currency": "INR",
       "url": "https://dikor.in/keepsakes/cats"
     },
     {
       "id": "gifting",
       "category": "Gifting",
-      "name": "Custom Gifting & Display Bases",
+      "name": "Custom Gifting",
       "price": null,
       "priceNote": "Confirmed on WhatsApp",
       "url": "https://dikor.in/keepsakes/gifting"

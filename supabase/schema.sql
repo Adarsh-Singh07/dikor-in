@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS products (
   description TEXT DEFAULT '',
   image TEXT DEFAULT '/images/hero-dog.webp',
   price INTEGER NOT NULL DEFAULT 2600,
-  advance_pct INTEGER NOT NULL DEFAULT 75,
+  advance_pct INTEGER NOT NULL DEFAULT 100,
   sizes JSONB NOT NULL DEFAULT '[]'::jsonb,
   photo_hint TEXT DEFAULT '',
   active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS products (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-ALTER TABLE products ADD COLUMN IF NOT EXISTS advance_pct INTEGER NOT NULL DEFAULT 75;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS advance_pct INTEGER NOT NULL DEFAULT 100;
 
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS orders (
   source TEXT NOT NULL DEFAULT 'web',
   status TEXT NOT NULL DEFAULT 'photos_received',
   price INTEGER NOT NULL DEFAULT 2600,
-  advance_pct INTEGER NOT NULL DEFAULT 75,
+  advance_pct INTEGER NOT NULL DEFAULT 100,
   timeline_days INTEGER NOT NULL DEFAULT 14,
   demo_video TEXT,
   proof_video_path TEXT,
@@ -139,3 +139,9 @@ CREATE TABLE IF NOT EXISTS invoices (
 );
 
 CREATE INDEX IF NOT EXISTS idx_invoices_order_id ON invoices (order_id);
+
+-- Archive the retired product without deleting past orders or changing their terms.
+ALTER TABLE public.products ALTER COLUMN advance_pct SET DEFAULT 100;
+ALTER TABLE public.orders ALTER COLUMN advance_pct SET DEFAULT 100;
+UPDATE public.products SET advance_pct = 100 WHERE advance_pct IS DISTINCT FROM 100;
+UPDATE public.products SET active = false WHERE id = 'prod_base' OR slug = 'display-base';

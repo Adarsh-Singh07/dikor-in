@@ -3,8 +3,8 @@ export const WHATSAPP_LINK = `https://wa.me/${WHATSAPP_NUMBER}`;
 export const INSTAGRAM_HANDLE = "@dikor_in";
 export const BRAND_ATTRIBUTION = "A Brand of Qanimo";
 
-export const ADVANCE_PCT = 75;
-export const BALANCE_PCT = 25;
+export const ADVANCE_PCT = 100;
+export const BALANCE_PCT = 0;
 
 export const DISPATCH_DAYS = 8;
 export const DELIVERY_WINDOW_TEXT = "11-17 days";
@@ -27,7 +27,7 @@ export const PRODUCT_SIZES: PetSizeOption[] = [
     shortLabel: "5-inch",
     category: "Dogs",
     price: 2600,
-    detail: "Desk & shelf scale in PLA 3D print + hand-painted finish, free personalised name included (* Base sold separately under Gifting)",
+    detail: "Desk & shelf scale in PLA 3D print + hand-painted finish, free personalised name included",
   },
   {
     id: "dog-6",
@@ -36,7 +36,7 @@ export const PRODUCT_SIZES: PetSizeOption[] = [
     shortLabel: "6-inch",
     category: "Dogs",
     price: 3300,
-    detail: "Larger display proportion with deeper fur & facial detail, free personalised name included (* Base sold separately under Gifting)",
+    detail: "Larger display proportion with deeper fur & facial detail, free personalised name included",
   },
   {
     id: "cat-5",
@@ -45,7 +45,7 @@ export const PRODUCT_SIZES: PetSizeOption[] = [
     shortLabel: "5-inch",
     category: "Cats",
     price: 2600,
-    detail: "Compact feline portrait in PLA 3D print + hand-painted finish, free personalised name included (* Base sold separately under Gifting)",
+    detail: "Compact feline portrait in PLA 3D print + hand-painted finish, free personalised name included",
   },
   {
     id: "cat-6",
@@ -54,7 +54,7 @@ export const PRODUCT_SIZES: PetSizeOption[] = [
     shortLabel: "6-inch",
     category: "Cats",
     price: 3300,
-    detail: "Larger feline sculpture with finer whisker & coat detailing, free personalised name included (* Base sold separately under Gifting)",
+    detail: "Larger feline sculpture with finer whisker & coat detailing, free personalised name included",
   },
 ];
 
@@ -80,7 +80,7 @@ export const CATEGORIES: Category[] = [
     fromPrice: "₹2,600",
     priceConfirmed: true,
     image: "/images/hero-dog.webp",
-    copy: "PLA 3D printed and hand-painted 5-inch (₹2,600) or 6-inch (₹3,300) replicas with free personalised name included (* Base sold separately under Gifting).",
+    copy: "Hand-painted from your photos.",
     cta: "Order dog miniature",
   },
   {
@@ -90,27 +90,27 @@ export const CATEGORIES: Category[] = [
     fromPrice: "₹2,600",
     priceConfirmed: true,
     image: "/images/cat-figurine-card.jpg",
-    copy: "Every coat pattern and ear tilt sculpted to scale in 5-inch (₹2,600) or 6-inch (₹3,300) PLA 3D print with hand-painted finish and free personalised name.",
+    copy: "Hand-painted from your photos.",
     cta: "Order cat miniature",
   },
   {
     key: "Gifting",
-    title: "Custom Gifting & Display Bases",
+    title: "Custom Gifting",
     tagline: "Made to order for warm homes",
     fromPrice: "Confirmed on WhatsApp",
     priceConfirmed: false,
     image: "/images/decor.webp",
-    copy: "Standalone display bases for pet miniatures, personalised 3D name signs, keepsake trays, and sculptural gifts quoted directly on WhatsApp.",
+    copy: "personalised 3D name signs, keepsake trays, and sculptural gifts quoted directly on WhatsApp.",
     cta: "Plan a custom gift",
   },
 ];
 
 /** What is included with every DIKOR order */
 export const INCLUDED_ALWAYS = [
-  "Free personalised name included with every miniature",
-  "360-degree craft proof video before dispatch",
+  "Your pet’s name included",
+  "Video approval on WhatsApp before dispatch",
   "Insured pan-India courier delivery (11-17 days)",
-  "Insured cushioned protective packaging (display base sold separately under Gifting)",
+  "Insured cushioned protective packaging",
 ];
 
 export interface Faq {
@@ -118,30 +118,40 @@ export interface Faq {
   a: string;
 }
 
+export function productPrice(p: { sizes?: { price?: number | null }[]; basePrice: number }) {
+  const prices = (p.sizes || []).map((s) => Number(s.price)).filter((n) => n > 0);
+  const min = prices.length ? Math.min(...prices) : p.basePrice;
+  return min > 0 ? `From ${inr(min)}` : "WhatsApp quote";
+}
+
 export const FAQS: Faq[] = [
   {
-    q: "How much does a dog or cat miniature cost?",
-    a: "Both dogs and cats have two fixed sizes: 5-inch for ₹2,600 and 6-inch for ₹3,300. Every miniature is PLA 3D printed, hand-painted, and includes a free personalised name plus insured pan-India delivery. Display bases are not included and are sold separately under Gifting.",
+    q: "What does a miniature cost?",
+    a: "Choose a pet and size in Order Yours to see the current price. For custom gifts, ask us on WhatsApp.",
   },
   {
-    q: "Is a display base included with pet miniatures?",
-    a: "No. Miniatures are delivered standalone with a free personalised name in insured cushioned protective packaging. Optional display base pedestals are sold separately under Gifting and quoted on WhatsApp.",
+    q: "Which photos should I send?",
+    a: "Front, left, right and back views in daylight work best. Select several photos together. We’ll ask on WhatsApp if we need more.",
   },
   {
-    q: "How do studio payments work?",
-    a: "Online orders support instant checkout via Razorpay (UPI, cards, netbanking). For custom-sculpted keepsakes where a partial advance option applies at checkout, your studio crafting slot opens upon confirmation and our Terms & Conditions govern balance settlement prior to dispatch.",
+    q: "When do I pay?",
+    a: "Pay the full amount upfront. Online checkout accepts UPI, cards and netbanking via Razorpay. We don’t offer cash on delivery.",
   },
   {
-    q: "How long does crafting and delivery take?",
-    a: "Studio sculpting, PLA 3D printing, and hand-painting take 8 days before dispatch from Jalandhar (144001). Depending on your PIN code, courier transit takes 3-9 days so pan-India delivery completes within 11-17 days total.",
+    q: "How do I approve my miniature?",
+    a: "We’ll send the video and all order updates on WhatsApp. Reply there to approve or request changes before dispatch.",
   },
   {
-    q: "Will I see the finished figurine before it ships?",
-    a: "Yes. We share a 360-degree video proof in your dashboard and only pack and ship it once you approve.",
+    q: "Can I cancel?",
+    a: "Cancel before sculpting for a full refund. After work starts, the refund depends on materials and artist hours. Approved custom pieces are non-returnable.",
   },
   {
-    q: "Is Cash on Delivery available?",
-    a: "No. Every keepsake is sculpted from your photos specifically for you, so orders are confirmed online via Razorpay (UPI, cards, netbanking) with your video approval before shipping.",
+    q: "How long does delivery take?",
+    a: "Allow about 8 days for crafting and 3–9 days for shipping across India. Timing depends on photo availability, approval and your PIN code.",
+  },
+  {
+    q: "What if my order arrives damaged?",
+    a: "Send your order ID and a continuous unedited unboxing video showing the label and damage within 48 hours of delivery on WhatsApp or to orders@dikor.in for a repair or replacement.",
   },
 ];
 
@@ -153,11 +163,25 @@ export interface FlowStep {
 }
 
 export const FLOW_STEPS: FlowStep[] = [
-  { n: 1, title: "Share 4+ craft angles", copy: "Eye-level front, left side, right side, and tail view showing coat markings and posture." },
-  { n: 2, title: "Select product & size", copy: "Pick your dog/cat scale or custom gifting piece and configure your free personalised name." },
-  { n: 3, title: "Sculpt, PLA print & paint", copy: "3D sculpted and PLA 3D printed layer by layer, then hand-painted in our Jalandhar studio.", eta: "8 days to dispatch" },
-  { n: 4, title: "Approve 360° video", copy: "Inspect every angle on video and request tweaks free of charge until it feels right." },
-  { n: 5, title: "Insured courier to your door", copy: "Ships from Jalandhar (144001) in insured cushioned packaging across India.", eta: "11-17 days total" },
+  { n: 1, title: "Choose your miniature", copy: "Select a size and add a name." },
+  {
+    n: 2,
+    title: "Photos and payment",
+    copy: "Select photos together or share later. Pay in full before production.",
+  },
+  {
+    n: 3,
+    title: "Sculpt, PLA print & paint",
+    copy: "3D sculpted and PLA 3D printed layer by layer, then hand-painted in our Jalandhar studio.",
+    eta: "8 days to dispatch",
+  },
+  { n: 4, title: "Approve 360° video", copy: "Reply on WhatsApp to approve or request changes." },
+  {
+    n: 5,
+    title: "Insured courier to your door",
+    copy: "Ships from Jalandhar (144001) in insured cushioned packaging across India.",
+    eta: "11-17 days total",
+  },
 ];
 
 export function catalogKeyToStoreCategory(key: string): string {

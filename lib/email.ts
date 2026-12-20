@@ -135,19 +135,18 @@ export async function sendOrderConfirmationEmail(params: {
 }): Promise<EmailSendResult> {
   const priceLine =
     params.totalPrice > 0
-      ? `Total: <strong>₹${params.totalPrice.toLocaleString("en-IN")}</strong> (75% advance: ₹${params.advanceAmount.toLocaleString("en-IN")}, 25% balance after 360-degree video approval)`
+      ? `Total: <strong>₹${params.totalPrice.toLocaleString("en-IN")}</strong> · Full payment before production`
       : `Pricing will be confirmed directly with you on WhatsApp (+91 98780 70123).`;
 
   const html = baseEmailShell({
     pretitle: `Order #${params.orderId}`,
-    heading: "Your reference photos are with our sculptors",
+    heading: "Order received",
     bodyHtml: `
       <p style="margin-top:0;">Hi ${escapeHtml(params.customerName)},</p>
       <p>We have received your custom DIKOR request for <strong>${escapeHtml(params.title)}</strong> (${escapeHtml(params.size)}).</p>
       <div style="margin:20px 0;padding:18px;background-color:#FAF7F2;border:1px solid #E5DEC9;">
         <p style="margin:0 0 8px 0;"><strong>Order ID:</strong> #${escapeHtml(params.orderId)}</p>
         <p style="margin:0 0 8px 0;"><strong>Craft &amp; Finish:</strong> PLA 3D printing + hand-painted finish (free personalised name included)</p>
-        <p style="margin:0 0 8px 0;"><strong>Packaging &amp; Base:</strong> Insured cushioned packaging (display base sold separately under Gifting)</p>
         <p style="margin:0 0 8px 0;"><strong>Delivery Window:</strong> 11-17 days total (8 days studio crafting + PIN-code transit)</p>
         <p style="margin:0;">${priceLine}</p>
       </div>
@@ -172,17 +171,8 @@ export async function sendPaymentReceiptEmail(params: {
   transactionId: string;
   trackingUrl: string;
 }): Promise<EmailSendResult> {
-  const stageLabel =
-    params.paymentType === "advance"
-      ? "75% Advance Reservation"
-      : params.paymentType === "balance"
-        ? "25% Final Balance"
-        : "Full Order Payment";
-
-  const nextStep =
-    params.paymentType === "advance"
-      ? "Your studio slot is reserved. Our artists begin 3D sculpting, PLA printing, and hand-painting now (free personalised name included) and will share your 360-degree craft proof video in around 8 days."
-      : "Your keepsake is cleared for dispatch in insured cushioned packaging. Total delivery completes within 11-17 days from order confirmation, and your tracking details will arrive shortly.";
+  const stageLabel="Payment";
+  const nextStep="We’ll share updates and your approval video on WhatsApp.";
 
   const html = baseEmailShell({
     pretitle: `Payment Verified · #${params.orderId}`,
@@ -223,7 +213,7 @@ export async function sendStatusUpdateEmail(params: {
     approval_shared: {
       subject: `Your 360° craft video is ready - Order #${params.orderId}`,
       heading: "Inspect your finished keepsake on video",
-      copy: "Your PLA 3D-printed and hand-painted keepsake (with your free personalised name) is ready for review. Watch the 360-degree proof video in your dashboard and approve it before we pack and ship.",
+      copy: "Reply to the studio on WhatsApp to approve or request changes.",
     },
     shipped: {
       subject: `Dispatched: Order #${params.orderId} is on its way`,
@@ -412,9 +402,7 @@ export function generateInvoiceEmailHtml(params: {
 
       <div style="margin:20px 0;padding:18px;background-color:#FAF7F2;border:1px solid #E5DEC9;font-size:13px;">
         <p style="margin:0 0 6px 0;"><strong>Gross Total:</strong> ₹${totalPrice.toLocaleString("en-IN")}</p>
-        <p style="margin:0 0 6px 0;"><strong>Advance Paid (75%):</strong> -₹${advancePaid.toLocaleString("en-IN")}</p>
-        <p style="margin:0 0 8px 0;"><strong>Balance Cleared (25%):</strong> -₹${balancePaid.toLocaleString("en-IN")}</p>
-        <p style="margin:0;padding-top:8px;border-top:1px solid #E5DEC9;font-weight:700;">Balance Due: ₹0.00 (Paid in Full)</p>
+        <p><strong>Paid:</strong> ₹${(advancePaid+balancePaid).toLocaleString("en-IN")}</p>
       </div>
 
       ${ctaButton(invoiceUrl, "View Printable Tax Invoice")}

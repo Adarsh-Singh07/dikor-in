@@ -9,15 +9,15 @@ import { StatusPill, GoldButton, GhostButton, Field, inputCls } from "@/componen
 import { api } from "@/lib/client";
 import { inr, STATUS_LABELS, type Order, type OrderEvent, type OrderStatus } from "@/lib/types";
 
-const MAX_VIDEO_BYTES = 75 * 1024 * 1024; // 75 MB
+
 
 const NEXT: { from: OrderStatus[]; to: OrderStatus; label: string; note: string }[] = [
-  { from: ["photos_received", "advance_pending"], to: "advance_paid", label: "Mark Advance Paid (75%)", note: "Advance payment confirmed" },
+  {from:["photos_received","advance_pending"],to:"advance_paid",label:"Confirm payment",note:"Payment confirmed"},
   { from: ["advance_paid"], to: "in_production", label: "Start PLA Print & Painting", note: "3D sculpting complete, PLA printing & hand-painting started" },
-  { from: ["in_production", "changes_requested"], to: "approval_shared", label: "Share Craft Video Proof", note: "360-degree approval video shared for review" },
-  { from: ["approval_shared", "changes_requested"], to: "approved", label: "Mark Approved by Client", note: "Customer approved craft finish" },
-  { from: ["approved", "balance_pending"], to: "balance_paid", label: "Mark Balance Paid (25%)", note: "Final 25% balance payment confirmed" },
-  { from: ["balance_paid"], to: "shipped", label: "Dispatch & Mark Shipped", note: "Packed in insured cushioned packaging and handed over to courier" },
+  {from:["in_production","changes_requested"],to:"approval_shared",label:"Mark sent on WhatsApp",note:"Preview shared via WhatsApp"},
+  {from:["approval_shared"],to:"approved",label:"Record WhatsApp approval",note:"Approved via WhatsApp"},
+  {from:["approval_shared"],to:"changes_requested",label:"Record requested changes",note:"Customer requested changes on WhatsApp"},
+  { from: ["approved","balance_pending","balance_paid"], to: "shipped", label: "Dispatch & Mark Shipped", note: "Packed in insured cushioned packaging and handed over to courier" },
   { from: ["shipped"], to: "delivered", label: "Mark Delivered & Send Invoice", note: "Delivered to customer doorstep" },
 ];
 
@@ -85,19 +85,16 @@ export default function AdminOrderDetail({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Form fields
   const [price, setPrice] = useState("");
-  const [advancePct, setAdvancePct] = useState("75");
   const [timelineDays, setTimelineDays] = useState("14");
   const [advancePaid, setAdvancePaid] = useState(false);
   const [balancePaid, setBalancePaid] = useState(false);
 
   const [trackingNumber, setTrackingNumber] = useState("");
   const [courierPartner, setCourierPartner] = useState("BlueDart Express");
-  const [videoLinkInput, setVideoLinkInput] = useState("");
   const [studioNotes, setStudioNotes] = useState("");
 
   // Custom Email Form
@@ -111,13 +108,11 @@ export default function AdminOrderDetail({ id }: { id: string }) {
   const syncFromOrder = (o: Order) => {
     setOrder(o);
     setPrice(o.totalPrice ? String(o.totalPrice) : "0");
-    setAdvancePct(String(o.advancePct || 75));
     setTimelineDays(String(o.timelineDays || 14));
     setAdvancePaid(Boolean(o.advancePaid));
     setBalancePaid(Boolean(o.balancePaid));
     setTrackingNumber(o.trackingNumber || "");
     setCourierPartner(o.courierPartner || "BlueDart Express");
-    setVideoLinkInput(o.approvalVideoUrl || "");
     setStudioNotes(o.studioNotes || "");
     if (!emailSubject) {
       setEmailSubject(`Update on your DIKOR Order #${o.id} (${o.title})`);
@@ -156,130 +151,6 @@ export default function AdminOrderDetail({ id }: { id: string }) {
     } finally {
       setBusy(false);
     }
-  };
-
-  const onVideoFile = async (file: File | null) => {
-    if (!file) return;
-    if (file.size > MAX_VIDEO_BYTES) {
-      setError("Video file exceeds the 75 MB limit. Please compress or paste a public shareable link.");
-      return;
-    }
-    const allowedTypes = ["video/mp4", "video/webm", "video/quicktime"];
-    const mime = file.type || "video/mp4";
-    if (!allowedTypes.includes(mime)) {
-      setError("Supported video formats are MP4, WebM, and MOV (QuickTime).");
-      return;
-    }
-
-    setUploadingVideo(true);
-    setBusy(true);
-    setError("");
-    setNotice("");
-
-    try {
-      const presignRes = await fetch("/api/media/upload-url", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          filename: file.name,
-          contentType: mime,
-          sizeBytes: file.size,
-          folder: "proof-videos",
-        }),
-      });
-      const presignData = await presignRes.json().catch(() => ({}));
-      if (!presignRes.ok) {
-        throw new Error(presignData.error || "Could not prepare video upload.");
-      }
-
-      let finalUrl = presignData.publicUrl || presignData.url || "";
-      let finalKey = presignData.key || "";
-      let finalProvider = presignData.provider || "";
-
-      if (presignData.uploadUrl) {
-        const putRes = await fetch(presignData.uploadUrl, {
-          method: presignData.method || "PUT",
-          headers: {
-            "Content-Type": mime,
-            ...(presignData.headers || {}),
-          },
-          body: file,
-        });
-
-        if (!putRes.ok) {
-          if (file.size <= 4.5 * 1024 * 1024) {
-            const fd = new FormData();
-            fd.append("file", file);
-            fd.append("folder", "proof-videos");
-            const fallbackRes = await fetch(presignData.fallbackUrl || "/api/media/upload", {
-              method: "POST",
-              body: fd,
-            });
-            const fallbackData = await fallbackRes.json().catch(() => ({}));
-            if (!fallbackRes.ok) {
-              throw new Error(fallbackData.error || `Upload failed (${fallbackRes.status})`);
-            }
-            finalUrl = fallbackData.publicUrl || fallbackData.url;
-            finalKey = fallbackData.key;
-            finalProvider = fallbackData.provider;
-          } else {
-            throw new Error(`Direct upload failed (${putRes.status}). Try pasting a shareable video link.`);
-          }
-        }
-      } else {
-        const fd = new FormData();
-        fd.append("file", file);
-        fd.append("folder", "proof-videos");
-        const directRes = await fetch("/api/media/upload", { method: "POST", body: fd });
-        const directData = await directRes.json().catch(() => ({}));
-        if (!directRes.ok) {
-          throw new Error(directData.error || "Direct upload failed.");
-        }
-        finalUrl = directData.publicUrl || directData.url;
-        finalKey = directData.key;
-        finalProvider = directData.provider;
-      }
-
-      const d = await api(`/api/orders/${id}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          approvalVideoUrl: finalUrl,
-          proofVideoPath: finalKey || null,
-          proofVideoProvider: finalProvider || null,
-          studioNotes: studioNotes || "Fresh from the studio, inspect your 360-degree craft finish.",
-          status: "approval_shared",
-          note: "360-degree craft proof video uploaded and shared with customer",
-        }),
-      });
-      syncFromOrder(d.order);
-      setNotice("360-degree video uploaded (storage) and shared with customer.");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not upload video");
-    } finally {
-      setUploadingVideo(false);
-      setBusy(false);
-    }
-  };
-
-  const handleSaveVideoLink = async (shareWithCustomer: boolean) => {
-    const cleanUrl = videoLinkInput.trim();
-    if (!cleanUrl) {
-      setError("Paste a valid public shareable video URL first.");
-      return;
-    }
-    await patch(
-      {
-        approvalVideoUrl: cleanUrl,
-        proofVideoPath: null,
-        proofVideoProvider: "external",
-        studioNotes: studioNotes || "Fresh from the studio, inspect your 360-degree craft finish.",
-        ...(shareWithCustomer ? { status: "approval_shared" } : {}),
-        note: shareWithCustomer
-          ? "360-degree shareable video link saved and shared for approval"
-          : "360-degree video link updated",
-      },
-      shareWithCustomer ? "Video link saved and shared with customer." : "Video link saved."
-    );
   };
 
   const handlePurgeExtraPhotos = async () => {
@@ -353,7 +224,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
     );
   }
 
-  const advPct = order.advancePct || 75;
+  const advPct = order.advancePct || 100;
   const balPct = Math.max(0, 100 - advPct);
 
   const origin = typeof window !== "undefined" ? window.location.origin : "https://dikor.in";
@@ -362,16 +233,13 @@ export default function AdminOrderDetail({ id }: { id: string }) {
   // Tailored WhatsApp message based on current order status
   let waMessage = `Hi ${order.customerName}, update on your DIKOR 3D order #${order.id} (${order.title}): Current status is "${STATUS_LABELS[order.status] || order.status}". View live progress: ${trackUrl}`;
   if (!order.advancePaid && order.totalPrice > 0) {
-    waMessage =
-      balPct === 0
-        ? `Hi ${order.customerName}, your DIKOR order #${order.id} (${order.title}) is queued. Complete payment (${inr(order.advanceAmount)}) here so we can begin crafting: ${trackUrl}`
-        : `Hi ${order.customerName}, your DIKOR order #${order.id} (${order.title}) is queued. Complete the ${advPct}% advance (${inr(order.advanceAmount)}) here so we can begin sculpting: ${trackUrl}`;
+    waMessage=`Hi ${order.customerName}, please pay ${inr(order.advanceAmount)} for DIKOR order #${order.id} so we can start crafting. ${trackUrl}`;
   } else if (order.status === "approval_shared") {
-    waMessage = `Hi ${order.customerName}, your 360-degree craft proof video for Order #${order.id} (${order.title}) is ready for review. Please inspect & approve here: ${trackUrl}`;
+    waMessage=`Hi ${order.customerName}, here is your preview for DIKOR #${order.id}. Please reply here to approve it or request changes.`;
   } else if (order.status === "changes_requested") {
     waMessage = `Hi ${order.customerName}, our studio received your tweak request for Order #${order.id} (${order.title}) and is refining the hand-painted finish now. Track here: ${trackUrl}`;
   } else if (order.status === "approved" && !order.balancePaid && balPct > 0) {
-    waMessage = `Hi ${order.customerName}, thank you for approving Order #${order.id}. Clear the ${balPct}% balance (${inr(order.balanceAmount)}) here to dispatch: ${trackUrl}`;
+    waMessage = `Hi ${order.customerName}, thank you for approving Order #${order.id}. Clear the outstanding amount (${inr(order.balanceAmount)}) here to dispatch: ${trackUrl}`;
   } else if (order.status === "shipped") {
     waMessage = `Hi ${order.customerName}, Order #${order.id} (${order.title}) has shipped via ${order.courierPartner || "BlueDart Express"} (AWB: ${order.trackingNumber || "updating"}). Track: ${trackUrl}`;
   }
@@ -380,20 +248,6 @@ export default function AdminOrderDetail({ id }: { id: string }) {
   const waUpdateUrl = waDigits
     ? `https://wa.me/${waDigits}?text=${encodeURIComponent(waMessage)}`
     : `https://wa.me/?text=${encodeURIComponent(waMessage)}`;
-
-  // 7-day video retention indicator
-  let videoExpiryStatus = "Auto-deletes 7 days after delivery";
-  if (order.proofVideoDeletedAt) {
-    videoExpiryStatus = `Auto-removed on ${formatDateTime(order.proofVideoDeletedAt)}`;
-  } else if (order.deliveredAt) {
-    const expiryDate = new Date(new Date(order.deliveredAt).getTime() + 7 * 24 * 60 * 60 * 1000);
-    const msLeft = expiryDate.getTime() - Date.now();
-    const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
-    videoExpiryStatus =
-      daysLeft <= 0
-        ? "Expired (>7 days post-delivery), eligible for cleanup"
-        : `Auto-expires on ${expiryDate.toLocaleDateString("en-IN")} (${daysLeft} day(s) left)`;
-  }
 
   const events = Array.isArray(order.events) ? [...order.events].reverse() : [];
 
@@ -508,7 +362,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                         )}
                         <div className="min-w-0">
                           <p className="text-[11px] font-bold uppercase tracking-wider text-rosegold-dark">
-                            {it.category} · Qty {it.quantity} · Adv {it.advancePct || advPct}%
+                            {it.category} · Qty {it.quantity}
                           </p>
                           <p className="break-words font-display text-lg font-bold text-charcoal">
                             {it.title}
@@ -623,7 +477,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
 
               <div className="mt-4 space-y-1 rounded-sm border border-charcoal/10 bg-[#FAF7F2] p-4 text-xs text-charcoal-soft">
                 <p>
-                  <strong>Free Personalised Name:</strong> &ldquo;{order.tagText || order.subjectName || "None specified"}&rdquo;
+                  <strong>Name:</strong> &ldquo;{order.tagText || order.subjectName || "None specified"}&rdquo;
                 </p>
                 <p>
                   <strong>Scale &amp; Size:</strong> {order.size}
@@ -643,120 +497,13 @@ export default function AdminOrderDetail({ id }: { id: string }) {
             </div>
           </Reveal>
 
-          {/* 360° Craft Approval Video (75 MB Upload + Public Link) */}
-          <Reveal>
-            <div className="rounded-sm border border-gold/40 bg-white p-5 sm:p-6 md:p-8">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-display text-2xl text-charcoal">360° Craft Approval Video</h2>
-                {order.approvalVideoUrl && (
-                  <button
-                    type="button"
-                    onClick={() => triggerFileDownload(order.approvalVideoUrl!, `${order.id}-360-proof.mp4`)}
-                    className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-4 py-2 text-xs font-bold text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
-                  >
-                    Download Video
-                  </button>
-                )}
-              </div>
-
-              <div className="mb-4 rounded-sm border border-[#C9A227]/45 bg-[#F9F3E4] px-4 py-2.5 text-xs font-semibold text-[#6D5218]">
-                7-Day Post-Delivery Auto-Expiry: {videoExpiryStatus}
-                {order.proofVideoProvider ? ` · Provider: ${order.proofVideoProvider}` : ""}
-              </div>
-
-              {order.approvalVideoUrl ? (
-                <video
-                  src={order.approvalVideoUrl}
-                  controls
-                  playsInline
-                  className="aspect-video w-full rounded-sm bg-[#1C1917]"
-                />
-              ) : (
-                <p className="rounded-sm border border-charcoal/10 bg-[#FAF7F2] px-5 py-4 text-xs text-charcoal-muted">
-                  No approval video shared yet. Upload a video file (up to 75 MB) or paste a public link below.
-                </p>
-              )}
-
-              <div className="mt-5 space-y-5">
-                {/* Option 1: Direct Upload up to 75 MB */}
-                <div className="rounded-sm border border-charcoal/15 bg-[#FAF7F2] p-4">
-                  <label htmlFor={`admin-video-upload-${order.id}`} className="block text-xs font-bold uppercase tracking-wider text-charcoal">
-                    Option 1: Direct Storage Upload (Up to 75 MB · MP4, WebM, MOV)
-                  </label>
-                  <input
-                    id={`admin-video-upload-${order.id}`}
-                    type="file"
-                    accept="video/mp4,video/webm,video/quicktime"
-                    className="mt-2 min-h-[44px] w-full cursor-pointer text-xs file:mr-3 file:min-h-[44px] file:cursor-pointer file:rounded-sm file:border-0 file:bg-[#1C1917] file:px-4 file:py-2 file:text-xs file:font-bold file:text-[#FAF5EC] hover:file:bg-black"
-                    onChange={(e) => onVideoFile(e.target.files?.[0] || null)}
-                    disabled={busy || uploadingVideo}
-                  />
-                  {uploadingVideo && (
-                    <p className="mt-2 text-xs font-semibold text-rosegold-dark">
-                      Uploading video to storage and notifying customer...
-                    </p>
-                  )}
-                </div>
-
-                {/* Option 2: Paste Public Shareable Video Link */}
-                <div className="space-y-3 rounded-sm border border-charcoal/15 bg-[#FAF7F2] p-4">
-                  <label htmlFor={`admin-video-link-${order.id}`} className="block text-xs font-bold uppercase tracking-wider text-charcoal">
-                    Option 2: Paste Public Shareable Video Link (Saves Storage)
-                  </label>
-                  <input
-                    id={`admin-video-link-${order.id}`}
-                    type="url"
-                    value={videoLinkInput}
-                    onChange={(e) => setVideoLinkInput(e.target.value)}
-                    placeholder="https://... (direct MP4 or public shareable video URL)"
-                    className={`${inputCls} min-h-[44px] text-xs`}
-                  />
-                  <div className="flex flex-wrap gap-2.5">
-                    <GoldButton
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleSaveVideoLink(true)}
-                      className="px-5 py-2 text-xs"
-                    >
-                      Save &amp; Share Link with Customer
-                    </GoldButton>
-                    <GhostButton
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleSaveVideoLink(false)}
-                      className="px-5 py-2 text-xs"
-                    >
-                      Save Link Only
-                    </GhostButton>
-                  </div>
-                </div>
-
-                {/* Standalone Studio Notes */}
-                <div className="space-y-3 border-t border-charcoal/10 pt-4">
-                  <Field label="Studio Notes for Customer">
-                    <textarea
-                      rows={2}
-                      className={`${inputCls} text-xs`}
-                      value={studioNotes}
-                      onChange={(e) => setStudioNotes(e.target.value)}
-                      placeholder="e.g. Captured in natural daylight, check fur shading and personalised name..."
-                    />
-                  </Field>
-                  <GhostButton
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      patch({ studioNotes, note: "Studio notes updated" }, "Studio notes saved.")
-                    }
-                  >
-                    Save Studio Notes
-                  </GhostButton>
-                </div>
-              </div>
-            </div>
-          </Reveal>
-
-          {/* Pricing & Split Payment Overrides */}
+          <section className="space-y-3 rounded-lg border p-5">
+            <h2 className="font-display text-2xl">WhatsApp review</h2>
+            <p className="text-sm">Attach the video in WhatsApp. Record the reply under Order status.</p>
+            <a href={waUpdateUrl} target="_blank" rel="noreferrer" className="inline-block py-3 underline">Open WhatsApp</a>
+            <Field label="Studio notes"><textarea value={studioNotes} onChange={e=>setStudioNotes(e.target.value)} className={inputCls}/></Field>
+            <GhostButton disabled={busy} onClick={()=>patch({studioNotes},"Notes saved.")}>Save notes</GhostButton>
+          </section>
           <Reveal>
             <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
               <h2 className="mb-4 font-display text-2xl text-charcoal">
@@ -772,16 +519,6 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                     onChange={(e) => setPrice(e.target.value)}
                   />
                 </Field>
-                <Field label="Advance %">
-                  <input
-                    type="number"
-                    min={10}
-                    max={100}
-                    className={`${inputCls} min-h-[44px]`}
-                    value={advancePct}
-                    onChange={(e) => setAdvancePct(e.target.value)}
-                  />
-                </Field>
                 <Field label="Timeline (Days)">
                   <input
                     type="number"
@@ -795,30 +532,30 @@ export default function AdminOrderDetail({ id }: { id: string }) {
               </div>
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field label="Advance Status">
+                <Field label="Payment status">
                   <select
                     className={`${inputCls} min-h-[44px]`}
                     value={advancePaid ? "paid" : "pending"}
                     onChange={(e) => setAdvancePaid(e.target.value === "paid")}
                   >
-                    <option value="pending">Pending ({advancePct || 75}%)</option>
-                    <option value="paid">Paid ({advancePct || 75}%)</option>
+                    <option value="pending">Pending</option>
+                    <option value="paid">Paid</option>
                   </select>
                 </Field>
-                <Field label="Balance Status">
+                {balPct>0 && <Field label="Balance status">
                   <select
                     className={`${inputCls} min-h-[44px]`}
                     value={balancePaid ? "paid" : "pending"}
                     onChange={(e) => setBalancePaid(e.target.value === "paid")}
                   >
                     <option value="pending">
-                      Pending ({Math.max(0, 100 - (Number(advancePct) || 75))}%)
+                      Pending
                     </option>
                     <option value="paid">
-                      Paid ({Math.max(0, 100 - (Number(advancePct) || 75))}%)
+                      Paid
                     </option>
                   </select>
-                </Field>
+                </Field>}
               </div>
 
               <GoldButton
@@ -829,7 +566,6 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                   patch(
                     {
                       price: Number(price) || 0,
-                      advancePct: Number(advancePct) || 75,
                       timelineDays: Number(timelineDays) || 14,
                       advancePaid,
                       balancePaid,
@@ -923,27 +659,16 @@ export default function AdminOrderDetail({ id }: { id: string }) {
           {/* Status Pipeline Step Advance */}
           <Reveal>
             <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
-              <h2 className="mb-4 font-display text-2xl text-charcoal">Advance Order Status</h2>
+              <h2 className="mb-4 font-display text-2xl text-charcoal">Order status</h2>
               <div className="flex flex-wrap gap-3">
                 {NEXT.filter((n) => n.from.includes(order.status)).map((n) => {
-                  const label =
-                    n.to === "advance_paid"
-                      ? balPct === 0
-                        ? "Mark Payment Paid (100%)"
-                        : `Mark Advance Paid (${advPct}%)`
-                      : n.to === "balance_paid"
-                        ? `Mark Balance Paid (${balPct}%)`
-                        : n.label;
-                  const note =
-                    n.to === "balance_paid" && balPct > 0
-                      ? `Final ${balPct}% balance payment confirmed`
-                      : n.note;
+                  const {label,note}=n;
                   return (
                     <GoldButton
                       key={n.to}
                       type="button"
                       disabled={busy}
-                      onClick={() => patch({ status: n.to, note }, `Order updated to ${label}.`)}
+                      onClick={() => patch({ status: n.to, note,...(n.to==="advance_paid"?{advancePaid:true}:{}) }, `Order updated to ${label}.`)}
                     >
                       {label}
                     </GoldButton>
@@ -997,13 +722,13 @@ export default function AdminOrderDetail({ id }: { id: string }) {
               <div className="mt-6 space-y-2 border-t border-charcoal/10 pt-5 text-xs">
                 <div className="flex justify-between">
                   <span className="text-charcoal-muted">
-                    {balPct === 0 ? "100% Payment:" : `${advPct}% Advance:`}
+                    Payment
                   </span>
                   <span className="font-bold">{order.advancePaid ? "Paid" : "Pending"}</span>
                 </div>
                 {balPct > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-charcoal-muted">{balPct}% Balance:</span>
+                    <span className="text-charcoal-muted">Balance:</span>
                     <span className="font-bold">{order.balancePaid ? "Paid" : "Pending"}</span>
                   </div>
                 )}

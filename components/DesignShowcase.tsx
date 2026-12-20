@@ -16,35 +16,28 @@ const SHOWCASE_IMAGES = [
     id: "hero-dog",
     src: "/images/hero-dog.webp",
     label: "Dog Miniature · PLA 3D Print & Hand-Painted",
-    hasBaseCaption: true,
   },
   {
     id: "cat-fig",
     src: "/images/cat-figurine-card.jpg",
     label: "Cat Miniature · Simba Ginger Tabby",
-    hasBaseCaption: true,
   },
   {
     id: "pets-group",
     src: "/images/pets-group.webp",
     label: "Studio Pet Pair · Finished Hand-Painted PLA",
-    hasBaseCaption: true,
   },
   {
     id: "gifting",
     src: "/images/decor.webp",
-    label: "Custom Gifting & Display Base Pedestals",
-    hasBaseCaption: false,
+    label: "Custom Gifting",
   },
 ];
 
 const SPECS = [
-  { k: '5-inch (Dog / Cat)', v: "₹2,600 (free name & shipping included)" },
-  { k: '6-inch (Dog / Cat)', v: "₹3,300 (free name & shipping included)" },
   { k: "Material & finish", v: "PLA 3D print + hand-painted acrylic" },
-  { k: "Display base", v: "Sold separately under Gifting" },
   { k: "Packaging", v: "Insured cushioned packaging" },
-  { k: "Approval", v: "360° video proof before dispatch" },
+  { k: "Approval", v: "WhatsApp approval before dispatch" },
   { k: "Turnaround", v: `${DISPATCH_DAYS} days dispatch · ${DELIVERY_WINDOW_TEXT} delivery` },
 ];
 
@@ -98,9 +91,6 @@ export default function DesignShowcase({
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E]">
             <span>{selected.label}</span>
-            {selected.hasBaseCaption && (
-              <span className="font-medium text-charcoal-soft">* Base sold separately under Gifting</span>
-            )}
           </div>
         </div>
 
@@ -119,7 +109,6 @@ export default function DesignShowcase({
             ))}
           </dl>
           <div className="mt-6 flex items-baseline gap-3">
-            <span className="font-display text-4xl text-gold-dark">From ₹2,600</span>
             <span className="text-sm text-[#57534E]">free personalised name included</span>
           </div>
           <Link
@@ -130,14 +119,14 @@ export default function DesignShowcase({
           </Link>
           <p className="mt-3 text-sm">
             <a
-              href={whatsappOrderLink("Hi DIKOR! I would like a quote for custom gifting or a standalone Display Base pedestal.")}
+              href={whatsappOrderLink("Hi DIKOR! I would like a quote for custom gifting.")}
               target="_blank"
               rel="noreferrer"
               className="inline-flex min-h-[44px] cursor-pointer items-center font-semibold text-rosegold-dark underline underline-offset-4 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
             >
               Chat on WhatsApp
             </a>
-            <span className="text-[#57534E]"> for custom gifting &amp; Display Base quotes.</span>
+            <span className="text-[#57534E]"> for custom gifting quotes.</span>
           </p>
         </div>
       </div>

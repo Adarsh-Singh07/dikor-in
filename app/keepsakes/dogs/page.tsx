@@ -4,15 +4,18 @@ import Image from "next/image";
 import { SectionHeading } from "@/components/ui";
 import { BreadcrumbJsonLd, JsonLd } from "@/components/JsonLd";
 import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS, INCLUDED_ALWAYS } from "@/lib/catalog";
-
+import {db} from "@/lib/store";
+import {productPrice} from "@/lib/catalog";
+export const dynamic="force-dynamic";
 export const metadata: Metadata = {
   title: "Custom Dog Miniatures",
   description:
-    "Order a custom PLA 3D printed and hand-painted dog miniature from 4 photos. 5-inch ₹2,600 & 6-inch ₹3,300 with free personalised name and pan-India delivery.",
+    "Custom hand-painted pet miniatures from your photos. Delivered across India.",
   alternates: { canonical: "/keepsakes/dogs" },
 };
 
-export default function DogKeepsakesPage() {
+export default async function KeepsakesPage() {
+ const product=(await db.getProducts()).find(p=>p.id==="prod_dogs");
   return (
     <div className="mx-auto max-w-7xl px-5 pb-28 pt-28 md:px-8 md:pt-32">
       <BreadcrumbJsonLd
@@ -28,17 +31,8 @@ export default function DogKeepsakesPage() {
           name: "Custom Dog Miniature (PLA 3D Printed & Hand-Painted)",
           image: ["https://dikor.in/images/hero-dog.webp", "https://dikor.in/images/pets-group.webp"],
           description:
-            "Hand-painted custom dog miniature sculpted from 4 photos in 5-inch (₹2,600) or 6-inch (₹3,300), free personalised name included.",
+            "A hand-painted miniature from your photos.",
           brand: { "@type": "Brand", name: "DIKOR" },
-          offers: {
-            "@type": "AggregateOffer",
-            lowPrice: "2600",
-            highPrice: "3300",
-            priceCurrency: "INR",
-            offerCount: "2",
-            availability: "https://schema.org/InStock",
-            url: "https://dikor.in/order?product=prod_dogs",
-          },
         }}
       />
 
@@ -46,7 +40,7 @@ export default function DogKeepsakesPage() {
         as="h1"
         eyebrow="Dogs · Custom Keepsakes"
         title="Custom Dog Miniatures"
-        sub={`Sculpted from 4 photos, PLA 3D printed, and hand-painted in ${DISPATCH_DAYS} studio days. Delivered across India in ${DELIVERY_WINDOW_TEXT}.`}
+        sub={`Sculpted from your photos, PLA 3D printed, and hand-painted in ${DISPATCH_DAYS} studio days. Delivered across India in ${DELIVERY_WINDOW_TEXT}.`}
       />
 
       <div className="grid items-center gap-10 lg:grid-cols-12">
@@ -61,22 +55,10 @@ export default function DogKeepsakesPage() {
               className="object-contain"
             />
           </div>
-          <p className="mt-2 text-[11px] text-charcoal-soft">* Display base sold separately under Gifting</p>
         </div>
 
         <div className="space-y-6 lg:col-span-6">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-sm border border-charcoal/15 bg-white p-5">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-rosegold-dark">5-inch Keepsake</p>
-              <p className="mt-1 font-display text-3xl text-gold-dark">₹2,600</p>
-              <p className="mt-2 text-sm text-charcoal-soft">Compact desk &amp; shelf scale with free personalised name.</p>
-            </div>
-            <div className="rounded-sm border border-charcoal/15 bg-white p-5">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-rosegold-dark">6-inch Collector</p>
-              <p className="mt-1 font-display text-3xl text-gold-dark">₹3,300</p>
-              <p className="mt-2 text-sm text-charcoal-soft">20% taller sculpture for finer fur &amp; facial detail.</p>
-            </div>
-          </div>
+          {product && <p className="font-display text-2xl text-gold-dark">{productPrice(product)}</p>}
 
           <ul className="space-y-2 text-sm text-charcoal-soft">
             {INCLUDED_ALWAYS.map((item) => (

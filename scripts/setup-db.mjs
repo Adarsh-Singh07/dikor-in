@@ -126,10 +126,6 @@ async function main() {
       ["usr_cust_001", "Aarav Test Buyer", custEmail, "", hashPassword(custPass)]
     );
 
-    // Remove legacy inactive product rows so live catalog shows only canonical categories
-    await pool.query(
-      `DELETE FROM products WHERE id NOT IN ('prod_dogs', 'prod_cats', 'prod_gifting', 'prod_base')`
-    );
 
     const sizesDogs = JSON.stringify([
       { id: "dog-5", label: "5-inch · Custom Dog Miniature", price: 2600, popular: true },
@@ -144,7 +140,6 @@ async function main() {
       ["prod_dogs", "dogs", "Custom Dog Miniature", "Dogs", "PLA 3D print + hand-painted, free name included", "/images/hero-dog.webp", 2600, sizesDogs, 1],
       ["prod_cats", "cats", "Custom Cat Miniature", "Cats", "PLA 3D print + hand-painted, free name included", "/images/cat-figurine-card.jpg", 2600, sizesCats, 2],
       ["prod_gifting", "gifting", "Custom Gifting", "Gifting", "Personalised 3D gifts quoted on WhatsApp", "/images/decor.webp", 0, "[]", 3],
-      ["prod_base", "display-base", "Display Base Pedestal (Add-on)", "Gifting", "Optional standalone pedestal for pet miniatures, quoted on WhatsApp", "/images/hero-dog.webp", 0, "[]", 4],
     ];
 
     for (const [id, slug, name, category, tagline, image, price, sizes, sort] of products) {
