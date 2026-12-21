@@ -9,14 +9,14 @@ import { STATUS_LABELS, type OrderStatus } from "@/lib/types";
  */
 export function Logo({ compact = false, dark = false }: { compact?: boolean; dark?: boolean }) {
   return (
-    <Link href="/" className="inline-flex min-h-[44px] items-center gap-3 group">
+    <Link href="/" className="inline-flex min-h-[44px] items-center gap-2 group sm:gap-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/brand/dikor-mark.png"
         alt="DIKOR"
         width={44}
         height={44}
-        className={`h-11 w-11 shrink-0 rounded-md object-cover ${
+        className={`h-9 w-9 shrink-0 rounded-md object-cover sm:h-11 sm:w-11 ${
           dark ? "ring-1 ring-[#FAF5EC]/20" : "ring-1 ring-[#1C1917]/15"
         }`}
         draggable={false}
@@ -24,7 +24,7 @@ export function Logo({ compact = false, dark = false }: { compact?: boolean; dar
       {!compact && (
         <span className="leading-tight">
           <span
-            className={`block font-grotesk text-xl font-extrabold tracking-[0.08em] sm:text-2xl ${
+            className={`block font-grotesk text-lg font-extrabold tracking-[0.08em] sm:text-2xl ${
               dark ? "text-cream" : "text-charcoal"
             }`}
           >

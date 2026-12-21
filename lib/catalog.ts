@@ -163,23 +163,23 @@ export interface FlowStep {
 }
 
 export const FLOW_STEPS: FlowStep[] = [
-  { n: 1, title: "Choose your miniature", copy: "Select a size and add a name." },
+  { n: 1, title: "Choose your miniature", copy: "Pick a size, add a name and tell us about the pose or markings." },
   {
     n: 2,
     title: "Photos and payment",
-    copy: "Select photos together or share later. Pay in full before production.",
+    copy: "Upload photos now or later. We confirm custom gift quotes first. Pay in full before we start crafting.",
   },
   {
     n: 3,
-    title: "Sculpt, PLA print & paint",
-    copy: "3D sculpted and PLA 3D printed layer by layer, then hand-painted in our Jalandhar studio.",
+    title: "We make your miniature",
+    copy: "Our Jalandhar team sculpts, 3D prints and hand-paints your piece in about 8 days.",
     eta: "8 days to dispatch",
   },
-  { n: 4, title: "Approve 360° video", copy: "Reply on WhatsApp to approve or request changes." },
+  { n: 4, title: "Review your miniature", copy: "Watch the 360° video on WhatsApp. Reply to approve or request changes." },
   {
     n: 5,
-    title: "Insured courier to your door",
-    copy: "Ships from Jalandhar (144001) in insured cushioned packaging across India.",
+    title: "Delivery to your door",
+    copy: "After approval, we pack your piece in cushioning. Insured delivery takes 3–9 days across India.",
     eta: "11-17 days total",
   },
 ];

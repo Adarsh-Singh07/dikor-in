@@ -20,24 +20,17 @@ interface ChatMessage {
   provider?: string;
 }
 
-const GUEST_PROMPTS = [
-  "What are dog & cat prices?",
-  "Check delivery for PIN 110001",
-  "Which photo angles help?",
-  "How do I pay?",
+const COMMON_PROMPTS = [
+  ["Pet prices", "What are dog & cat prices?"],
+  ["Delivery", "How can I check delivery for my PIN code?"],
+  ["Photo tips", "Which photo angles help?"],
 ];
-
-const CUSTOMER_PROMPTS = [
-  "Where is my order?",
-  "Check delivery for PIN 400001",
-  "What are dog & cat prices?",
-  "Which photo angles help?",
-];
-
+const GUEST_PROMPTS = [...COMMON_PROMPTS, ["Payment", "How do I pay?"]];
+const CUSTOMER_PROMPTS = [["My order", "Where is my order?"], ...COMMON_PROMPTS];
 const ADMIN_PROMPTS = [
-  "Summarize today's queue",
-  "Which orders need action?",
-  "Any proof videos or photos to clean up?",
+  ["Today’s queue", "Summarize today's queue"],
+  ["Action needed", "Which orders need action?"],
+  ["Clean up", "Any proof videos or photos to clean up?"],
 ];
 
 function sanitizeHref(raw: string): string {
@@ -64,7 +57,7 @@ function renderInlineMarkdown(line: string, onNavigate: () => void): ReactNode[]
       parts.push(
         <strong key={`b-${keyIdx++}`} className="font-semibold text-[#1C1917]">
           {token.slice(2, -2)}
-        </strong>
+        </strong>,
       );
     } else if (token.startsWith("[")) {
       const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
@@ -80,7 +73,7 @@ function renderInlineMarkdown(line: string, onNavigate: () => void): ReactNode[]
               className="font-semibold text-[#9E7B34] underline underline-offset-2 hover:text-[#1C1917]"
             >
               {label}
-            </Link>
+            </Link>,
           );
         } else if (href !== "#") {
           parts.push(
@@ -92,7 +85,7 @@ function renderInlineMarkdown(line: string, onNavigate: () => void): ReactNode[]
               className="font-semibold text-[#9E7B34] underline underline-offset-2 hover:text-[#1C1917]"
             >
               {label}
-            </a>
+            </a>,
           );
         } else {
           parts.push(label);
@@ -127,7 +120,9 @@ function MarkdownMessage({ content, onNavigate }: { content: string; onNavigate:
           return (
             <div key={idx} className="flex gap-2 pl-1">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#9E7B34]" aria-hidden="true" />
-              <span className="min-w-0 break-words">{renderInlineMarkdown(trimmed.slice(2), onNavigate)}</span>
+              <span className="min-w-0 break-words">
+                {renderInlineMarkdown(trimmed.slice(2), onNavigate)}
+              </span>
             </div>
           );
         }
@@ -141,8 +136,8 @@ function MarkdownMessage({ content, onNavigate }: { content: string; onNavigate:
   );
 }
 
-export default function DikorChatbot() {
-  const pathname=usePathname();
+export default function DikorChatbot({ inline }: { inline: boolean }) {
+  const pathname = usePathname();
   const { me } = useAuth();
   const isAdmin = me?.role === "admin";
 
@@ -154,7 +149,8 @@ export default function DikorChatbot() {
   const [error, setError] = useState("");
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  const restoreFocus = useRef(false);
   const launcherRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -166,25 +162,48 @@ export default function DikorChatbot() {
   }, [isAdmin]);
 
   useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) {
+      if (restoreFocus.current) launcherRef.current?.focus({ preventScroll: true });
+      restoreFocus.current = false;
+      return;
+    }
+    // Focus the panel, leaving the software keyboard closed until the user taps the input.
+    panel.current?.focus({ preventScroll: true });
+    const view = window.visualViewport;
+    const fit = () => {
+      if (!view || !panel.current) return;
+      const inset = Math.max(0, window.innerHeight - view.height - view.offsetTop);
+      panel.current.style.setProperty("--keyboard", inset + "px");
+      panel.current.style.setProperty("--visible", view.height + "px");
+    };
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        restoreFocus.current = true;
         setOpen(false);
-        launcherRef.current?.focus();
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    const outside = (event: PointerEvent) => {
+      if (!panel.current?.contains(event.target as Node)) setOpen(false);
+    };
+    fit();
+    view?.addEventListener("resize", fit);
+    view?.addEventListener("scroll", fit);
+    document.addEventListener("keydown", dismiss);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      view?.removeEventListener("resize", fit);
+      view?.removeEventListener("scroll", fit);
+      document.removeEventListener("keydown", dismiss);
+      document.removeEventListener("pointerdown", outside);
+    };
   }, [open]);
 
   useEffect(() => {
-    if (open) {
-      setTimeout(() => inputRef.current?.focus(), 60);
-    }
-  }, [open]);
-
-  useEffect(() => {
-    if (scrollRef.current) {
+    if (scrollRef.current && messages.length) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages, busy, open]);
@@ -245,24 +264,23 @@ export default function DikorChatbot() {
       setBusy(false);
     }
   };
-  if(pathname==="/order" || pathname.startsWith("/dashboard/orders/")) return null;
+  if (pathname === "/order" || pathname.startsWith("/dashboard/orders/")) return null;
   return (
-    <div className="pointer-events-none fixed bottom-20 right-4 z-40 print:hidden md:bottom-6 md:right-6">
+    <div data-chat className="text-charcoal print:hidden">
       {open ? (
         <section
+          ref={panel}
+          tabIndex={-1}
           role="dialog"
           aria-modal="false"
           aria-label="DIKOR Studio Assistant"
-          className="pointer-events-auto flex h-[min(560px,80vh)] w-[calc(100vw-2rem)] max-w-[390px] flex-col overflow-hidden border border-[#1C1917]/20 bg-[#FAF7F2] shadow-card"
+          className="studio-chat fixed right-3 z-[60] flex w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-charcoal/15 bg-cream shadow-xl outline-none md:right-6 md:w-[360px]"
         >
           {/* Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-[#9E7B34]/40 bg-[#1C1917] px-4 py-3 text-[#FAF7F2]">
+          <div className="flex items-center justify-between gap-2 border-b border-[#9E7B34]/40 shrink-0 bg-charcoal py-1 pl-4 pr-1 text-cream">
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#E9CE7A]">
-                {isAdmin && chatMode === "admin" ? "Studio Ops Mode" : "DIKOR Concierge"}
-              </p>
-              <p className="truncate text-sm font-semibold text-[#FAF7F2]">
-                {isAdmin && chatMode === "admin" ? "Admin Queue Assistant" : "Pricing, PIN & Order Help"}
+              <p className="text-sm font-semibold">
+                {isAdmin && chatMode === "admin" ? "Studio queue" : "DIKOR Concierge"}
               </p>
             </div>
 
@@ -283,8 +301,8 @@ export default function DikorChatbot() {
               <button
                 type="button"
                 onClick={() => {
+                  restoreFocus.current = true;
                   setOpen(false);
-                  launcherRef.current?.focus();
                 }}
                 aria-label="Close DIKOR Studio Assistant"
                 className="grid h-11 w-11 cursor-pointer place-items-center rounded-sm text-[#FAF7F2] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E9CE7A]"
@@ -310,47 +328,30 @@ export default function DikorChatbot() {
           <div
             ref={scrollRef}
             data-lenis-prevent
-            className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4"
+            aria-live="polite"
+            className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3"
           >
             {messages.length === 0 ? (
               <div className="space-y-3">
-                <div className="border border-[#1C1917]/10 bg-white p-3.5 text-[13px] leading-relaxed text-[#1C1917]">
-                  <p className="font-semibold text-[#1C1917]">
-                    {isAdmin && chatMode === "admin"
-                      ? "Studio Ops Assistant ready."
-                      : "Welcome to DIKOR Studio."}
-                  </p>
-                  <p className="mt-1 text-[#57534E]">
-                    {isAdmin && chatMode === "admin"
-                      ? "Ask for today's queue summary, action-needed orders, cleanup candidates, or a WhatsApp follow-up draft."
-                      : "Ask about pricing, photos or delivery."}
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#57534E]">
-                    Quick questions
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {activePrompts.map((prompt) => (
-                      <button
-                        key={prompt}
-                        type="button"
-                        onClick={() => sendMessage(prompt)}
-                        className="min-h-[44px] cursor-pointer rounded-sm border border-[#1C1917]/15 bg-white px-3 py-2 text-left text-xs font-medium text-[#1C1917] transition-colors hover:border-[#9E7B34] hover:bg-[#F4EFEA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
-                      >
-                        {prompt}
-                      </button>
-                    ))}
-                  </div>
+                <p className="text-sm font-medium">
+                  {isAdmin && chatMode === "admin" ? "What needs attention today?" : "How can we help?"}
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {activePrompts.map(([label, prompt]) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => sendMessage(prompt)}
+                      className="min-h-[44px] cursor-pointer rounded-lg border border-[#1C1917]/15 bg-white px-2 py-1 text-center text-xs font-medium text-[#1C1917] transition-colors hover:border-[#9E7B34] hover:bg-[#F4EFEA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
               </div>
             ) : (
               messages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={msg.role === "user" ? "flex justify-end" : "flex justify-start"}
-                >
+                <div key={msg.id} className={msg.role === "user" ? "flex justify-end" : "flex justify-start"}>
                   <div
                     className={`max-w-[88%] px-3.5 py-2.5 ${
                       msg.role === "user"
@@ -390,7 +391,7 @@ export default function DikorChatbot() {
                                 >
                                   {act.label}
                                 </Link>
-                              )
+                              ),
                             )}
                           </div>
                         )}
@@ -404,20 +405,31 @@ export default function DikorChatbot() {
             {busy && (
               <div className="flex justify-start">
                 <div className="border border-[#1C1917]/12 bg-white px-3.5 py-2.5 text-xs text-[#57534E]">
-                  Retrieving studio guide &amp; thinking...
+                  Checking…
                 </div>
               </div>
             )}
 
             {error && (
-              <div role="alert" className="border border-[#1C1917]/25 bg-[#F4EFEA] px-3.5 py-2.5 text-xs text-[#1C1917]">
+              <div
+                role="alert"
+                className="border border-[#1C1917]/25 bg-[#F4EFEA] px-3.5 py-2.5 text-xs text-[#1C1917]"
+              >
                 {error}
               </div>
             )}
+            <a
+              href={whatsappOrderLink(lastUserQuestion)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-11 items-center justify-center text-xs font-semibold text-rosegold-dark underline underline-offset-4"
+            >
+              Continue on WhatsApp
+            </a>
           </div>
 
           {/* Input + 1-click WhatsApp fallback */}
-          <div className="border-t border-[#1C1917]/12 bg-white p-3">
+          <div className="shrink-0 border-t border-charcoal/10 bg-white p-2">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -429,7 +441,6 @@ export default function DikorChatbot() {
                 Ask DIKOR Studio Assistant
               </label>
               <input
-                ref={inputRef}
                 id="dikor-chat-input"
                 type="text"
                 value={input}
@@ -437,9 +448,9 @@ export default function DikorChatbot() {
                 placeholder={
                   isAdmin && chatMode === "admin"
                     ? "Ask about orders, queue, or drafts..."
-                    : "Ask about prices, photos or delivery…"
+                    : "Type a message…"
                 }
-                className="min-h-[44px] min-w-0 flex-1 rounded-sm border border-[#1C1917]/20 bg-[#FAF7F2] px-3 py-2 text-sm text-[#1C1917] placeholder:text-[#57534E]/75 focus:border-[#9E7B34] focus:outline-none focus:ring-2 focus:ring-[#9E7B34]/30"
+                className="min-h-[44px] min-w-0 flex-1 rounded-sm border border-[#1C1917]/20 bg-[#FAF7F2] px-3 py-2 text-base text-[#1C1917] placeholder:text-[#57534E]/75 focus:border-[#9E7B34] focus:outline-none focus:ring-2 focus:ring-[#9E7B34]/30"
               />
               <button
                 type="submit"
@@ -449,17 +460,6 @@ export default function DikorChatbot() {
                 Send
               </button>
             </form>
-
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <a
-                href={whatsappOrderLink(lastUserQuestion)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-[#1C1917]/15 bg-[#FAF7F2] px-3 py-2 text-xs font-semibold text-[#1C1917] transition-colors hover:border-[#9E7B34] hover:bg-[#F4EFEA] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34]"
-              >
-                Continue on WhatsApp (+91 98780 70123)
-              </a>
-            </div>
           </div>
         </section>
       ) : (
@@ -467,11 +467,15 @@ export default function DikorChatbot() {
           ref={launcherRef}
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Studio Help — open DIKOR Studio Assistant"
-          className="pointer-events-auto inline-flex min-h-[48px] min-w-[48px] cursor-pointer items-center gap-2.5 rounded-full border border-[#9E7B34]/60 bg-[#1C1917] px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF7F2] shadow-card transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2"
+          aria-label="Studio Help, open DIKOR Studio Assistant"
+          className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full text-xs font-semibold uppercase tracking-widest focus-visible:ring-2 focus-visible:ring-gold ${
+            inline
+              ? "hover:bg-gold/10"
+              : "fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 z-40 border border-gold/60 bg-charcoal p-2 text-gold-light shadow-card hover:bg-black md:right-6 md:px-4 md:py-3"
+          }`}
         >
           <svg
-            className="h-5 w-5 shrink-0 text-[#E9CE7A]"
+            className="h-[18px] w-[18px] shrink-0"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -482,7 +486,7 @@ export default function DikorChatbot() {
           >
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
           </svg>
-          <span className="hidden sm:inline">Studio Help</span>
+          {!inline && <span className="hidden md:inline">Studio Help</span>}
         </button>
       )}
     </div>

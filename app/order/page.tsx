@@ -27,7 +27,7 @@ export default function OrderPage({
       <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl text-[#1C1917] sm:text-3xl">Order Yours</h1>
         <Link
-          href="/how-to-order?from=order"
+          href="/size-and-photo-guide?from=order"
           className="inline-flex min-h-[44px] items-center rounded-md px-2 text-xs font-medium text-[#57534E] underline underline-offset-4 transition-colors hover:text-[#1C1917]"
         >
           Size &amp; photo guide

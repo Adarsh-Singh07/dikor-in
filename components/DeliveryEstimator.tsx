@@ -25,13 +25,13 @@ export default function DeliveryEstimator({
   const showInvalid = touched && cleanPin.length > 0 && !estimate;
 
   return (
-    <div className={`border border-charcoal/15 bg-white ${compact ? "p-5" : "p-6 md:p-8"}`}>
+    <div className={`border border-charcoal/15 bg-white ${compact ? "rounded-xl p-3 sm:p-5" : "p-6 md:p-8"}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-rosegold-dark">
-            Doorstep Arrival Estimator
+            Delivery estimate
           </p>
-          <h3 className="mt-1 font-display text-2xl text-charcoal">
+          <h3 className="mt-1 font-display text-xl sm:text-2xl text-charcoal">
             When will your keepsake arrive?
           </h3>
         </div>
@@ -41,7 +41,7 @@ export default function DeliveryEstimator({
       </div>
 
       <p className="mt-2 text-sm text-charcoal-muted">
-        Every piece spends 8 days in sculpting, PLA printing, painting, and approval before dispatch. Enter your 6-digit PIN code to add courier transit time.
+        Enter your PIN to see estimated arrival dates, including 8 days of studio time.
       </p>
 
       <div className={`mt-4 flex flex-col gap-3 ${compact ? "" : "sm:flex-row"}`}>
@@ -59,10 +59,10 @@ export default function DeliveryEstimator({
             if (!touched) setTouched(true);
           }}
           onBlur={() => setTouched(true)}
-          placeholder="Enter 6-digit PIN (e.g. 400001)"
-          className="min-h-[44px] w-full min-w-0 flex-1 rounded-sm border border-charcoal/20 bg-cream/40 px-4 py-2.5 text-sm font-medium tracking-wider text-charcoal placeholder:text-charcoal-muted/60 focus:border-charcoal focus:outline-none"
+          placeholder="6-digit PIN code"
+          className="min-h-[44px] w-full min-w-0 flex-1 rounded-sm border border-charcoal/20 bg-cream/40 px-4 py-2.5 text-base font-medium tracking-wider text-charcoal placeholder:text-charcoal-muted/60 focus:border-charcoal focus:outline-none"
         />
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap">
           {QUICK_PINS.map((q) => (
             <button
               key={q.pin}
@@ -96,7 +96,7 @@ export default function DeliveryEstimator({
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-charcoal-muted">
                 Studio Dispatch
               </p>
-              <p className="mt-1 font-display text-2xl text-charcoal">
+              <p className="mt-1 font-display text-xl sm:text-2xl text-charcoal">
                 {estimate.dispatchDays} days
               </p>
               <p className="text-xs text-charcoal-muted">Ships around {estimate.dispatchDateLabel}</p>
@@ -105,7 +105,7 @@ export default function DeliveryEstimator({
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-charcoal-muted">
                 Courier Transit
               </p>
-              <p className="mt-1 font-display text-2xl text-charcoal">
+              <p className="mt-1 font-display text-xl sm:text-2xl text-charcoal">
                 {estimate.transitMinDays === estimate.transitMaxDays
                   ? `${estimate.transitMinDays} days`
                   : `${estimate.transitMinDays}–${estimate.transitMaxDays} days`}
@@ -116,7 +116,7 @@ export default function DeliveryEstimator({
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-rosegold-dark">
                 Total Expected
               </p>
-              <p className="mt-1 font-display text-2xl text-gold-dark">
+              <p className="mt-1 font-display text-xl sm:text-2xl text-gold-dark">
                 {estimate.totalMinDays === estimate.totalMaxDays
                   ? `${estimate.totalMinDays} days`
                   : `${estimate.totalMinDays}–${estimate.totalMaxDays} days`}

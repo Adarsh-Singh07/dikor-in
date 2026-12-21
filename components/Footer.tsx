@@ -31,8 +31,13 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/size-and-photo-guide" className="inline-flex min-h-11 items-center hover:text-gold-light">
+                  Size &amp; photo guide
+                </Link>
+              </li>
+              <li>
                 <Link href="/gallery" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
-                  Gallery &amp; Gifting
+                  Gallery
                 </Link>
               </li>
               <li>

@@ -77,7 +77,7 @@ export default async function KeepsakesPage() {
               Order Dog Miniature
             </Link>
             <Link
-              href="/how-to-order"
+              href="/size-and-photo-guide#photo-guide"
               className="inline-flex min-h-[44px] items-center rounded-sm border border-charcoal/20 bg-white px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-charcoal transition-colors hover:border-charcoal"
             >
               4-Photo Guide

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@/lib/client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { inr, whatsappOrderLink } from "@/lib/catalog";
@@ -74,6 +75,7 @@ function normalizeCategory(cat: string): Exclude<FilterCategory, "All"> {
 }
 
 export default function GalleryPage() {
+  const { me, loading } = useAuth();
   const [filter, setFilter] = useState<FilterCategory>("All");
   const [liveProducts, setLiveProducts] = useState<DBProduct[]>([]);
   const [loadingLive, setLoadingLive] = useState(true);
@@ -291,29 +293,18 @@ export default function GalleryPage() {
         )}
       </section>
 
-      <div className="mt-16 flex flex-col items-start justify-between gap-4 border-t border-charcoal/15 pt-10 sm:flex-row sm:items-center">
-        <div>
-          <p className="text-sm font-medium text-charcoal">
-            Want to read customer reactions?
-          </p>
-          <p className="text-xs text-[#57534E]">
-            See verified Instagram reviews from Mumbai, New Delhi, Jammu, Assam, and Kanpur.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-3">
-          <Link
-            href="/testimonials"
-            className="inline-flex min-h-[44px] cursor-pointer items-center rounded-sm border border-charcoal/20 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-charcoal transition-colors hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
-          >
+      <div className="mt-8 flex flex-wrap gap-3 border-t border-charcoal/15 pt-6">
+        {!loading && !me && (
+          <Link href="/testimonials" className="inline-flex min-h-11 items-center px-4 text-sm font-semibold underline">
             Read testimonials
           </Link>
+        )}
           <Link
             href="/order"
             className="inline-flex min-h-[44px] cursor-pointer items-center rounded-sm bg-charcoal px-7 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-cream transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
           >
             Start Your Order
           </Link>
-        </div>
       </div>
     </div>
   );

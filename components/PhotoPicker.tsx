@@ -192,7 +192,7 @@ export default function PhotoPicker({
   onBusy,
   disabled = false,
   limit = 12,
-  guide = "/how-to-order#photo-guide",
+  guide = "/size-and-photo-guide#photo-guide",
 }: {
   photos: DraftPhotoItem[];
   onChange: (items: DraftPhotoItem[]) => void;

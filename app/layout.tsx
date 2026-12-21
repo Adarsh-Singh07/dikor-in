@@ -5,7 +5,6 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import LenisProvider from "@/components/LenisProvider";
 import SWRegister from "@/components/SWRegister";
-import DikorChatbot from "@/components/DikorChatbot";
 import { JsonLd } from "@/components/JsonLd";
 import { AuthProvider } from "@/lib/client";
 import "./globals.css";
@@ -134,7 +133,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <main className="min-h-screen">{children}</main>
             <Footer />
           </LenisProvider>
-          <DikorChatbot />
         </AuthProvider>
         <SWRegister />
         <Script

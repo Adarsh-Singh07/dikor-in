@@ -1376,7 +1376,7 @@ export default function OrderBuilder({
                 <img
                   src={p.imageUrl}
                   alt=""
-                  className="h-16 w-16 shrink-0 rounded-lg object-contain sm:mb-2 sm:h-32 sm:w-full"
+                  className="h-14 w-14 shrink-0 rounded-lg object-contain sm:mb-2 sm:h-32 sm:w-full"
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{p.title}</span>
@@ -1392,7 +1392,15 @@ export default function OrderBuilder({
       )}
       {step === 2 && (
         <>
-          <h3 className="font-semibold">{selectedProduct.title}</h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-semibold">{selectedProduct.title}</h3>
+            {selectedProductCategory !== "Gifting" && (
+              <Link href="/size-and-photo-guide?from=order&step=2#size-guide"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-rosegold-dark underline">
+                <Ruler size={15} aria-hidden /> Compare sizes
+              </Link>
+            )}
+          </div>
           {selectedProductSizes.map((sz) => (
             <button
               type="button"
@@ -1439,7 +1447,7 @@ export default function OrderBuilder({
         ) : me ? (
           <>
             <PhotoPicker
-              guide="/how-to-order?from=order&step=3#photo-guide"
+              guide="/size-and-photo-guide?from=order&step=3#photo-guide"
               photos={allOrderedPhotos}
               onBusy={setUploading}
               onChange={(list) => {

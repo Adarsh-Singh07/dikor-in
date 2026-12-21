@@ -11,6 +11,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ["/keepsakes/cats", 0.9, "weekly"],
     ["/keepsakes/gifting", 0.85, "weekly"],
     ["/how-to-order", 0.8, "monthly"],
+    ["/size-and-photo-guide", 0.8, "monthly"],
     ["/how-it-works", 0.8, "monthly"],
     ["/gallery", 0.75, "weekly"],
     ["/testimonials", 0.75, "monthly"],

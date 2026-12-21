@@ -48,7 +48,7 @@ select:not(:disabled),
   color: #2a2320;
 }
 
-@media (max-width: 359px) { nav > a:first-child > span {display:none} }
+
 .order-flow :is(input,textarea) { scroll-margin-block: 6rem; }
 /* allow vertical page scroll over the 3D canvas on touch devices */
 .hero-canvas canvas {
@@ -100,4 +100,38 @@ select:not(:disabled),
   .order-actions button { padding: .625rem .5rem; font-size: .8125rem; letter-spacing: normal; text-transform: none; }
   .order-flow button { overflow-wrap: anywhere; }
   .order-flow :is(div,span,label) { min-width: 0; }
+}
+
+.store-hero {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-block: calc(4.5rem + env(safe-area-inset-top)) calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .store-hero {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-items: center;
+    gap: .25rem;
+    padding-block: 4rem 1rem;
+  }
+  .store-hero > p { grid-column: span 2; }
+  .store-hero > div { grid-row: span 3; }
+  .store-hero h1 { font-size: .875rem; }
+}
+
+.studio-chat {
+  bottom: calc(var(--keyboard, 0px) + max(.75rem, env(safe-area-inset-bottom)));
+  height: min(22rem, 55dvh, calc(var(--visible, 100dvh) - 5rem - env(safe-area-inset-bottom)));
+}
+
+@media (max-height: 400px) {
+  .studio-chat {
+    height: min(62dvh, calc(var(--visible, 100dvh) - 5rem));
+  }
+}
+
+.guide-section {
+  scroll-margin-top: calc(8rem + env(safe-area-inset-top));
 }
