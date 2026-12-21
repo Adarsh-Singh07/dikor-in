@@ -1,3 +1,4 @@
+import BaseNote from "@/components/BaseNote";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
@@ -55,6 +56,7 @@ export default async function KeepsakesPage() {
               className="object-contain"
             />
           </div>
+          <BaseNote src="/images/hero-dog.webp" />
         </div>
 
         <div className="space-y-6 lg:col-span-6">

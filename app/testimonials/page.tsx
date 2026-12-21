@@ -1,5 +1,6 @@
 "use client";
 
+import BaseNote from "@/components/BaseNote";
 import { useState } from "react";
 import Link from "next/link";
 import { SectionHeading } from "@/components/ui";
@@ -69,6 +70,7 @@ export default function TestimonialsPage() {
               height={1920}
               className="aspect-[4/3] w-full object-contain"
             />
+            <BaseNote src="/images/hero-dog.webp" />
           </div>
           <div className="lg:col-span-7">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-dark">

@@ -7,11 +7,11 @@ DIKOR crafts bespoke hand-painted 3D miniatures and custom 3D gifts in Jalandhar
 Active product categories:
 1. **Dogs**: 5-inch (₹2,600) and 6-inch (₹3,300), PLA 3D print + hand-painted finish, free personalised name included.
 2. **Cats**: 5-inch (₹2,600) and 6-inch (₹3,300), PLA 3D print + hand-painted finish, free personalised name included.
-3. **Gifting**: Custom 3D gifts, name pieces, and standalone pet Display Base pedestals (price confirmed on WhatsApp).
+3. **Gifting**: Custom 3D gifts and name pieces (price confirmed on WhatsApp).
 
 **Packaging & Base Rules**:
 - Figurines print in **PLA** and are hand-painted in acrylic.
-- Base is **not** included with pet miniatures (`* Base sold separately under Gifting`).
+- Display bases are props only. DIKOR does not include or sell them. Caption photos that show a base with “* Display base not included.”
 - Ships in insured cushioned packaging.
 - Delivery turnaround: **8 days** studio crafting + **3–9 days** pan-India transit (**11–17 days** total).
 

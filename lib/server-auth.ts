@@ -16,7 +16,7 @@ export async function requireUser(role?: "customer" | "admin") {
   const token = cookies().get(COOKIE_NAME)?.value;
   const sess = await verifySession(token);
   const user = sess ? await db.getUser(sess.userId) : undefined;
-  if (!user) redirect("/auth");
+  if (!user) redirect(role === "admin" ? "/auth?mode=admin" : "/auth");
   if (role && user.role !== role) redirect(user.role === "admin" ? "/admin" : "/dashboard");
   return publicUser(user);
 }

@@ -20,7 +20,6 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import DikorChatbot from "./DikorChatbot";
 import { Logo } from "./ui";
 import { useAuth, api } from "@/lib/client";
 import { CART_UPDATED_EVENT, getSavedCartCount } from "@/lib/draft-store";
@@ -76,7 +75,7 @@ export default function Navbar() {
   useEffect(() => {
     if (!open) return;
     const outside = (event: Event) => {
-      if (!header.current?.contains(event.target as Node) || (event.target as Element).closest("[data-chat]"))
+      if (!header.current?.contains(event.target as Node))
         setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
@@ -109,7 +108,6 @@ export default function Navbar() {
   const isAdmin = me?.role === "admin";
   const dark = pathname === "/" && !scrolled && !open;
   const shopShortcut = pathname === "/" && scrolled && !isAdmin;
-  const inlineHelp = shopShortcut || pathname === "/how-to-order" || pathname === "/size-and-photo-guide";
   const links = isAdmin ? ADMIN : [...SHOP, ...(me ? ACCOUNT : loading ? [] : DISCOVER)];
   const mobileLinks = isAdmin
     ? ADMIN
@@ -143,9 +141,7 @@ export default function Navbar() {
         aria-label="Main"
         className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-4 sm:h-16 md:px-8"
       >
-        <div className={shopShortcut ? "max-[379px]:[&_a>span]:hidden" : ""}>
-          <Logo dark={dark} />
-        </div>
+        <Logo dark={dark} />
         <div className="hidden gap-5 lg:flex">
           {links.map(({ href, label }) => (
             <Link
@@ -164,12 +160,11 @@ export default function Navbar() {
           {shopShortcut && (
             <Link
               href="/order"
-              className="inline-flex min-h-11 items-center rounded-lg bg-charcoal px-3 text-xs font-semibold text-cream lg:hidden"
+              className="inline-flex min-h-11 items-center rounded-lg bg-charcoal px-2 text-xs font-semibold text-cream sm:px-3 lg:hidden"
             >
               Order now
             </Link>
           )}
-          <DikorChatbot inline={inlineHelp} />
           {!isAdmin && !pathname.startsWith("/admin") && (
             <Link
               href="/order?view=cart"

@@ -1,9 +1,10 @@
 "use client";
 
+import BaseNote from "@/components/BaseNote";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, FileText, Layers, Ruler, ShieldCheck, Check } from "lucide-react";
+import { ArrowLeft, Camera, FileText, Layers, Ruler, ShieldCheck, Check } from "lucide-react";
 import PhotoPicker from "./PhotoPicker";
 import { productPrice } from "@/lib/catalog";
 import { useAuth, api } from "@/lib/client";
@@ -1232,6 +1233,7 @@ export default function OrderBuilder({
     setError("");
     setCartNotice("");
   };
+  const goBack = () => changeStep(step === 3 && cartItems.length ? 1 : step - 1);
   function proceed(add = false) {
     if (step === 1) {
       changeStep(2);
@@ -1304,7 +1306,28 @@ export default function OrderBuilder({
       </p>
     );
   return (
-    <div className="order-flow mx-auto min-h-[calc(100svh-8rem)] max-w-3xl space-y-4 break-words">
+    <div className="order-flow mx-auto flex min-h-[calc(100dvh-4rem-env(safe-area-inset-top))] max-w-3xl flex-col gap-3 break-words md:min-h-[calc(100dvh-6rem)] md:gap-4">
+      <header className="flex items-center justify-between gap-2">
+        <h1 className={`font-display text-xl sm:text-2xl ${step > 1 ? "max-md:sr-only" : ""}`}>
+          Order yours
+        </h1>
+        {step > 1 && (
+          <button
+            type="button"
+            disabled={busy || isAnyUploading}
+            onClick={goBack}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-lg pr-3 text-sm font-semibold hover:text-rosegold-dark disabled:opacity-50 md:hidden"
+          >
+            <ArrowLeft size={17} aria-hidden /> Back
+          </button>
+        )}
+        <Link
+          href="/size-and-photo-guide?from=order"
+          className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-charcoal-soft underline underline-offset-4 hover:text-charcoal"
+        >
+          Size &amp; photo guide
+        </Link>
+      </header>
       <div className="flex gap-1" aria-hidden>
         {STEP_META.map((it, i) => (
           <span
@@ -1321,7 +1344,7 @@ export default function OrderBuilder({
         {(restoredFromDraft || cartItems.length > 0) && (
           <button
             disabled={busy || isAnyUploading}
-            className="min-h-11 text-xs underline"
+            className="min-h-11 shrink-0 text-xs underline"
             onClick={() => {
               if (window.confirm("Clear this draft and cart?")) void handleResetDraft();
             }}
@@ -1349,7 +1372,7 @@ export default function OrderBuilder({
                     {qty(it.quantity, (d) => handleCartQtyDelta(it.id, d))}
                     <span>{it.unitPrice ? inr(it.unitPrice * it.quantity) : "Quote"}</span>
                     <button
-                      className="min-h-11 text-xs underline"
+                      className="min-h-11 shrink-0 text-xs underline"
                       onClick={() => handleRemoveCartItem(it.id)}
                     >
                       Remove
@@ -1381,6 +1404,7 @@ export default function OrderBuilder({
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{p.title}</span>
                   <span className="text-sm text-rosegold-dark">{productPrice(p)}</span>
+                  <BaseNote src={p.imageUrl} />
                 </span>
                 {p.id === selectedProduct.id && (
                   <Check className="shrink-0 text-rosegold-dark sm:hidden" size={18} />
@@ -1395,8 +1419,10 @@ export default function OrderBuilder({
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-semibold">{selectedProduct.title}</h3>
             {selectedProductCategory !== "Gifting" && (
-              <Link href="/size-and-photo-guide?from=order&step=2#size-guide"
-                className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-rosegold-dark underline">
+              <Link
+                href="/size-and-photo-guide?from=order&step=2#size-guide"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1 text-xs font-semibold text-rosegold-dark underline"
+              >
                 <Ruler size={15} aria-hidden /> Compare sizes
               </Link>
             )}
@@ -1475,15 +1501,6 @@ export default function OrderBuilder({
           <>
             <p className="text-sm">Sign in to upload photos and pay online, or order as a guest.</p>
             {authPanel}
-            <GhostButton
-              className="w-full"
-              onClick={() => {
-                setWhatsappGuestMode(true);
-                changeStep(4);
-              }}
-            >
-              Continue with WhatsApp
-            </GhostButton>
           </>
         ))}
       {step === 4 && (
@@ -1634,18 +1651,30 @@ export default function OrderBuilder({
           {error}
         </p>
       )}
-      <div className="order-actions sticky bottom-0 z-20 flex items-center gap-2 border-t border-charcoal/15 bg-cream pt-3">
+      <div className="order-actions sticky bottom-0 z-20 mt-auto flex items-center gap-2 border-t border-charcoal/15 bg-cream pt-3">
         {step > 1 && (
-          <GhostButton
-            disabled={busy || isAnyUploading}
-            onClick={() => changeStep(step === 3 && cartItems.length ? 1 : step - 1)}
-          >
+          <GhostButton disabled={busy || isAnyUploading} className="max-md:!hidden" onClick={goBack}>
             Back
           </GhostButton>
         )}
         {step === 2 && (
-          <GhostButton disabled={catalogLoading || !!catalogError} onClick={() => proceed(true)}>
+          <GhostButton
+            className="max-md:flex-1"
+            disabled={busy || isAnyUploading || catalogLoading || !!catalogError}
+            onClick={() => proceed(true)}
+          >
             Add to cart
+          </GhostButton>
+        )}
+        {step === 3 && !me && !loading && (
+          <GhostButton
+            className="flex-1"
+            onClick={() => {
+              setWhatsappGuestMode(true);
+              changeStep(4);
+            }}
+          >
+            Continue with WhatsApp
           </GhostButton>
         )}
         {step === 5 ? (

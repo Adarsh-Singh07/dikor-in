@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { SectionHeading } from "@/components/ui";
 import { BreadcrumbJsonLd } from "@/components/JsonLd";
-import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS } from "@/lib/catalog";
+import { DELIVERY_WINDOW_TEXT, DISPATCH_DAYS, DISPLAY_BASE_POLICY } from "@/lib/catalog";
 
 export const metadata: Metadata = {
   title: "Terms & Conditions",
@@ -34,6 +34,7 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
     title: "2. Custom Made-to-Order Products & Pricing",
     body: [
       "Pet miniature prices depend on the size you select. Your total includes a personalised name and insured delivery across India.",
+      DISPLAY_BASE_POLICY,
       "We confirm custom gift quotes on WhatsApp before payment.",
       "Handcrafted Variation: Each miniature is sculpted and painted by hand from your photographs. Minor organic brush and sculpted likeness variations are natural qualities of bespoke studio work.",
     ],

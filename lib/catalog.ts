@@ -124,10 +124,17 @@ export function productPrice(p: { sizes?: { price?: number | null }[]; basePrice
   return min > 0 ? `From ${inr(min)}` : "WhatsApp quote";
 }
 
+export const DISPLAY_BASE_POLICY =
+  "Display bases shown in photos are for presentation only. DIKOR does not include them with miniatures or sell them separately.";
+
 export const FAQS: Faq[] = [
   {
     q: "What does a miniature cost?",
     a: "Choose a pet and size in Order Yours to see the current price. For custom gifts, ask us on WhatsApp.",
+  },
+  {
+    q: "Is the display base included?",
+    a: DISPLAY_BASE_POLICY,
   },
   {
     q: "Which photos should I send?",

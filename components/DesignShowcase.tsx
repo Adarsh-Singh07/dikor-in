@@ -1,5 +1,6 @@
 "use client";
 
+import BaseNote from "@/components/BaseNote";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -65,6 +66,7 @@ export default function DesignShowcase({
               className="h-[320px] w-full bg-[#F3ECE1] object-contain md:h-[420px]"
             />
           </div>
+          <BaseNote src={selected.src} />
           <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
             {SHOWCASE_IMAGES.map((img) => (
               <button

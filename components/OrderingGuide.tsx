@@ -13,7 +13,7 @@ export default function OrderingGuide({ params, full = false }: { params: GuideP
   const action = (
     <Link
       href={resume ? "/order?resume=1" : "/order"}
-      className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-charcoal px-4 text-sm font-semibold text-cream hover:bg-black"
+      className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-charcoal px-3 text-xs font-semibold sm:px-4 sm:text-sm text-cream hover:bg-black"
     >
       {resume && <ArrowLeft size={16} aria-hidden />}
       {resume ? "Return to order" : "Order yours"}
@@ -26,7 +26,7 @@ export default function OrderingGuide({ params, full = false }: { params: GuideP
     ...(full ? [{ id: "delivery-guide", label: "Delivery", icon: Truck }] : []),
   ];
   return (
-    <div className="mx-auto max-w-4xl px-4 pb-20 pt-[calc(5rem+env(safe-area-inset-top))] sm:px-6 md:pt-24">
+    <div className="mx-auto flex max-w-4xl flex-col px-4 min-[960px]:pb-20 pt-[calc(5rem+env(safe-area-inset-top))] sm:px-6 md:pt-24">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-display text-[1.75rem] leading-tight sm:text-4xl">
           {full ? "How to order" : "Size & photo guide"}
@@ -35,13 +35,13 @@ export default function OrderingGuide({ params, full = false }: { params: GuideP
       </div>
       <nav
         aria-label="Guide sections"
-        className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 my-3 flex items-center justify-between gap-1 border-y border-charcoal/15 bg-cream py-1 sm:top-[calc(4rem+env(safe-area-inset-top))]"
+        className="help-dock sticky z-20 flex items-center justify-between gap-1 border-y border-charcoal/15 bg-cream min-[960px]:top-[calc(4rem+env(safe-area-inset-top))] min-[960px]:my-3 min-[960px]:py-1"
       >
         {links.map(({ id, label, icon: Icon }) => (
           <a
             href={`#${id}`}
             key={id}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg text-xs font-semibold hover:bg-cream-dark sm:gap-2 sm:text-sm"
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg text-xs font-semibold hover:bg-cream-dark max-sm:flex-col max-sm:gap-0.5 sm:gap-2 sm:text-sm"
           >
             <Icon aria-hidden size={15} className="text-rosegold-dark" /> {label}
           </a>

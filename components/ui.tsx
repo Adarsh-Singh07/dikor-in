@@ -9,7 +9,7 @@ import { STATUS_LABELS, type OrderStatus } from "@/lib/types";
  */
 export function Logo({ compact = false, dark = false }: { compact?: boolean; dark?: boolean }) {
   return (
-    <Link href="/" className="inline-flex min-h-[44px] items-center gap-2 group sm:gap-3">
+    <Link href="/" aria-label="DIKOR home" className="inline-flex min-h-11 items-center gap-2 sm:gap-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/brand/dikor-mark.png"
@@ -22,21 +22,12 @@ export function Logo({ compact = false, dark = false }: { compact?: boolean; dar
         draggable={false}
       />
       {!compact && (
-        <span className="leading-tight">
-          <span
-            className={`block font-grotesk text-lg font-extrabold tracking-[0.08em] sm:text-2xl ${
-              dark ? "text-cream" : "text-charcoal"
-            }`}
-          >
-            DIKOR
-          </span>
-          <span
-            className={`block text-[10px] font-semibold uppercase tracking-[0.22em] ${
-              dark ? "text-gold-light/85" : "text-charcoal-muted"
-            }`}
-          >
-            dikor.in
-          </span>
+        <span
+          className={`font-grotesk text-lg font-extrabold leading-none tracking-[0.08em] sm:text-2xl ${
+            dark ? "text-cream" : "text-charcoal"
+          }`}
+        >
+          DIKOR
         </span>
       )}
     </Link>
@@ -94,13 +85,9 @@ export function SectionHeading({
   return (
     <div className={`mb-10 max-w-2xl ${a}`}>
       {eyebrow && (
-        <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.24em] text-gold-dark">
-          {eyebrow}
-        </p>
+        <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.24em] text-gold-dark">{eyebrow}</p>
       )}
-      <Tag className="font-display text-3xl leading-tight text-charcoal sm:text-4xl md:text-5xl">
-        {title}
-      </Tag>
+      <Tag className="font-display text-3xl leading-tight text-charcoal sm:text-4xl md:text-5xl">{title}</Tag>
       {sub && <p className="mt-3 text-sm leading-relaxed text-charcoal-soft sm:text-base">{sub}</p>}
       <div className={`mt-5 h-px w-20 bg-gold ${align === "center" ? "mx-auto" : ""}`} />
     </div>
@@ -140,15 +127,7 @@ export function StudioBadge() {
 }
 export const DemoBadge = StudioBadge;
 
-export function Field({
-  label,
-  children,
-  hint,
-}: {
-  label: string;
-  children: ReactNode;
-  hint?: string;
-}) {
+export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.18em] text-charcoal-soft">

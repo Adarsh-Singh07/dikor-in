@@ -1,5 +1,6 @@
 "use client";
 
+import BaseNote from "@/components/BaseNote";
 import { useAuth } from "@/lib/client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -15,7 +16,6 @@ interface Piece {
   note: string;
   image: string;
   scale: string;
-  baseCaption?: boolean;
   quoteMessage?: string;
 }
 
@@ -26,7 +26,6 @@ const PIECES: Piece[] = [
     note: "Hand-painted with a personalised name",
     image: "/images/hero-dog.webp",
     scale: "5-inch & 6-inch",
-    baseCaption: true,
   },
   {
     category: "Dogs",
@@ -41,7 +40,6 @@ const PIECES: Piece[] = [
     note: "Approved on WhatsApp before shipping",
     image: "/images/pets-group.webp",
     scale: "5-inch & 6-inch",
-    baseCaption: true,
   },
   {
     category: "Cats",
@@ -49,7 +47,6 @@ const PIECES: Piece[] = [
     note: "Hand-painted coat markings",
     image: "/images/cat-figurine-card.jpg",
     scale: "5-inch & 6-inch",
-    baseCaption: true,
   },
   {
     category: "Cats",
@@ -111,28 +108,32 @@ export default function GalleryPage() {
   const shownHighlights = filter === "All" ? PIECES : PIECES.filter((p) => p.category === filter);
 
   return (
-    <div className="mx-auto max-w-7xl px-5 pb-28 pt-28 md:px-8 md:pt-32">
-      <div className="mb-10 max-w-2xl">
+    <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 pt-20 md:px-8 md:pt-28 min-[960px]:pb-24">
+      <div className="mb-5 max-w-2xl sm:mb-9">
         <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rosegold-dark">
           Studio Gallery · DIKOR
         </p>
         <h1 className="mt-2 font-display text-3xl leading-tight text-charcoal sm:text-4xl md:text-5xl">
-          Finished pieces from Jalandhar.
+          From our studio
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[#57534E] sm:text-base">
-          PLA 3D printed and hand-painted dog and cat miniatures, and custom gifting keepsakes.
+          Explore pet miniatures and custom gifts, 3D printed in PLA and hand-painted in Jalandhar.
         </p>
         <div className="mt-5 h-px w-20 bg-gold" />
       </div>
 
-      <div className="mb-10 flex flex-wrap gap-3">
+      <div role="group" aria-label="Filter gallery" className="help-dock z-20 grid grid-cols-4 gap-1 bg-cream max-[959px]:sticky max-[959px]:border-t max-[959px]:border-charcoal/15 sm:gap-3 min-[960px]:mb-10 min-[960px]:flex">
         {FILTERS.map((c) => (
           <button
             key={c}
             type="button"
-            onClick={() => setFilter(c)}
+            onClick={() => {
+              setFilter(c);
+              // A shorter result list can leave the viewport on the footer.
+              requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" }));
+            }}
             aria-pressed={filter === c}
-            className={`min-h-[44px] cursor-pointer rounded-sm border px-6 py-2 text-xs font-bold uppercase tracking-[0.16em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 ${
+            className={`min-h-[44px] cursor-pointer rounded-lg border px-1 py-2 text-xs font-semibold sm:px-6 sm:text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 ${
               filter === c
                 ? "border-charcoal bg-charcoal text-cream"
                 : "border-charcoal/20 bg-white text-charcoal-soft hover:border-charcoal"
@@ -149,15 +150,15 @@ export default function GalleryPage() {
         </p>
       )}
 
-      {/* Live Studio Catalog from /api/products */}
+      {/* Available to order from /api/products */}
       {(loadingLive || filteredLive.length > 0) && (
         <section className="mb-14">
           <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display text-2xl text-charcoal md:text-3xl">
-              Live Studio Catalog
+              Available to order
             </h2>
             <p className="text-xs text-[#57534E]">
-              {loadingLive ? "Loading current pieces..." : `${filteredLive.length} active item(s)`}
+              {loadingLive ? "Loading current pieces..." : `${filteredLive.length} ${filteredLive.length === 1 ? "piece" : "pieces"}`}
             </p>
           </div>
 
@@ -172,7 +173,7 @@ export default function GalleryPage() {
               ))}
             </div>
           ) : (
-            <div className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-x-6 gap-y-6 sm:gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
               {filteredLive.map((p) => {
                 const cat = normalizeCategory(p.category);
                 const pricedSizes = (p.sizes || []).filter(
@@ -188,7 +189,7 @@ export default function GalleryPage() {
                 return (
                   <article key={p.id} className="flex flex-col justify-between border-t border-charcoal/15 pt-5">
                     <div>
-                      <div className="overflow-hidden rounded-sm border border-charcoal/10 bg-[#F3ECE1] p-3 sm:p-4">
+                      <div className="overflow-hidden rounded-xl border border-charcoal/10 bg-[#F3ECE1] p-3 sm:p-4">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={p.imageUrl || "/images/decor.webp"}
@@ -199,6 +200,7 @@ export default function GalleryPage() {
                           loading="lazy"
                         />
                       </div>
+                      <BaseNote src={p.imageUrl} />
                       <div className="mt-3 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.18em]">
                         <span className="text-gold-dark">{p.category}</span>
                         <span className="text-[#57534E]">{priceSummary}</span>
@@ -236,13 +238,13 @@ export default function GalleryPage() {
         </section>
       )}
 
-      {/* Static Studio Craft Highlights */}
+      {/* Static Studio highlights */}
       <section>
         <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-2xl text-charcoal md:text-3xl">
-            Studio Craft Highlights
+            Studio highlights
           </h2>
-          <p className="text-xs text-[#57534E]">{shownHighlights.length} showcase piece(s)</p>
+          <p className="text-xs text-[#57534E]">{shownHighlights.length} {shownHighlights.length === 1 ? "piece" : "pieces"}</p>
         </div>
 
         {shownHighlights.length === 0 ? (
@@ -257,10 +259,10 @@ export default function GalleryPage() {
             </button>
           </div>
         ) : (
-          <div className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-x-6 gap-y-6 sm:gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
             {shownHighlights.map((p, i) => (
               <div key={`${p.title}-${i}`} className="border-t border-charcoal/15 pt-5">
-                <div className="overflow-hidden rounded-sm border border-charcoal/10 bg-[#F3ECE1] p-3 sm:p-4">
+                <div className="overflow-hidden rounded-xl border border-charcoal/10 bg-[#F3ECE1] p-3 sm:p-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={p.image}
@@ -271,6 +273,7 @@ export default function GalleryPage() {
                     loading="lazy"
                   />
                 </div>
+                <BaseNote src={p.image} />
                 <div className="mt-3 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.18em]">
                   <span className="text-gold-dark">{p.category}</span>
                   <span className="text-[#57534E]">{p.scale}</span>

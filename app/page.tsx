@@ -1,9 +1,10 @@
 "use client";
 
+import BaseNote from "@/components/BaseNote";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowDown, Video } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Video } from "lucide-react";
 import { useAuth } from "@/lib/client";
 import { JsonLd } from "@/components/JsonLd";
 import { scrollToId } from "@/components/LenisProvider";
@@ -35,6 +36,7 @@ function Hero() {
           className="hero-float relative -mt-[min(5vw,3svh)] h-[min(53vw,30svh,310px)] w-auto select-none object-contain drop-shadow-xl"
           draggable={false}
         />
+        <BaseNote src="/images/dikor-dog-cutout.webp" dark />
       </div>
       <h1 className="max-w-[26ch] text-balance text-base font-medium leading-snug sm:max-w-none sm:text-lg">
         Hand-painted pet miniatures from your photos
@@ -97,6 +99,7 @@ function CategoryRows({ products }: { products: DBProduct[] | null }) {
             <div className="min-w-0 break-words sm:pt-4">
               <h3 className="font-display text-lg leading-tight sm:text-2xl">{item.title}</h3>
               <p className="mt-1 text-sm font-medium text-rosegold-dark">{item.price}</p>
+              <BaseNote src={item.image} />
               <span className="mt-1 inline-block text-xs font-semibold group-hover:underline">
                 Order now →
               </span>
@@ -104,6 +107,22 @@ function CategoryRows({ products }: { products: DBProduct[] | null }) {
           </Link>
         ))}
       </div>
+      <Link
+        href="/gallery"
+        className="group mt-4 flex items-center justify-between gap-2 overflow-hidden rounded-xl bg-charcoal text-cream focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2"
+      >
+        <div className="py-4 pl-4 sm:pl-7">
+          <h2 className="font-display text-xl leading-tight sm:text-3xl">Made in our studio</h2>
+          <span className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-gold-light sm:text-sm">
+            Explore the gallery <ArrowUpRight size={16} aria-hidden />
+          </span>
+        </div>
+        <div className="relative w-[35%] shrink-0 self-stretch sm:w-2/5">
+          <Image src="/images/process-painting.webp" fill sizes="(max-width: 900px) 35vw, 400px"
+            className="object-cover motion-safe:transition-transform motion-safe:group-hover:scale-105" alt="" />
+          <div className="absolute inset-0 bg-gradient-to-r from-charcoal via-transparent to-transparent" />
+        </div>
+      </Link>
     </section>
   );
 }
@@ -111,7 +130,7 @@ function CategoryRows({ products }: { products: DBProduct[] | null }) {
 function CraftLine() {
   return (
     <section className="border-y border-charcoal/10">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-4">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-4 max-sm:pr-[4.25rem]">
         <div>
           <h2 className="flex items-center gap-2 font-display text-xl sm:text-2xl">
             <Video aria-hidden size={18} className="text-rosegold-dark" /> Your first look

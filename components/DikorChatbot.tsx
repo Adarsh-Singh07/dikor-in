@@ -136,12 +136,14 @@ function MarkdownMessage({ content, onNavigate }: { content: string; onNavigate:
   );
 }
 
-export default function DikorChatbot({ inline }: { inline: boolean }) {
+export default function DikorChatbot() {
   const pathname = usePathname();
   const { me } = useAuth();
   const isAdmin = me?.role === "admin";
 
   const [open, setOpen] = useState(false);
+  const [atTop, setAtTop] = useState(true);
+  const showLabel = pathname === "/" && atTop;
   const [chatMode, setChatMode] = useState<"customer" | "admin">("customer");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -163,7 +165,66 @@ export default function DikorChatbot({ inline }: { inline: boolean }) {
 
   useEffect(() => {
     setOpen(false);
+    if (pathname !== "/") return;
+    const update = () => setAtTop(window.scrollY <= 4);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
   }, [pathname]);
+
+  // Checkout reserves a slot in its action row. On other pages, keep the
+  // bottom corner clear of controls when a form or link scrolls underneath it.
+  useEffect(() => {
+    const button = launcherRef.current;
+    if (!button || showLabel || open) return;
+    let frame = 0;
+    let offset = 0;
+    const position = () => {
+      frame = 0;
+      const rect = button.getBoundingClientRect();
+      const bottom = rect.bottom + offset;
+      // Keep the launcher in its reserved space even as fields pass behind the sticky row.
+      const dock = document.querySelector(".order-actions, .help-dock")?.getBoundingClientRect();
+      if (dock && dock.top <= bottom - rect.height && dock.bottom >= bottom) {
+        offset = 0;
+        button.style.removeProperty("--lift");
+        return;
+      }
+      let edge = bottom;
+      const avoid = document.querySelectorAll<HTMLElement>(
+        "main :is(a[href], button, input, textarea, select, summary, [role=button]), footer a[href]"
+      );
+      const bounds = Array.from(avoid, (el) => el.getBoundingClientRect()).filter(
+        (box) => box.width && box.right > rect.left - 6 && box.left < rect.right + 6 &&
+          box.top < bottom + 6 && box.bottom > bottom - 240
+      ).sort((a, b) => b.bottom - a.bottom);
+      for (const box of bounds) {
+        if (box.bottom <= edge - rect.height - 6) break;
+        if (box.top >= edge + 6) continue;
+        const next = box.top - 8;
+        if (next < Math.max(120, bottom - 190)) break;
+        edge = next;
+      }
+      offset = bottom - edge;
+      button.style.setProperty("--lift", offset + "px");
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(position);
+    };
+    const observer = new ResizeObserver(schedule);
+    const main = document.querySelector("main");
+    if (main) observer.observe(main);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      button.style.removeProperty("--lift");
+    };
+  }, [open, pathname, showLabel]);
 
   useEffect(() => {
     if (!open) {
@@ -264,7 +325,6 @@ export default function DikorChatbot({ inline }: { inline: boolean }) {
       setBusy(false);
     }
   };
-  if (pathname === "/order" || pathname.startsWith("/dashboard/orders/")) return null;
   return (
     <div data-chat className="text-charcoal print:hidden">
       {open ? (
@@ -468,10 +528,8 @@ export default function DikorChatbot({ inline }: { inline: boolean }) {
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Studio Help, open DIKOR Studio Assistant"
-          className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full text-xs font-semibold uppercase tracking-widest focus-visible:ring-2 focus-visible:ring-gold ${
-            inline
-              ? "hover:bg-gold/10"
-              : "fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 z-40 border border-gold/60 bg-charcoal p-2 text-gold-light shadow-card hover:bg-black md:right-6 md:px-4 md:py-3"
+          className={`studio-launcher fixed z-40 inline-flex items-center justify-center gap-2 rounded-full border border-gold/60 bg-charcoal text-gold-light shadow-card hover:bg-black focus-visible:ring-2 focus-visible:ring-gold ${
+            showLabel ? "h-12 px-4 text-xs font-semibold uppercase tracking-widest" : "h-11 w-11"
           }`}
         >
           <svg
@@ -486,7 +544,7 @@ export default function DikorChatbot({ inline }: { inline: boolean }) {
           >
             <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
           </svg>
-          {!inline && <span className="hidden md:inline">Studio Help</span>}
+          {showLabel && <span className="text-cream">Studio Help</span>}
         </button>
       )}
     </div>

@@ -105,7 +105,7 @@ select:not(:disabled),
 .store-hero {
   min-height: 100vh;
   min-height: 100dvh;
-  padding-block: calc(4.5rem + env(safe-area-inset-top)) calc(1.5rem + env(safe-area-inset-bottom));
+  padding-block: calc(4.5rem + env(safe-area-inset-top)) calc(4.5rem + env(safe-area-inset-bottom));
 }
 
 @media (max-height: 500px) and (orientation: landscape) {
@@ -114,11 +114,35 @@ select:not(:disabled),
     grid-template-columns: 1fr 1fr;
     justify-items: center;
     gap: .25rem;
-    padding-block: 4rem 1rem;
+    padding-block: 4rem 4.25rem;
   }
   .store-hero > p { grid-column: span 2; }
   .store-hero > div { grid-row: span 3; }
   .store-hero h1 { font-size: .875rem; }
+}
+
+
+:root {
+  --help-right: max(1rem, env(safe-area-inset-right));
+  --help-bottom: max(.75rem, env(safe-area-inset-bottom));
+}
+.studio-launcher {
+  right: var(--help-right);
+  bottom: calc(var(--help-bottom) + var(--lift, 0px));
+}
+@media (min-width: 900px) {
+  :root { --help-right: 1.5rem; --help-bottom: 1.5rem; }
+}
+@media (max-width: 919px) {
+  .order-actions { padding-right: calc(2.25rem + var(--help-right)); }
+}
+@media (max-height: 635px) and (orientation: portrait) {
+  .store-hero { gap: .5rem; padding-top: 3.75rem; }
+  .store-hero .hero-float { height: min(46vw, 27svh); }
+}
+@media (max-height: 350px) and (orientation: landscape) {
+  .store-hero { padding-top: 3.75rem; gap: 0; }
+  .store-hero > p { display: none; }
 }
 
 .studio-chat {
@@ -132,6 +156,31 @@ select:not(:disabled),
   }
 }
 
+body:has(.order-actions) .studio-chat {
+  height: min(22rem, 55dvh, calc(100dvh - 9.5rem), calc(var(--visible, 100dvh) - 5rem - env(safe-area-inset-bottom)));
+  bottom: max(5rem, calc(var(--keyboard, 0px) + var(--help-bottom)));
+}
+
 .guide-section {
   scroll-margin-top: calc(8rem + env(safe-area-inset-top));
 }
+
+@media (max-width: 959px) {
+  .guide-section { scroll-margin-top: calc(4.75rem + env(safe-area-inset-top)); }
+  .help-dock {
+    order: 1;
+    bottom: 0;
+    margin-top: 1.5rem;
+    padding: .75rem calc(2.25rem + var(--help-right)) var(--help-bottom) 0;
+  }
+}
+
+.auth-shell {
+  padding-block: calc(4.75rem + env(safe-area-inset-top)) calc(4.5rem + env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+.auth-shell input {
+  font-size: 1rem;
+  scroll-margin-block: 5rem;
+}
+.auth-shell :is(input, button[type=submit]) { border-radius: .5rem; }

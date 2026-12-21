@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowLeft, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GoldButton, Field, inputCls } from "@/components/ui";
 import { api, useAuth } from "@/lib/client";
@@ -51,7 +52,16 @@ function AuthContent() {
   const initialError = searchParams.get("error") || "";
   const staySignedInView = searchParams.get("stay") === "1";
 
-  const [viewMode, setViewMode] = useState<ViewMode>("customer");
+  const initialMode =
+    searchParams.get("mode") === "admin" || nextUrl === "/admin" || nextUrl.startsWith("/admin/")
+      ? "admin"
+      : "customer";
+  const [viewMode, setViewMode] = useState<ViewMode>(initialMode);
+  const [showPassword, setShowPassword] = useState(false);
+  const [studioEmail, setStudioEmail] = useState("");
+  useEffect(() => {
+    setViewMode(initialMode);
+  }, [initialMode]);
   const [otpStep, setOtpStep] = useState<OtpStep>("email");
   const [email, setEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
@@ -181,7 +191,7 @@ function AuthContent() {
       const data = await api<{ user: { role: "customer" | "admin" } }>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({
-          email: email.trim().toLowerCase(),
+          email: studioEmail.trim().toLowerCase(),
           password: adminPassword,
         }),
       });
@@ -205,9 +215,7 @@ function AuthContent() {
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#9E7B34]">
             Active DIKOR Session
           </p>
-          <h1 className="font-display text-3xl text-[#1C1917]">
-            Signed in as {me.name || me.email}
-          </h1>
+          <h1 className="font-display text-3xl text-[#1C1917]">Signed in as {me.name || me.email}</h1>
           <p className="text-sm text-[#57534E]">
             {me.email} · {me.role === "admin" ? "Studio Admin" : "Customer Account"}
           </p>
@@ -248,9 +256,87 @@ function AuthContent() {
     );
   }
 
+  if (viewMode === "admin") {
+    return (
+      <div className="auth-shell flex min-h-[100dvh] items-center justify-center px-4">
+        <div className="w-full max-w-[25rem] rounded-2xl border border-charcoal/10 bg-white p-5 shadow-card sm:p-8">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-gold-dark">
+            <LockKeyhole size={15} aria-hidden /> DIKOR Studio
+          </div>
+          <h1 className="mt-2 font-display text-3xl">Admin sign in</h1>
+          <form onSubmit={submitAdminLogin} className="mt-5 space-y-4" aria-busy={busy}>
+            <Field label="Studio email">
+              <input
+                type="email"
+                name="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                className={inputCls}
+                value={studioEmail}
+                onChange={(e) => setStudioEmail(e.target.value)}
+                required
+              />
+            </Field>
+            <div>
+              <label
+                htmlFor="studio-password"
+                className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.18em] text-charcoal-soft"
+              >
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="studio-password"
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  autoComplete="current-password"
+                  className={`${inputCls} !pr-12`}
+                  value={adminPassword}
+                  onChange={(e) => setAdminPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((shown) => !shown)}
+                  className="absolute inset-y-0 right-0 grid w-11 place-items-center text-charcoal-soft hover:text-charcoal"
+                >
+                  {showPassword ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+                </button>
+              </div>
+            </div>
+            {error && (
+              <p role="alert" className="break-words rounded-lg bg-blush px-3 py-2 text-sm text-[#7D2B33]">
+                {error}
+              </p>
+            )}
+            <GoldButton type="submit" disabled={busy} className="w-full">
+              {busy ? "Signing in…" : "Sign in to studio"}
+            </GoldButton>
+          </form>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setAdminPassword("");
+              setShowPassword(false);
+              setViewMode("customer");
+              setError("");
+              setNotice("");
+            }}
+            className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-charcoal-soft hover:underline"
+          >
+            <ArrowLeft size={15} aria-hidden /> Customer sign in
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto flex min-h-screen max-w-7xl items-center justify-center bg-[#FAF7F2] px-4 pb-16 pt-28 sm:px-6 md:px-8">
-      <div className="grid w-full max-w-4xl overflow-hidden border border-[#1C1917]/15 bg-white md:grid-cols-2">
+    <div className="auth-shell mx-auto flex min-h-[100dvh] max-w-7xl items-center justify-center px-4 sm:px-6 md:px-8">
+      <div className="grid w-full max-w-md overflow-hidden rounded-2xl border md:max-w-4xl border-[#1C1917]/15 bg-white md:grid-cols-2">
         {/* Studio side */}
         <div className="hidden flex-col justify-between bg-[#2A2320] p-8 text-[#FAF5EC] md:flex lg:p-10">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -275,7 +361,7 @@ function AuthContent() {
                 width={1920}
                 height={1280}
                 loading="eager"
-                className="aspect-[4/3] w-full object-contain"
+                className="max-h-52 w-full object-contain"
                 draggable={false}
               />
             </div>
@@ -287,221 +373,155 @@ function AuthContent() {
         </div>
 
         {/* Form panel */}
-        <div className="flex min-h-[540px] flex-col justify-between p-6 sm:p-8 md:p-10">
-          <div>
-            <div className="mb-4 flex items-center gap-3 md:hidden">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/dikor-mark.png"
-                alt="DIKOR"
-                width={40}
-                height={40}
-                className="h-10 w-10 shrink-0 rounded-md object-cover ring-1 ring-[#1C1917]/15"
-                draggable={false}
-              />
-              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#57534E]">
-                DIKOR · A Brand of Qanimo
-              </span>
-            </div>
+        <div className="flex min-w-0 flex-col justify-center p-5 sm:p-7 md:p-8">
+          <h1 className="font-display text-3xl text-charcoal sm:text-4xl">Sign in</h1>
+          <div className="mt-5">
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={googleBusy || busy}
+                className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-3 rounded-sm border border-[#1C1917]/20 bg-white px-2 py-3 text-sm font-semibold text-[#1C1917] transition-colors hover:border-[#1C1917] hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <GoogleGlyph />
+                <span>{googleBusy ? "Connecting to Google..." : "Continue with Google"}</span>
+              </button>
 
-            <h1 className="font-display text-3xl text-[#1C1917] sm:text-4xl">
-              {viewMode === "admin" ? "Studio Admin Login" : "Sign in"}
-            </h1>
+              <div className="flex items-center gap-3">
+                <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
+                <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#57534E]">or</span>
+                <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
+              </div>
 
-            <div className="mt-6 min-h-[300px]">
-              {viewMode === "customer" ? (
-                <div className="space-y-5">
-                  <button
-                    type="button"
-                    onClick={handleGoogleSignIn}
-                    disabled={googleBusy || busy}
-                    className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-3 rounded-sm border border-[#1C1917]/20 bg-white px-5 py-3 text-sm font-semibold text-[#1C1917] transition-colors hover:border-[#1C1917] hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <GoogleGlyph />
-                    <span>{googleBusy ? "Connecting to Google..." : "Continue with Google"}</span>
-                  </button>
-
-                  <div className="flex items-center gap-3">
-                    <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
-                    <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#57534E]">or</span>
-                    <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
-                  </div>
-
-                  {otpStep === "email" ? (
-                    <form onSubmit={requestOtp} className="space-y-4">
-                      <Field label="Email Address">
-                        <input
-                          type="email"
-                          autoComplete="email"
-                          className={`${inputCls} min-h-[44px]`}
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="you@example.com"
-                          required
-                        />
-                      </Field>
-
-                      {notice && (
-                        <p className="rounded-sm border border-[#9E7B34]/40 bg-[#FAF7F2] px-4 py-3 text-sm text-[#1C1917]">
-                          {notice}
-                        </p>
-                      )}
-
-                      {error && (
-                        <p role="alert" className="rounded-sm border border-[#934F5B]/40 bg-[#F4EFEA] px-4 py-3 text-sm font-medium text-[#1C1917]">
-                          {error}
-                        </p>
-                      )}
-
-                      <GoldButton type="submit" disabled={busy || googleBusy} className="w-full cursor-pointer">
-                        {busy ? "Sending Code..." : "Send Verification Code"}
-                      </GoldButton>
-                    </form>
-                  ) : (
-                    <form onSubmit={verifyOtp} className="space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-[#1C1917]/10 bg-[#FAF7F2] px-4 py-2 text-xs text-[#1C1917]">
-                        <span>
-                          Code sent to <strong>{email}</strong>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOtpStep("email");
-                            setOtpCode("");
-                            setError("");
-                            setNotice("");
-                          }}
-                          className="min-h-[44px] cursor-pointer px-2 font-semibold text-[#7C6510] underline underline-offset-4 hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
-                        >
-                          Change email
-                        </button>
-                      </div>
-
-                      <Field label="6-Digit Verification Code">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]{6}"
-                          maxLength={6}
-                          autoComplete="one-time-code"
-                          className={`${inputCls} min-h-[48px] text-center font-grotesk text-lg font-semibold tabular-nums tracking-[0.35em]`}
-                          value={otpCode}
-                          onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                          placeholder="000000"
-                          required
-                        />
-                      </Field>
-
-                      {notice && (
-                        <p className="rounded-sm border border-[#9E7B34]/40 bg-[#FAF7F2] px-4 py-3 text-sm text-[#1C1917]">
-                          {notice}
-                        </p>
-                      )}
-
-                      {error && (
-                        <p role="alert" className="rounded-sm border border-[#934F5B]/40 bg-[#F4EFEA] px-4 py-3 text-sm font-medium text-[#1C1917]">
-                          {error}
-                        </p>
-                      )}
-
-                      <GoldButton type="submit" disabled={busy} className="w-full cursor-pointer">
-                        {busy ? "Verifying..." : "Verify & Continue"}
-                      </GoldButton>
-
-                      <button
-                        type="button"
-                        onClick={() => requestOtp()}
-                        disabled={busy || cooldown > 0}
-                        className="min-h-[44px] w-full cursor-pointer rounded-sm border border-[#1C1917]/15 bg-white px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#1C1917] transition-colors hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510] disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend verification code"}
-                      </button>
-                    </form>
-                  )}
-
-                  <div className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-[#57534E]">
-                    <span>By continuing, you agree to our</span>
-                    <Link
-                      href="/terms-and-conditions"
-                      className="inline-flex min-h-[44px] cursor-pointer items-center font-medium text-[#1C1917] underline underline-offset-4 hover:text-[#934F5B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
-                    >
-                      Terms
-                    </Link>
-                    <span>&amp;</span>
-                    <Link
-                      href="/privacy-policy"
-                      className="inline-flex min-h-[44px] cursor-pointer items-center font-medium text-[#1C1917] underline underline-offset-4 hover:text-[#934F5B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
-                    >
-                      Privacy Policy
-                    </Link>
-                  </div>
-                </div>
-              ) : (
-                <form onSubmit={submitAdminLogin} className="space-y-4">
-                  <Field label="Studio Email">
+              {otpStep === "email" ? (
+                <form onSubmit={requestOtp} className="space-y-4">
+                  <Field label="Email Address">
                     <input
                       type="email"
                       autoComplete="email"
                       className={`${inputCls} min-h-[44px]`}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="admin@dikor.in"
+                      placeholder="you@example.com"
                       required
                     />
                   </Field>
 
-                  <Field label="Password">
-                    <input
-                      type="password"
-                      autoComplete="current-password"
-                      className={`${inputCls} min-h-[44px]`}
-                      value={adminPassword}
-                      onChange={(e) => setAdminPassword(e.target.value)}
-                      placeholder="Enter studio password"
-                      required
-                    />
-                  </Field>
+                  {notice && (
+                    <p className="rounded-sm border border-[#9E7B34]/40 bg-[#FAF7F2] px-4 py-3 text-sm text-[#1C1917]">
+                      {notice}
+                    </p>
+                  )}
 
                   {error && (
-                    <p role="alert" className="rounded-sm border border-[#934F5B]/40 bg-[#F4EFEA] px-4 py-3 text-sm font-medium text-[#1C1917]">
+                    <p
+                      role="alert"
+                      className="rounded-sm border border-[#934F5B]/40 bg-[#F4EFEA] px-4 py-3 text-sm font-medium text-[#1C1917]"
+                    >
+                      {error}
+                    </p>
+                  )}
+
+                  <GoldButton type="submit" disabled={busy || googleBusy} className="w-full cursor-pointer">
+                    {busy ? "Sending Code..." : "Send email code"}
+                  </GoldButton>
+                </form>
+              ) : (
+                <form onSubmit={verifyOtp} className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-[#1C1917]/10 bg-[#FAF7F2] px-4 py-2 text-xs text-[#1C1917]">
+                    <span>
+                      Code sent to <strong>{email}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtpStep("email");
+                        setOtpCode("");
+                        setError("");
+                        setNotice("");
+                      }}
+                      className="min-h-[44px] cursor-pointer px-2 font-semibold text-[#7C6510] underline underline-offset-4 hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
+                    >
+                      Change email
+                    </button>
+                  </div>
+
+                  <Field label="6-Digit Verification Code">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      autoComplete="one-time-code"
+                      className={`${inputCls} min-h-[48px] text-center font-grotesk text-lg font-semibold tabular-nums tracking-[0.35em]`}
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="000000"
+                      required
+                    />
+                  </Field>
+
+                  {notice && (
+                    <p className="rounded-sm border border-[#9E7B34]/40 bg-[#FAF7F2] px-4 py-3 text-sm text-[#1C1917]">
+                      {notice}
+                    </p>
+                  )}
+
+                  {error && (
+                    <p
+                      role="alert"
+                      className="rounded-sm border border-[#934F5B]/40 bg-[#F4EFEA] px-4 py-3 text-sm font-medium text-[#1C1917]"
+                    >
                       {error}
                     </p>
                   )}
 
                   <GoldButton type="submit" disabled={busy} className="w-full cursor-pointer">
-                    {busy ? "Signing in..." : "Sign In to Studio Panel"}
+                    {busy ? "Verifying..." : "Verify & Continue"}
                   </GoldButton>
+
+                  <button
+                    type="button"
+                    onClick={() => requestOtp()}
+                    disabled={busy || cooldown > 0}
+                    className="min-h-[44px] w-full cursor-pointer rounded-sm border border-[#1C1917]/15 bg-white px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#1C1917] transition-colors hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend verification code"}
+                  </button>
                 </form>
               )}
+
+              <div className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-[#57534E]">
+                <span>By continuing, you agree to our</span>
+                <Link
+                  href="/terms-and-conditions"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center font-medium text-[#1C1917] underline underline-offset-4 hover:text-[#934F5B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
+                >
+                  Terms
+                </Link>
+                <span>&amp;</span>
+                <Link
+                  href="/privacy-policy"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center font-medium text-[#1C1917] underline underline-offset-4 hover:text-[#934F5B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
+                >
+                  Privacy Policy
+                </Link>
+              </div>
             </div>
           </div>
-
-          <div className="mt-6 border-t border-[#1C1917]/10 pt-3 text-center">
-            {viewMode === "customer" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setViewMode("admin");
-                  setError("");
-                  setNotice("");
-                }}
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm px-3 text-xs font-medium text-[#57534E] underline underline-offset-4 transition-colors hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
-              >
-                Studio Admin Login
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setViewMode("customer");
-                  setError("");
-                  setNotice("");
-                }}
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm px-3 text-xs font-medium text-[#57534E] underline underline-offset-4 transition-colors hover:text-[#1C1917] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510]"
-              >
-                Back to customer sign in
-              </button>
-            )}
+          <div className="mt-3 border-t border-charcoal/10 pt-1 text-center">
+            <button
+              type="button"
+              disabled={googleBusy || busy}
+              onClick={() => {
+                setViewMode("admin");
+                setError("");
+                setNotice("");
+              }}
+              className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-charcoal-soft underline underline-offset-4 hover:text-charcoal"
+            >
+              <LockKeyhole size={14} aria-hidden /> Studio admin login
+            </button>
           </div>
         </div>
       </div>
