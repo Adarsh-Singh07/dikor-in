@@ -16,7 +16,7 @@ const reels = [
   ],
   [
     "Dfr9FXNIEdC",
-    "Grey dog with a blue bandana"
+    "Grey dog with a white chest"
   ],
   [
     "DghgjkoyeVJ",
@@ -32,7 +32,7 @@ const reels = [
   ],
   [
     "DhPouA3IyUF",
-    "Shih Tzu with a red bow"
+    "Shih Tzu with a red flower"
   ],
   [
     "DhHsKd-okUj",
@@ -44,11 +44,11 @@ const reels = [
   ],
   [
     "Dg7T5mOSG7Z",
-    "Dark grey dog in a blue scarf"
+    "Dark grey dog with a white chest"
   ],
   [
     "Dgmc4vhyGDd",
-    "Ginger Spitz"
+    "Ginger dog"
   ]
 ] as const;
 
@@ -144,8 +144,10 @@ export default function GalleryPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-3 gap-y-5">
             {reels.map(([id,name])=><a key={id} href={"https://www.instagram.com/dikor_in/reel/"+id+"/"} target="_blank" rel="noreferrer" className="group">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={"/studio/"+id+".jpg"} alt={name+" miniature"} width={361} height={640} loading="lazy"
-                className="w-full h-auto aspect-[6/5] object-cover rounded-lg" style={{objectPosition:id==="DhVO9QpImMT"?"50% 40%":"50% 54%"}}/>
+              <div className="aspect-[335/294] overflow-hidden rounded-lg">
+                <img src={"/studio/"+id+".jpg"} alt={name+" miniature"} width={335} height={294} loading="lazy"
+                  className="w-full h-full object-cover" style={id==="DhVO9QpImMT"?{transform:"scale(1.08)",transformOrigin:"center top"}:undefined}/>
+              </div>
               <span className="block mt-2 text-sm font-medium group-hover:underline">{name} ↗</span>
             </a>)}
           </div>
