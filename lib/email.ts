@@ -1,4 +1,5 @@
 export interface EmailPayload {
+  idempotencyKey?:string;
   to: string;
   subject: string;
   html: string;
@@ -65,7 +66,7 @@ function baseEmailShell(params: {
     <tr>
       <td style="padding:20px 32px;border-top:1px solid #E5DEC9;font-size:12px;line-height:1.6;color:#57534E;background-color:#FAF7F2;">
         <p style="margin:0 0 4px 0;font-weight:600;color:#1C1917;">DIKOR · A Brand of Qanimo</p>
-        <p style="margin:0 0 4px 0;">Jalandhar Craft Studio, Punjab · orders@dikor.in (Support: dikorgifts@gmail.com)</p>
+        <p style="margin:0 0 4px 0;">Jalandhar Craft Studio, Punjab · orders@dikor.in (Support: orders@dikor.in)</p>
         <p style="margin:0;">WhatsApp Support: +91 98780 70123 · Instagram: @dikor_in · dikor.in</p>
       </td>
     </tr>
@@ -80,7 +81,7 @@ function ctaButton(href: string, label: string): string {
   </p>`;
 }
 
-export async function sendEmail({ to, subject, html }: EmailPayload): Promise<EmailSendResult> {
+export async function sendEmail({ to, subject, html, idempotencyKey }: EmailPayload): Promise<EmailSendResult> {
   const apiKey = process.env.RESEND_API_KEY?.trim() || "";
   const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || "DIKOR Studio <orders@dikor.in>";
 
@@ -92,7 +93,7 @@ export async function sendEmail({ to, subject, html }: EmailPayload): Promise<Em
   const cleanHtml = sanitizeText(html);
 
   if (!apiKey || apiKey.startsWith("re_placeholder")) {
-    console.log(`[Resend Not Configured - Skipped Live Send] to=${to} subject="${cleanSubject}"`);
+    if(process.env.VERCEL || process.env.DIKOR_LOCAL_TEST!=="1") return {success:false,error:"Email delivery unavailable"};
     return { success: true, mock: true, id: `resend_pending_${Date.now()}` };
   }
 
@@ -100,6 +101,7 @@ export async function sendEmail({ to, subject, html }: EmailPayload): Promise<Em
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
+        ...(idempotencyKey?{"Idempotency-Key":idempotencyKey}:{}),
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
@@ -118,7 +120,7 @@ export async function sendEmail({ to, subject, html }: EmailPayload): Promise<Em
 
     return { success: true, id: data.id };
   } catch (err) {
-    console.error("Resend dispatch error:", err);
+    console.error("Email delivery failed");
     return { success: false, error: err instanceof Error ? err.message : "Network error" };
   }
 }
@@ -193,6 +195,7 @@ export async function sendPaymentReceiptEmail(params: {
 
   return sendEmail({
     to: params.to,
+    idempotencyKey:"receipt-"+params.transactionId,
     subject: `Payment receipt (₹${params.amount.toLocaleString("en-IN")}) for Order #${params.orderId} - DIKOR`,
     html,
   });

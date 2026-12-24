@@ -197,7 +197,7 @@ export interface StartRazorpayCheckoutParams {
   receipt?: string;
   description: string;
   orderId?: string;
-  paymentType?: "advance" | "balance";
+  paymentType?: "full";
   trackingToken?: string;
   customerName?: string;
   customerEmail?: string | null;

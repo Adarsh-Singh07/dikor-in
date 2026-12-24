@@ -52,3 +52,25 @@ export function clientIpFrom(headers: Headers): string {
   }
   return headers.get("x-real-ip")?.trim() || "unknown";
 }
+
+import { createHash } from "node:crypto";
+import { getPgPool } from "./pg";
+
+export async function limitRequest(req: Request, scope: string, max: number, seconds: number, account?:string) {
+  const pool = getPgPool();
+  const ip = req.headers.get("x-vercel-forwarded-for") || clientIpFrom(req.headers);
+  const keys = [scope+":ip:"+ip];
+  if(account) keys.push(scope+":account:"+account);
+  for (const key of keys) {
+    const id=createHash("sha256").update(key).digest("hex");
+    const allowed=pool ? (await pool.query(
+      `insert into dikor_private.limits as l (scope,hits,resets)
+       values($1,1,now()+make_interval(secs=>$2))
+       on conflict(scope) do update set
+       hits=case when l.resets<=now() then 1 else l.hits+1 end,
+       resets=case when l.resets<=now() then excluded.resets else l.resets end returning hits`,
+      [id,seconds])).rows[0].hits <= max : rateLimit(id,max,seconds*1000).allowed;
+    if(!allowed) return Response.json({error:"Too many requests. Please wait and try again."},{status:429,headers:{"Retry-After":String(seconds)}});
+  }
+  return null;
+}

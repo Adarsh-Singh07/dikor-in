@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Cookie Policy",
   description:
     "Cookie and browser storage policy for DIKOR (A Brand of Qanimo): essential authentication cookies, order draft continuity, and Razorpay checkout.",
+  openGraph:{"type": "website", "siteName": "DIKOR", "locale": "en_IN", "title": "Cookie Policy · DIKOR", "description": "Cookie and browser storage policy for DIKOR (A Brand of Qanimo): essential authentication cookies, order draft continuity, and Razorpay checkout.", "url": "https://dikor.in/cookie-policy", "images": ["/og/dikor-og.png"]},
   alternates: { canonical: "/cookie-policy" },
 };
 

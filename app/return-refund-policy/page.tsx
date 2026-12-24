@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   title: "Return & Refund Policy",
   description:
     "Return, Cancellation & Refund Policy for DIKOR: custom PLA miniature rules, 360-degree pre-dispatch video approval, and 48h damage replacement.",
+  openGraph:{"type": "website", "siteName": "DIKOR", "locale": "en_IN", "title": "Return & Refund Policy · DIKOR", "description": "Return, Cancellation & Refund Policy for DIKOR: custom PLA miniature rules, 360-degree pre-dispatch video approval, and 48h damage replacement.", "url": "https://dikor.in/return-refund-policy", "images": ["/og/dikor-og.png"]},
   alternates: { canonical: "/return-refund-policy" },
 };
 
@@ -30,8 +31,7 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
     title: "3. Order Cancellation, Payment & Refund Rules",
     body: [
       "Full payment is due before production.",
-      "Cancel before sculpting begins for a full refund.",
-      "During Crafting: Once 3D sculpting, PLA printing, or hand-painting has started, cancellation refunds are calculated based on the studio stage completed and material/artist hours already invested.",
+      "Contact us on WhatsApp within 24 hours of placing your order to request cancellation. The studio may approve a request only if work has not started. Once we begin making your miniature, we can’t cancel the order.",
       <>
         We confirm custom gift prices on WhatsApp. See{" "}
         <Link href="/how-to-order" className="font-semibold text-rosegold-dark underline">
@@ -49,12 +49,7 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
         To claim a transit damage replacement, please record a continuous, unedited unboxing video showing the sealed shipping label and damaged item, and share it with your Order ID within 48 hours of delivery via WhatsApp (+91 98780 70123) or email at{" "}
         <a href="mailto:orders@dikor.in" className="font-semibold text-charcoal underline">
           orders@dikor.in
-        </a>{" "}
-        (support:{" "}
-        <a href="mailto:dikorgifts@gmail.com" className="font-semibold text-charcoal underline">
-          dikorgifts@gmail.com
-        </a>
-        ).
+        </a>{" "}.
       </>,
     ],
   },

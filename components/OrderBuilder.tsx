@@ -1,6 +1,5 @@
 "use client";
 
-import BaseNote from "@/components/BaseNote";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -55,12 +54,12 @@ const FALLBACK_PRODUCTS: DBProduct[] = [
     tagline: "PLA 3D print + hand-painted, free name included",
     description: "Hand-painted dog keepsake crafted from 4 clear phone photos.",
     imageUrl: "/images/hero-dog.webp",
-    basePrice: 2600,
+    basePrice: 2500,
     advancePct: 100,
     isActive: true,
     sizes: [
-      { id: "dog-5", label: "5-inch · Custom Dog Miniature", price: 2600, popular: true },
-      { id: "dog-6", label: "6-inch · Collector Dog Miniature", price: 3300 },
+      { id: "dog-5", label: "5-inch · Custom Dog Miniature", price: 2500, popular: true },
+      { id: "dog-6", label: "6-inch · Collector Dog Miniature", price: 3200 },
     ],
     craftingDays: 8,
     shippingDays: 6,
@@ -72,12 +71,12 @@ const FALLBACK_PRODUCTS: DBProduct[] = [
     tagline: "PLA 3D print + hand-painted, free name included",
     description: "Lifelike feline keepsake sculpted to match coat patterns and ear tilt.",
     imageUrl: "/images/cat-figurine-card.jpg",
-    basePrice: 2600,
+    basePrice: 2500,
     advancePct: 100,
     isActive: true,
     sizes: [
-      { id: "cat-5", label: "5-inch · Custom Cat Miniature", price: 2600, popular: true },
-      { id: "cat-6", label: "6-inch · Collector Cat Miniature", price: 3300 },
+      { id: "cat-5", label: "5-inch · Custom Cat Miniature", price: 2500, popular: true },
+      { id: "cat-6", label: "6-inch · Collector Cat Miniature", price: 3200 },
     ],
     craftingDays: 8,
     shippingDays: 6,
@@ -340,7 +339,8 @@ export default function OrderBuilder({
   const [cartNotice, setCartNotice] = useState("");
   const [photos, setPhotos] = useState<DraftPhotos>(() => createEmptyDraftPhotos());
   const [skipPhotosForNow, setSkipPhotosForNow] = useState(false);
-  const [whatsappGuestMode, setWhatsappGuestMode] = useState(false);
+  const [guestRequested, setWhatsappGuestMode] = useState(false);
+  const whatsappGuestMode=!me && guestRequested;
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [termsError, setTermsError] = useState("");
 
@@ -392,7 +392,8 @@ export default function OrderBuilder({
   }, []);
 
   useEffect(() => {
-    void fetchLiveProducts();
+    const start = requestAnimationFrame(()=>void fetchLiveProducts());
+    return ()=>cancelAnimationFrame(start);
   }, [fetchLiveProducts]);
 
   // Hydrate from URL params and saved draft
@@ -554,19 +555,16 @@ export default function OrderBuilder({
   // Pre-fill owner details from logged-in `me` (without clobbering user-entered values)
   useEffect(() => {
     if (!hydrated || !me) return;
+    const fill = requestAnimationFrame(()=>{
     setOwnerName((prev) => prev || me.name || "");
     setOwnerEmail((prev) => prev || me.email || "");
     setOwnerPhone((prev) => prev || me.phone || "");
     setCity((prev) => prev || me.city || "");
     setPincode((prev) => prev || me.pincode || "");
+    });
+    return ()=>cancelAnimationFrame(fill);
   }, [hydrated, me]);
 
-  // Keep OTP email aligned with ownerEmail until edited
-  useEffect(() => {
-    if (ownerEmail && !otpEmail) {
-      setOtpEmail(ownerEmail);
-    }
-  }, [ownerEmail, otpEmail]);
 
   const selectedProduct = useMemo(() => {
     return (
@@ -641,9 +639,6 @@ export default function OrderBuilder({
     [effectiveItems],
   );
 
-  useEffect(() => {
-    if (me) setWhatsappGuestMode(false);
-  }, [me]);
   const stepHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!hydrated || catalogLoading) return;
@@ -1126,10 +1121,10 @@ export default function OrderBuilder({
         const payResult = await startRazorpayCheckout({
           amountPaise: Math.round(payNow * 100),
           currency: "INR",
-          receipt: `${res.order.id}_advance`,
+          receipt: `${res.order.id}_full`,
           description: `DIKOR payment · ${payload.title}`,
           orderId: res.order.id,
-          paymentType: "advance",
+          paymentType: "full",
           trackingToken: res.order.trackingToken,
           customerName: ownerName.trim(),
           customerEmail: ownerEmail.trim() || null,
@@ -1175,10 +1170,10 @@ export default function OrderBuilder({
             disabled={busy || paymentSuccess}
             amountPaise={Math.round(orderConfirmed.payNow * 100)}
             currency="INR"
-            receipt={`${orderConfirmed.id}_advance`}
+            receipt={`${orderConfirmed.id}_full`}
             description={`DIKOR payment · ${orderConfirmed.id}`}
             orderId={orderConfirmed.id}
-            paymentType="advance"
+            paymentType="full"
             trackingToken={orderConfirmed.trackingToken}
             customerName={ownerName.trim()}
             customerEmail={ownerEmail.trim() || null}
@@ -1208,7 +1203,7 @@ export default function OrderBuilder({
   const authPanel = (
     <InlineAuthPanel
       idPrefix="signin"
-      otpEmail={otpEmail}
+      otpEmail={otpEmail||ownerEmail}
       onChangeOtpEmail={setOtpEmail}
       otpCode={otpCode}
       onChangeOtpCode={setOtpCode}
@@ -1404,7 +1399,6 @@ export default function OrderBuilder({
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{p.title}</span>
                   <span className="text-sm text-rosegold-dark">{productPrice(p)}</span>
-                  <BaseNote src={p.imageUrl} />
                 </span>
                 {p.id === selectedProduct.id && (
                   <Check className="shrink-0 text-rosegold-dark sm:hidden" size={18} />
@@ -1457,7 +1451,7 @@ export default function OrderBuilder({
               maxLength={400}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Pose, markings or other details"
+              placeholder="Coat colour, markings or other details"
             />
           </Field>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

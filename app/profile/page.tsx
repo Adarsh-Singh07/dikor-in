@@ -25,10 +25,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (!me) {
-      setLoading(false);
-      return;
-    }
+    if(!me)return;
     let active = true;
     (async () => {
       try {
@@ -77,6 +74,7 @@ export default function ProfilePage() {
         address,
       };
       if (isAdmin && email.trim()) {
+        payload.currentPassword = currentPassword;
         payload.email = email.trim();
       }
       if (isAdmin && newPassword) {
@@ -113,7 +111,7 @@ export default function ProfilePage() {
     }
   };
 
-  if (authLoading || loading) {
+  if (authLoading || (me && loading)) {
     return (
       <div className="mx-auto max-w-3xl px-5 pb-28 pt-36 text-center text-sm text-charcoal-muted">
         Loading your profile...
@@ -219,7 +217,7 @@ export default function ProfilePage() {
 
           <Field
             label="Email Address"
-            hint={isAdmin ? "Studio admin login email" : "Linked to your Google or Email OTP sign-in"}
+            hint={isAdmin ? "Confirm current password below to change email" : "Linked to your Google or Email OTP sign-in"}
           >
             <input
               type="email"

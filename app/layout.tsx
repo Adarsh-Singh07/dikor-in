@@ -1,3 +1,4 @@
+import {headers} from "next/headers";
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import localFont from "next/font/local";
@@ -108,7 +109,7 @@ const ORGANIZATION_JSON_LD = {
     {
       "@type": "ContactPoint",
       telephone: "+91-98780-70123",
-      email: "dikorgifts@gmail.com",
+      email: "orders@dikor.in",
       contactType: "customer support",
       areaServed: "IN",
       availableLanguage: ["en", "hi"],
@@ -123,7 +124,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce=(await headers()).get("x-nonce")||undefined;
   return (
     <html lang="en-IN" className={`${display.variable} ${body.variable} ${grotesk.variable}`}>
       <body className="min-h-screen font-body bg-cream text-charcoal antialiased">
@@ -137,11 +139,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <DikorChatbot />
         </AuthProvider>
         <SWRegister />
-        <Script
+        <Script nonce={nonce}
           src="https://www.googletagmanager.com/gtag/js?id=G-1NWXN6SHLX"
           strategy="afterInteractive"
         />
-        <Script id="ga4-init" strategy="afterInteractive">
+        <Script nonce={nonce} id="ga4-init" strategy="afterInteractive">
           {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());

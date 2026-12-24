@@ -20,6 +20,8 @@ export default function Footer() {
           <nav aria-label="Shop">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Shop</p>
             <ul className="mt-3 space-y-1 text-sm">
+              {[["dogs","Custom dog miniatures"],["cats","Custom cat miniatures"],["gifting","Personalised 3D gifts"]].map(([slug,label]) =>
+                <li key={slug}><Link className="inline-flex min-h-11 items-center hover:text-gold-light" href={"/keepsakes/"+slug}>{label}</Link></li>)}
               <li>
                 <Link href="/order" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
                   Order Yours
@@ -45,11 +47,7 @@ export default function Footer() {
                   Testimonials
                 </Link>
               </li>
-              <li>
-                <Link href="/how-it-works" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
-                  Craft process
-                </Link>
-              </li>
+
             </ul>
           </nav>
           <nav aria-label="Help">
@@ -144,14 +142,6 @@ export default function Footer() {
               <li>
                 <a href="mailto:orders@dikor.in" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
                   Email: orders@dikor.in
-                </a>
-              </li>
-              <li>
-                <a
-                  href="mailto:dikorgifts@gmail.com"
-                  className="inline-flex min-h-[44px] items-center text-cream/70 hover:text-gold-light"
-                >
-                  Support: dikorgifts@gmail.com
                 </a>
               </li>
               <li>

@@ -2,7 +2,6 @@ import crypto from "crypto";
 
 export function verifyPassword(providedPassword: string, storedHash?: string | null): boolean {
   if (!storedHash || !providedPassword) return false;
-  if (storedHash === providedPassword) return true;
 
   if (storedHash.startsWith("scrypt$")) {
     const parts = storedHash.split("$");

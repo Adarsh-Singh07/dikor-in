@@ -7,8 +7,8 @@ export async function getSessionUser(req: NextRequest) {
   const sess = await verifySession(token);
   if (!sess) return null;
   const user = await db.getUser(sess.userId);
-  if (!user) return null;
-  return { ...publicUser(user), role: (sess.role || user.role) as "customer" | "admin" };
+  if (!user || user.role!==sess.role) return null;
+  return publicUser(user);
 }
 
 export function json(data: unknown, status = 200) {

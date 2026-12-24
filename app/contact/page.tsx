@@ -11,13 +11,14 @@ export const metadata: Metadata = {
   title: "Contact Us",
   description:
     "Contact DIKOR (A Brand of Qanimo) in Jalandhar, Punjab for custom 3D pet miniatures, and order support.",
+  openGraph:{"type": "website", "siteName": "DIKOR", "locale": "en_IN", "title": "Contact Us · DIKOR", "description": "Contact DIKOR (A Brand of Qanimo) in Jalandhar, Punjab for custom 3D pet miniatures, and order support.", "url": "https://dikor.in/contact", "images": ["/og/dikor-og.png"]},
   alternates: { canonical: "/contact" },
 };
 
 const QUICK_WHATSAPP_TOPICS = [
   {
     label: "New Dog / Cat Miniature Inquiry",
-    note: "Ask about poses, 5-inch vs 6-inch sizing, or uploading 4 angles.",
+    note: "Ask about 5-inch vs 6-inch sizing, or uploading 4 angles.",
     prefill: "Hi DIKOR! I would like to ask about ordering a custom dog or cat miniature.",
   },
   {
@@ -84,12 +85,6 @@ export default function ContactPage() {
                       className="inline-flex min-h-[44px] items-center font-semibold text-rosegold-dark underline"
                     >
                       orders@dikor.in
-                    </a>
-                    <a
-                      href="mailto:dikorgifts@gmail.com?subject=DIKOR%20Support%20Inquiry"
-                      className="flex min-h-[44px] items-center text-xs text-charcoal-muted underline"
-                    >
-                      Support alias: dikorgifts@gmail.com
                     </a>
                   </dd>
                 </div>

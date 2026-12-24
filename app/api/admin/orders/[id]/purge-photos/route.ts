@@ -4,12 +4,12 @@ import { getSessionUser, json, err } from "@/lib/api-lib";
 import { deleteMediaObject } from "@/lib/storage";
 import { sendPhotoPurgeNoticeEmail } from "@/lib/email";
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const me = await getSessionUser(req);
   if (!me) return err("Not signed in", 401);
   if (me.role !== "admin") return err("Admin only", 403);
 
-  const order = await db.getOrder(params.id);
+  const order = await db.getOrder((await params).id);
   if (!order) return err("Order not found", 404);
 
   const photos = Array.isArray(order.photos) ? order.photos : [];
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   const purgedAt = new Date().toISOString();
   const updated = await db.updateOrder(
-    params.id,
+    (await params).id,
     {
       photos: retainedPhotos,
       photoKeys: retainedKeys,
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   );
 
   if (order.customerEmail) {
-    const origin = req.headers.get("origin") || process.env.NEXT_PUBLIC_SITE_URL || "https://dikor.in";
+    const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://dikor.in";
     const trackingUrl = `${origin}/dashboard/orders/${order.id}?token=${order.trackingToken}`;
     sendPhotoPurgeNoticeEmail({
       to: order.customerEmail,

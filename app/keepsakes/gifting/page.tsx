@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   title: "Custom Gifting",
   description:
     "Personalised 3D name signs, keepsake trays, and bespoke sculptural gifts by DIKOR.",
+  openGraph:{"type": "website", "siteName": "DIKOR", "locale": "en_IN", "title": "Custom Gifting · DIKOR", "description": "Personalised 3D name signs, keepsake trays, and bespoke sculptural gifts by DIKOR.", "url": "https://dikor.in/keepsakes/gifting", "images": ["/images/decor.webp"]},
   alternates: { canonical: "/keepsakes/gifting" },
 };
 

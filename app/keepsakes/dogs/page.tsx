@@ -1,4 +1,3 @@
-import BaseNote from "@/components/BaseNote";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
@@ -9,14 +8,20 @@ import {db} from "@/lib/store";
 import {productPrice} from "@/lib/catalog";
 export const dynamic="force-dynamic";
 export const metadata: Metadata = {
-  title: "Custom Dog Miniatures",
+  title: "Custom Dog Miniatures From Your Photos",
   description:
-    "Custom hand-painted pet miniatures from your photos. Delivered across India.",
+    "Turn your dog’s photos into a hand-painted miniature. Compare 5-inch and 6-inch sizes,  approve a video before dispatch across India.",
+  openGraph:{"type": "website", "siteName": "DIKOR", "locale": "en_IN", "title": "Custom Dog Miniatures From Your Photos · DIKOR", "description": "Turn your dog’s photos into a hand-painted miniature. Compare 5-inch and 6-inch sizes,  approve a video before dispatch across India.", "url": "https://dikor.in/keepsakes/dogs", "images": ["/images/hero-dog.webp"]},
   alternates: { canonical: "/keepsakes/dogs" },
 };
 
 export default async function KeepsakesPage() {
  const product=(await db.getProducts()).find(p=>p.id==="prod_dogs");
+  const sizes=product?.sizes.filter(size=>Number(size.price)>0) ?? [];
+  const offers=sizes.map(size=>({
+    "@type":"Offer",name:size.label,price:Number(size.price),priceCurrency:"INR",
+    availability:"https://schema.org/InStock",url:"https://dikor.in/order?product=prod_dogs"
+  }));
   return (
     <div className="mx-auto max-w-7xl px-5 pb-28 pt-28 md:px-8 md:pt-32">
       <BreadcrumbJsonLd
@@ -33,6 +38,7 @@ export default async function KeepsakesPage() {
           image: ["https://dikor.in/images/hero-dog.webp", "https://dikor.in/images/pets-group.webp"],
           description:
             "A hand-painted miniature from your photos.",
+          ...(offers.length ? {offers} : {}),
           brand: { "@type": "Brand", name: "DIKOR" },
         }}
       />
@@ -56,12 +62,15 @@ export default async function KeepsakesPage() {
               className="object-contain"
             />
           </div>
-          <BaseNote src="/images/hero-dog.webp" />
         </div>
 
         <div className="space-y-6 lg:col-span-6">
           {product && <p className="font-display text-2xl text-gold-dark">{productPrice(product)}</p>}
 
+          <ul className="space-y-1 text-sm">
+            {sizes.map(size=><li key={size.id}>{size.label} · ₹{Number(size.price).toLocaleString("en-IN")}</li>)}
+          </ul>
+          <p className="text-sm leading-relaxed">Show us the markings on both sides of your dog. A close-up of the collar and a photo of the full tail help us match the details.</p>
           <ul className="space-y-2 text-sm text-charcoal-soft">
             {INCLUDED_ALWAYS.map((item) => (
               <li key={item} className="flex items-start gap-2.5">

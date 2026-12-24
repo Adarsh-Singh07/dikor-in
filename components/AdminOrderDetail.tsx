@@ -12,12 +12,9 @@ import { inr, STATUS_LABELS, type Order, type OrderEvent, type OrderStatus } fro
 
 
 const NEXT: { from: OrderStatus[]; to: OrderStatus; label: string; note: string }[] = [
-  {from:["photos_received","advance_pending"],to:"advance_paid",label:"Confirm payment",note:"Payment confirmed"},
+  {from:["photos_received","advance_pending"],to:"advance_paid",label:"Mark paid in full",note:"Payment confirmed"},
   { from: ["advance_paid"], to: "in_production", label: "Start PLA Print & Painting", note: "3D sculpting complete, PLA printing & hand-painting started" },
-  {from:["in_production","changes_requested"],to:"approval_shared",label:"Mark sent on WhatsApp",note:"Preview shared via WhatsApp"},
-  {from:["approval_shared"],to:"approved",label:"Record WhatsApp approval",note:"Approved via WhatsApp"},
-  {from:["approval_shared"],to:"changes_requested",label:"Record requested changes",note:"Customer requested changes on WhatsApp"},
-  { from: ["approved","balance_pending","balance_paid"], to: "shipped", label: "Dispatch & Mark Shipped", note: "Packed in insured cushioned packaging and handed over to courier" },
+  { from: ["in_production","approval_shared","changes_requested","approved","balance_pending","balance_paid"], to: "shipped", label: "Dispatch & Mark Shipped", note: "Packed in insured cushioned packaging and handed over to courier" },
   { from: ["shipped"], to: "delivered", label: "Mark Delivered & Send Invoice", note: "Delivered to customer doorstep" },
 ];
 
@@ -90,8 +87,8 @@ export default function AdminOrderDetail({ id }: { id: string }) {
   // Form fields
   const [price, setPrice] = useState("");
   const [timelineDays, setTimelineDays] = useState("14");
-  const [advancePaid, setAdvancePaid] = useState(false);
-  const [balancePaid, setBalancePaid] = useState(false);
+  const [record,setRecord]=useState<{reference:string;method:string;date:string}|null>(null);
+  const [transaction,setTransaction]=useState({reference:"",date:"",method:""});
 
   const [trackingNumber, setTrackingNumber] = useState("");
   const [courierPartner, setCourierPartner] = useState("BlueDart Express");
@@ -109,8 +106,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
     setOrder(o);
     setPrice(o.totalPrice ? String(o.totalPrice) : "0");
     setTimelineDays(String(o.timelineDays || 14));
-    setAdvancePaid(Boolean(o.advancePaid));
-    setBalancePaid(Boolean(o.balancePaid));
+    setTransaction({reference:"",date:"",method:""});
     setTrackingNumber(o.trackingNumber || "");
     setCourierPartner(o.courierPartner || "BlueDart Express");
     setStudioNotes(o.studioNotes || "");
@@ -126,6 +122,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
         const d = await api(`/api/orders/${id}`);
         if (!live) return;
         syncFromOrder(d.order);
+        if(d.transaction)setRecord(d.transaction);
       } catch (e) {
         if (live) setError(e instanceof Error ? e.message : "Could not load order");
       } finally {
@@ -145,6 +142,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
     try {
       const d = await api(`/api/orders/${id}`, { method: "PATCH", body: JSON.stringify(body) });
       syncFromOrder(d.order);
+        if(d.transaction)setRecord(d.transaction);
       if (okMsg) setNotice(okMsg);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Update failed");
@@ -224,22 +222,15 @@ export default function AdminOrderDetail({ id }: { id: string }) {
     );
   }
 
-  const advPct = order.advancePct || 100;
-  const balPct = Math.max(0, 100 - advPct);
 
+  const paid=order.advancePaid && (order.advancePct===100 || order.balancePaid);
   const origin = typeof window !== "undefined" ? window.location.origin : "https://dikor.in";
   const trackUrl = `${origin}/dashboard/orders/${order.id}?token=${order.trackingToken}`;
 
   // Tailored WhatsApp message based on current order status
   let waMessage = `Hi ${order.customerName}, update on your DIKOR 3D order #${order.id} (${order.title}): Current status is "${STATUS_LABELS[order.status] || order.status}". View live progress: ${trackUrl}`;
   if (!order.advancePaid && order.totalPrice > 0) {
-    waMessage=`Hi ${order.customerName}, please pay ${inr(order.advanceAmount)} for DIKOR order #${order.id} so we can start crafting. ${trackUrl}`;
-  } else if (order.status === "approval_shared") {
-    waMessage=`Hi ${order.customerName}, here is your preview for DIKOR #${order.id}. Please reply here to approve it or request changes.`;
-  } else if (order.status === "changes_requested") {
-    waMessage = `Hi ${order.customerName}, our studio received your tweak request for Order #${order.id} (${order.title}) and is refining the hand-painted finish now. Track here: ${trackUrl}`;
-  } else if (order.status === "approved" && !order.balancePaid && balPct > 0) {
-    waMessage = `Hi ${order.customerName}, thank you for approving Order #${order.id}. Clear the outstanding amount (${inr(order.balanceAmount)}) here to dispatch: ${trackUrl}`;
+    waMessage=`Hi ${order.customerName}, please pay ${inr(order.totalPrice)} for DIKOR order #${order.id} so we can start crafting. ${trackUrl}`;
   } else if (order.status === "shipped") {
     waMessage = `Hi ${order.customerName}, Order #${order.id} (${order.title}) has shipped via ${order.courierPartner || "BlueDart Express"} (AWB: ${order.trackingNumber || "updating"}). Track: ${trackUrl}`;
   }
@@ -498,16 +489,13 @@ export default function AdminOrderDetail({ id }: { id: string }) {
           </Reveal>
 
           <section className="space-y-3 rounded-lg border p-5">
-            <h2 className="font-display text-2xl">WhatsApp review</h2>
-            <p className="text-sm">Attach the video in WhatsApp. Record the reply under Order status.</p>
-            <a href={waUpdateUrl} target="_blank" rel="noreferrer" className="inline-block py-3 underline">Open WhatsApp</a>
             <Field label="Studio notes"><textarea value={studioNotes} onChange={e=>setStudioNotes(e.target.value)} className={inputCls}/></Field>
             <GhostButton disabled={busy} onClick={()=>patch({studioNotes},"Notes saved.")}>Save notes</GhostButton>
           </section>
           <Reveal>
             <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
               <h2 className="mb-4 font-display text-2xl text-charcoal">
-                Price, Timeline &amp; Payment Overrides
+                Price and timeline
               </h2>
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field label="Total Price (INR)">
@@ -515,7 +503,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                     type="number"
                     min={0}
                     className={`${inputCls} min-h-[44px]`}
-                    value={price}
+                    value={price} disabled={order.advancePaid}
                     onChange={(e) => setPrice(e.target.value)}
                   />
                 </Field>
@@ -531,33 +519,6 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                 </Field>
               </div>
 
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field label="Payment status">
-                  <select
-                    className={`${inputCls} min-h-[44px]`}
-                    value={advancePaid ? "paid" : "pending"}
-                    onChange={(e) => setAdvancePaid(e.target.value === "paid")}
-                  >
-                    <option value="pending">Pending</option>
-                    <option value="paid">Paid</option>
-                  </select>
-                </Field>
-                {balPct>0 && <Field label="Balance status">
-                  <select
-                    className={`${inputCls} min-h-[44px]`}
-                    value={balancePaid ? "paid" : "pending"}
-                    onChange={(e) => setBalancePaid(e.target.value === "paid")}
-                  >
-                    <option value="pending">
-                      Pending
-                    </option>
-                    <option value="paid">
-                      Paid
-                    </option>
-                  </select>
-                </Field>}
-              </div>
-
               <GoldButton
                 type="button"
                 disabled={busy}
@@ -567,15 +528,13 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                     {
                       price: Number(price) || 0,
                       timelineDays: Number(timelineDays) || 14,
-                      advancePaid,
-                      balancePaid,
-                      note: `Pricing/payment overrides saved (Total: ${inr(Number(price) || 0)})`,
+                      note: `Price and timeline saved (Total: ${inr(Number(price) || 0)})`,
                     },
-                    "Price & payment overrides saved."
+                    "Price and timeline saved."
                   )
                 }
               >
-                Save Price &amp; Payment Overrides ({price ? inr(Number(price) || 0) : "Quote"})
+                Save price and timeline ({price ? inr(Number(price) || 0) : "Quote"})
               </GoldButton>
             </div>
           </Reveal>
@@ -660,17 +619,27 @@ export default function AdminOrderDetail({ id }: { id: string }) {
           <Reveal>
             <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
               <h2 className="mb-4 font-display text-2xl text-charcoal">Order status</h2>
+              {record && <p className="mb-4 break-words text-sm">{["Manual payment",record.method,record.date,record.reference].filter(Boolean).join(" · ")}</p>}
+              {!paid && order.status!=="cancelled" &&
+                <fieldset className="grid gap-3 mb-4 sm:grid-cols-2">
+                  <legend className="mb-3 text-sm">Manual payment details (optional)</legend>
+                  {(["reference","date","method"] as const).map(key=>
+                    <Field key={key} label={key==="reference"?"Transaction ID":key==="date"?"Transaction date":"Payment method"}>
+                      <input type={key==="date"?"date":"text"} maxLength={80} className={inputCls} value={transaction[key]}
+                        onChange={e=>setTransaction({...transaction,[key]:e.target.value})}/>
+                    </Field>)}
+                </fieldset>}
               <div className="flex flex-wrap gap-3">
-                {NEXT.filter((n) => n.from.includes(order.status)).map((n) => {
+                {NEXT.filter((n) => paid ? n.from.includes(order.status) && n.to!=="advance_paid" : n.to==="advance_paid" && order.status!=="cancelled").map((n) => {
                   const {label,note}=n;
                   return (
                     <GoldButton
                       key={n.to}
                       type="button"
-                      disabled={busy}
-                      onClick={() => patch({ status: n.to, note,...(n.to==="advance_paid"?{advancePaid:true}:{}) }, `Order updated to ${label}.`)}
+                      disabled={busy || (n.to==="advance_paid" && (!order.totalPrice || order.totalPrice!==Number(price)))}
+                      onClick={() => patch({ status: n.to, note,...(n.to==="advance_paid"?{transaction,expectedPrice:order.totalPrice}:{}) }, `Order updated to ${label}.`)}
                     >
-                      {label}
+                      {n.to==="advance_paid" ? "Confirm full payment of "+inr(order.totalPrice) : label}
                     </GoldButton>
                   );
                 })}
@@ -724,14 +693,8 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                   <span className="text-charcoal-muted">
                     Payment
                   </span>
-                  <span className="font-bold">{order.advancePaid ? "Paid" : "Pending"}</span>
+                  <span className="font-bold">{paid ? "Paid" : "Pending"}</span>
                 </div>
-                {balPct > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-charcoal-muted">Balance:</span>
-                    <span className="font-bold">{order.balancePaid ? "Paid" : "Pending"}</span>
-                  </div>
-                )}
               </div>
               <div className="mt-5 space-y-2 border-t border-charcoal/10 pt-4">
                 <a

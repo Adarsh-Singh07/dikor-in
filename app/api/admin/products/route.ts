@@ -1,3 +1,4 @@
+import { minimumPrice } from "@/lib/catalog";
 import { NextRequest } from "next/server";
 import { dikorDB, type DBProductSize } from "@/lib/db";
 import { getSessionUser, json, err } from "@/lib/api-lib";
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
     tagline: typeof body.tagline === "string" ? body.tagline.trim() : "",
     description: typeof body.description === "string" ? body.description.trim() : "",
     imageUrl: typeof body.imageUrl === "string" && body.imageUrl.trim() ? body.imageUrl.trim() : "/images/decor.webp",
-    basePrice,
+    basePrice: minimumPrice({basePrice,sizes}),
     advancePct,
     sizes,
     isActive: body.isActive !== undefined ? Boolean(body.isActive) : true,
@@ -77,8 +78,11 @@ export async function PATCH(req: NextRequest) {
   }
 
 
+  if (sizes!==undefined && (!Array.isArray(sizes) || sizes.some(s=>!s || !s.id || !s.label ||
+      (s.price!==null && (!Number.isSafeInteger(s.price)||s.price<0))))) return err("Check each size and price.",400);
   const ok = await dikorDB.updateProduct(String(id), {
-    basePrice: parsedPrice !== undefined ? Math.round(parsedPrice) : undefined,
+    basePrice: sizes?.some((s:DBProductSize)=>Number(s.price)>0)
+      ? minimumPrice({basePrice:0,sizes}) : parsedPrice !== undefined ? Math.round(parsedPrice) : undefined,
     advancePct: 100,
     sizes: Array.isArray(sizes) ? sizes : undefined,
     title: typeof title === "string" && title.trim() ? title.trim() : undefined,

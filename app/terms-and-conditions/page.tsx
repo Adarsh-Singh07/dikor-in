@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   title: "Terms & Conditions",
   description:
     "Terms and Conditions for DIKOR: custom 3D printed PLA pet miniatures, checkout payment terms, photo guidelines, and 48-hour damage replacement.",
+  openGraph:{"type": "website", "siteName": "DIKOR", "locale": "en_IN", "title": "Terms & Conditions · DIKOR", "description": "Terms and Conditions for DIKOR: custom 3D printed PLA pet miniatures, checkout payment terms, photo guidelines, and 48-hour damage replacement.", "url": "https://dikor.in/terms-and-conditions", "images": ["/og/dikor-og.png"]},
   alternates: { canonical: "/terms-and-conditions" },
 };
 
@@ -21,12 +22,7 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
         Primary studio contact:{" "}
         <a href="mailto:orders@dikor.in" className="font-semibold text-charcoal underline">
           orders@dikor.in
-        </a>{" "}
-        (support alias:{" "}
-        <a href="mailto:dikorgifts@gmail.com" className="font-semibold text-charcoal underline">
-          dikorgifts@gmail.com
-        </a>
-        ) and WhatsApp +91 98780 70123.
+        </a>{" "} and WhatsApp +91 98780 70123.
       </>,
     ],
   },
@@ -35,6 +31,7 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
     body: [
       "Pet miniature prices depend on the size you select. Your total includes a personalised name and insured delivery across India.",
       DISPLAY_BASE_POLICY,
+      "Contact us on WhatsApp within 24 hours of placing your order to request cancellation. The studio may approve a request only if work has not started. Once we begin making your miniature, we can’t cancel the order.",
       "We confirm custom gift quotes on WhatsApp before payment.",
       "Handcrafted Variation: Each miniature is sculpted and painted by hand from your photographs. Minor organic brush and sculpted likeness variations are natural qualities of bespoke studio work.",
     ],

@@ -206,11 +206,10 @@ function seedFallbackData() {
   if (localCache.seeded) return;
   localCache.seeded = true;
 
-  const adminEmail = (process.env.DIKOR_ADMIN_EMAIL || "admin@dikor.in").toLowerCase();
-  const adminPass = process.env.DIKOR_ADMIN_PASS || "DikorAdmin#2026";
-  const custEmail = (process.env.DIKOR_TEST_CUSTOMER_EMAIL || "customer@dikor.in").toLowerCase();
-  const custPass = process.env.DIKOR_TEST_CUSTOMER_PASS || "DikorUser#2026";
-
+  if (process.env.VERCEL || process.env.DIKOR_LOCAL_TEST !== "1") return;
+  const adminEmail = process.env.DIKOR_ADMIN_EMAIL?.toLowerCase();
+  const adminPass = process.env.DIKOR_ADMIN_PASS;
+  if(!adminEmail || !adminPass) return;
   const admin: DBUser = {
     id: "usr_admin_001",
     name: "DIKOR Studio Admin",
@@ -220,17 +219,11 @@ function seedFallbackData() {
     role: "admin",
     createdAt: new Date().toISOString(),
   };
-  const testCustomer: DBUser = {
-    id: "usr_cust_001",
-    name: "Aarav Test Buyer",
-    email: custEmail,
-    phone: "9876543210",
-    password: hashPassword(custPass),
-    role: "customer",
-    createdAt: new Date().toISOString(),
-  };
   localCache.users.set(admin.id, admin);
-  localCache.users.set(testCustomer.id, testCustomer);
+  for(const [category,slug] of [["Dogs","dog"],["Cats","cat"]]) {
+    const id="prod_"+category.toLowerCase();
+    localCache.products.set(id,{id,category,title:"Custom "+slug+" miniature",basePrice:2500,imageUrl:slug==="dog"?"/images/hero-dog.webp":"/images/cat-figurine-card.jpg",isActive:true,craftingDays:8,shippingDays:9,description:"",tagline:"",advancePct:100,sizes:[5,6].map(size=>({id:slug+"-"+size,label:size+"-inch",price:size===5?2500:3200}))});
+  }
 }
 
 seedFallbackData();
@@ -652,6 +645,13 @@ export const dikorDB = {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
 
+  async consumeOtp(email:string,hash:string) {
+    const result=await query("DELETE FROM otps WHERE lower(email)=$1 AND code_hash=$2 AND attempts<5 RETURNING email",[email.toLowerCase(),hash]);
+    if(result) return result.rowCount===1;
+    const entry=localCache.otps.get(email.toLowerCase());
+    return entry?.codeHash===hash && localCache.otps.delete(email.toLowerCase());
+  },
+
   // ---- OTPS ----
   async getOtp(email: string): Promise<DBOtp | null> {
     const clean = email.trim().toLowerCase();
@@ -755,26 +755,9 @@ export const dikorDB = {
     return Array.from(localCache.orders.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   },
 
-  async getOrdersByUser(userId: string, email?: string | null, phone?: string | null): Promise<DBOrder[]> {
-    const cleanEmail = email ? email.trim().toLowerCase() : null;
-    const cleanPhone = phone ? phone.replace(/\D/g, "") : null;
-
-    const res = await query(
-      `SELECT * FROM orders
-       WHERE user_id = $1
-          OR ($2::text IS NOT NULL AND (customer_email ILIKE $2 OR user_id IN (SELECT id FROM users WHERE email ILIKE $2)))
-          OR ($3::text IS NOT NULL AND (phone = $3 OR user_id IN (SELECT id FROM users WHERE phone = $3)))
-       ORDER BY created_at DESC`,
-      [userId, cleanEmail, cleanPhone]
-    );
-
-    if (res && res.rows.length > 0) {
-      return res.rows.map(mapRowToOrder);
-    }
-
-    return Array.from(localCache.orders.values())
-      .filter((o) => o.userId === userId || (cleanEmail && o.customerEmail?.toLowerCase() === cleanEmail))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  async getOrdersByUser(userId:string, _email?:string|null, _phone?:string|null):Promise<DBOrder[]> {
+    const result=await query("SELECT * FROM orders WHERE user_id=$1 ORDER BY created_at DESC",[userId]);
+    return result ? result.rows.map(mapRowToOrder) : Array.from(localCache.orders.values()).filter(o=>o.userId===userId);
   },
 
   async getOrder(idOrToken: string): Promise<DBOrder | null> {
@@ -807,7 +790,7 @@ export const dikorDB = {
         id: r.id,
         userId: r.user_id ?? null,
         customerEmail: r.customer_email ?? null,
-        trackingToken: r.tracking_token || r.id,
+        trackingToken: r.tracking_token || "",
         status: (r.status as OrderStatus) || "photos_received",
         totalPrice: split.totalPrice,
         advancePct: split.advancePct,
@@ -867,7 +850,7 @@ export const dikorDB = {
   }): Promise<DBOrder> {
     const timestamp = Date.now().toString().slice(-4);
     const orderId = `DKR-${new Date().getFullYear()}-${timestamp}${Math.floor(Math.random() * 90 + 10)}`;
-    const trackingToken = `tk_${Math.random().toString(36).substring(2, 10)}`;
+    const trackingToken = `tk_${crypto.randomUUID()}`;
     const finalPrice =
       typeof data.totalPrice === "number"
         ? data.totalPrice
@@ -1109,10 +1092,13 @@ export const dikorDB = {
     }
 
     vals.push(id);
-    const res = await query(
-      `UPDATE orders SET ${sets.join(", ")} WHERE id = $${idx} RETURNING *`,
-      vals
-    );
+    let guard="";
+    if(patch.totalPrice!==undefined){
+      vals.push(patch.totalPrice);
+      guard=" AND (NOT coalesce(advance_paid,false) OR price=$"+vals.length+")";
+    }
+    const res=await query(`UPDATE orders SET ${sets.join(", ")} WHERE id = $${idx}${guard} RETURNING *`,vals);
+    if(res && !res.rowCount)return null;
 
     if (res && res.rows.length > 0) {
       return mapRowToOrder(res.rows[0]);
@@ -1207,38 +1193,14 @@ export const dikorDB = {
   },
 
   // ---- CLAIM GUEST ORDERS ----
-  async claimGuestOrders(userId: string, email?: string | null, phone?: string | null): Promise<number> {
-    if (!email && !phone) return 0;
-    const cleanEmail = email ? email.trim().toLowerCase() : null;
-    const cleanPhone = phone ? phone.replace(/\D/g, "") : null;
-
-    const res = await query(
-      `UPDATE orders
-       SET user_id = $1
-       WHERE (user_id IS NULL OR user_id = 'u_guest' OR user_id LIKE 'usr_%')
-         AND (
-           ($2::text IS NOT NULL AND customer_email ILIKE $2)
-           OR ($3::text IS NOT NULL AND phone = $3)
-         )
-       RETURNING id`,
-      [userId, cleanEmail, cleanPhone]
-    );
-
-    if (res && res.rowCount !== null) {
-      return res.rowCount;
-    }
-
-    let claimed = 0;
-    for (const o of localCache.orders.values()) {
-      const isGuestOrUser = !o.userId || o.userId === "u_guest" || o.userId.startsWith("usr_");
-      const emailMatch = Boolean(cleanEmail && o.customerEmail?.toLowerCase() === cleanEmail);
-      const phoneMatch = Boolean(cleanPhone && o.customerPhone?.replace(/\D/g, "") === cleanPhone);
-      if (isGuestOrUser && (emailMatch || phoneMatch)) {
-        o.userId = userId;
-        claimed += 1;
-      }
-    }
-    return claimed;
+  async claimGuestOrders(userId:string,email?:string|null,_phone?:string|null) {
+    if (!email) return 0;
+    const clean=email.trim().toLowerCase();
+    const result=await query("UPDATE orders SET user_id=$1 WHERE (user_id IS NULL OR user_id='u_guest') AND lower(customer_email)=$2",[userId,clean]);
+    if(result) return result.rowCount||0;
+    let n=0;
+    for(const o of localCache.orders.values()) if((!o.userId||o.userId==='u_guest') && o.customerEmail?.toLowerCase()===clean){o.userId=userId;n++;}
+    return n;
   },
 
   // ---- PAYMENTS ----
@@ -1434,7 +1396,7 @@ function mapRowToOrder(r: Record<string, any>): DBOrder {
 
   return {
     id: r.id,
-    trackingToken: r.tracking_token || r.id,
+    trackingToken: r.tracking_token || "",
     userId: r.user_id,
     customerName: r.customer_name || "Customer",
     customerEmail: r.customer_email || null,

@@ -1,10 +1,10 @@
 "use client";
 import { STATUS_LABELS, type OrderStatus } from "@/lib/types";
 
-const ORDER: OrderStatus[] = ["photos_received", "advance_paid", "in_production", "approval_shared", "approved", "shipped", "delivered"];
+const ORDER: OrderStatus[] = ["photos_received", "advance_paid", "in_production", "shipped", "delivered"];
 
 export default function OrderTimeline({ status, compact = false }: { status: OrderStatus; compact?: boolean }) {
-  const idx = ORDER.indexOf(status==="balance_paid" || status==="balance_pending"?"approved":status==="advance_pending"?"photos_received":status==="changes_requested"?"approval_shared":status);
+  const idx = ORDER.indexOf(["balance_paid","balance_pending","approval_shared","approved","changes_requested"].includes(status)?"in_production":status==="advance_pending"?"photos_received":status);
   return (
     <ol className={`relative ${compact ? "space-y-3" : "space-y-0"}`}>
       {ORDER.map((s, i) => {

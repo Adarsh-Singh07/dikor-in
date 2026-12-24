@@ -62,14 +62,13 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => {
-    setOpen(false);
-    setCartCount(getSavedCartCount());
+    const sync = requestAnimationFrame(()=>{setOpen(false);setCartCount(getSavedCartCount());});
     const onCart = (e: Event) => {
       const count = (e as CustomEvent<{ count?: number }>).detail?.count;
       setCartCount(typeof count === "number" ? count : getSavedCartCount());
     };
     window.addEventListener(CART_UPDATED_EVENT, onCart);
-    return () => window.removeEventListener(CART_UPDATED_EVENT, onCart);
+    return () => {cancelAnimationFrame(sync);window.removeEventListener(CART_UPDATED_EVENT, onCart);};
   }, [pathname]);
 
   useEffect(() => {

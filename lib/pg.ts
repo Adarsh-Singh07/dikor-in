@@ -4,7 +4,10 @@ let poolInstance: Pool | null = null;
 
 export function getPgPool(): Pool | null {
   const connStr = process.env.DATABASE_URL || process.env.DIRECT_URL;
-  if (!connStr) return null;
+  if (!connStr) {
+    if (process.env.VERCEL || (process.env.NODE_ENV==="production" && process.env.DIKOR_LOCAL_TEST!=="1")) throw new Error("DIKOR database configuration required");
+    return null;
+  }
 
   if (!poolInstance) {
     poolInstance = new Pool({
@@ -34,7 +37,7 @@ export async function query<T extends QueryResultRow = any>(
   try {
     return await pool.query<T>(text, params);
   } catch (err) {
-    console.error("[PostgreSQL Query Error]:", { text, error: err });
-    return null;
+    console.error("Database operation failed", (err as {code?:string}).code);
+    throw new Error("Database operation failed");
   }
 }

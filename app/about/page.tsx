@@ -6,9 +6,10 @@ import { BreadcrumbJsonLd } from "@/components/JsonLd";
 import { BRAND_ATTRIBUTION, DELIVERY_WINDOW_TEXT, DISPATCH_DAYS, INCLUDED_ALWAYS } from "@/lib/catalog";
 
 export const metadata: Metadata = {
-  title: "About DIKOR",
+  title: "About our studio",
   description:
     "Meet DIKOR (A Brand of Qanimo) in Jalandhar, Punjab — our PLA 3D printing and hand-painting studio crafting custom pet miniatures delivered across India.",
+  openGraph:{"type": "website", "siteName": "DIKOR", "locale": "en_IN", "title": "About our studio · DIKOR", "description": "Meet DIKOR (A Brand of Qanimo) in Jalandhar, Punjab — our PLA 3D printing and hand-painting studio crafting custom pet miniatures delivered across India.", "url": "https://dikor.in/about", "images": ["/og/dikor-og.png"]},
   alternates: { canonical: "/about" },
 };
 

@@ -8,14 +8,20 @@ import {db} from "@/lib/store";
 import {productPrice} from "@/lib/catalog";
 export const dynamic="force-dynamic";
 export const metadata: Metadata = {
-  title: "Custom Cat Miniatures",
+  title: "Custom Cat Miniatures From Your Photos",
   description:
-    "Custom hand-painted pet miniatures from your photos. Delivered across India.",
+    "Capture your cat’s coat, whiskers and tail in a hand-painted miniature. Compare sizes and see which photos to send to our Jalandhar studio.",
+  openGraph:{"type": "website", "siteName": "DIKOR", "locale": "en_IN", "title": "Custom Cat Miniatures From Your Photos · DIKOR", "description": "Capture your cat’s coat, whiskers and tail in a hand-painted miniature. Compare sizes and see which photos to send to our Jalandhar studio.", "url": "https://dikor.in/keepsakes/cats", "images": ["/images/cat-figurine-card.jpg"]},
   alternates: { canonical: "/keepsakes/cats" },
 };
 
 export default async function KeepsakesPage() {
  const product=(await db.getProducts()).find(p=>p.id==="prod_cats");
+  const sizes=product?.sizes.filter(size=>Number(size.price)>0) ?? [];
+  const offers=sizes.map(size=>({
+    "@type":"Offer",name:size.label,price:Number(size.price),priceCurrency:"INR",
+    availability:"https://schema.org/InStock",url:"https://dikor.in/order?product=prod_cats"
+  }));
   return (
     <div className="mx-auto max-w-7xl px-5 pb-28 pt-28 md:px-8 md:pt-32">
       <BreadcrumbJsonLd
@@ -32,6 +38,7 @@ export default async function KeepsakesPage() {
           image: ["https://dikor.in/images/cat-figurine-card.jpg", "https://dikor.in/images/cat-figurine.jpg"],
           description:
             "A hand-painted miniature from your photos.",
+          ...(offers.length ? {offers} : {}),
           brand: { "@type": "Brand", name: "DIKOR" },
         }}
       />
@@ -60,6 +67,10 @@ export default async function KeepsakesPage() {
         <div className="space-y-6 lg:col-span-6">
           {product && <p className="font-display text-2xl text-gold-dark">{productPrice(product)}</p>}
 
+          <ul className="space-y-1 text-sm">
+            {sizes.map(size=><li key={size.id}>{size.label} · ₹{Number(size.price).toLocaleString("en-IN")}</li>)}
+          </ul>
+          <p className="text-sm leading-relaxed">Include a front view of your cat’s eyes and whiskers. Photos of both sides and the tail help us match stripes, patches and the colour of each paw.</p>
           <ul className="space-y-2 text-sm text-charcoal-soft">
             {INCLUDED_ALWAYS.map((item) => (
               <li key={item} className="flex items-start gap-2.5">

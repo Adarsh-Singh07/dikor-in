@@ -1,3 +1,4 @@
+import { limitRequest } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, err } from "@/lib/api-lib";
 import { dikorDB, type DBOrder, type DBProduct } from "@/lib/db";
@@ -154,8 +155,7 @@ ${ragContext}
 - Total Orders: ${snapshot.totalOrders}
 - Awaiting production: ${snapshot.counts.waitingSculpt}
 - In Production (Printing & Painting): ${snapshot.counts.inProduction}
-- WhatsApp review / Changes Requested: ${snapshot.counts.pendingReview}
-- Approved / Ready to Ship: ${snapshot.counts.readyToShip}
+- Ready to ship: ${snapshot.counts.readyToShip}
 - Shipped: ${snapshot.counts.shipped}
 - Delivered: ${snapshot.counts.delivered}
 - Proof Videos >7 days post-delivery: ${snapshot.counts.expiredProofVideosOver7d}
@@ -307,14 +307,16 @@ function buildDeterministicAdminReply(
     `**Today's DIKOR Studio Queue (${snapshot.totalOrders} total orders):**`,
     `- Awaiting production: ${snapshot.counts.waitingSculpt}`,
     `- In production (PLA print & hand-paint): ${snapshot.counts.inProduction}`,
-    `- WhatsApp review / tweaks: ${snapshot.counts.pendingReview}`,
-    `- Approved / ready to ship: ${snapshot.counts.readyToShip}`,
+    `- Ready to ship: ${snapshot.counts.readyToShip}`,
     `- Shipped: ${snapshot.counts.shipped} | Delivered: ${snapshot.counts.delivered}`,
     `- Cleanup queue: ${snapshot.counts.expiredProofVideosOver7d} expired proof videos (>7d), ${snapshot.counts.purgeablePhotosOver30d} purgeable photo sets (>30d)`,
   ].join("\n");
 }
 
 export async function POST(req: NextRequest) {
+  const quota = await limitRequest(req,"chat",40,60);
+  if (quota) return quota;
+
   const body = await req.json().catch(() => null);
   const rawMessages = Array.isArray(body?.messages) ? body.messages : [];
 

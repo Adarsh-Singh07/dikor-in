@@ -1,3 +1,5 @@
+import {privateUpload} from "@/lib/private-media";
+import { limitRequest } from "@/lib/rate-limit";
 import { NextRequest } from "next/server";
 import { err, getSessionUser, json } from "@/lib/api-lib";
 import {
@@ -13,6 +15,9 @@ const ALLOWED_FOLDERS = ["uploads", "orders", "proof-videos", "references", "gif
 
 // POST /api/media/upload (authenticated multipart/form-data or raw binary fallback)
 export async function POST(req: NextRequest) {
+  const quota = await limitRequest(req,"media/upload",40,600);
+  if (quota) return quota;
+
   const me = await getSessionUser(req);
   if (!me) {
     return err("Please sign in to upload photos or media.", 401);
@@ -100,6 +105,11 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    if (folder!=="gifting" || me.role!=="admin") {
+      if(me.role!=="admin" && !contentType.startsWith("image/")) return err("Please choose a photo.",400);
+      return json(await privateUpload(me.id,contentType,buffer.byteLength,buffer));
+    }
+    if(!contentType.startsWith("image/")) return err("Please choose a product image.",400);
     const uploaded = await uploadBufferDirect({
       buffer,
       filename,
@@ -119,8 +129,7 @@ export async function POST(req: NextRequest) {
       201
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to store uploaded media";
-    console.error("[/api/media/upload] Error:", message);
-    return err(message, 503);
+    console.error("Media upload unavailable");
+    return err("Could not upload this file. Please retry or contact the studio.",503);
   }
 }

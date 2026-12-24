@@ -1,71 +1,45 @@
-// Demo session handling :  HMAC-signed cookie. Demo only, not production auth.
+import { randomBytes, createHash } from "node:crypto";
+import { getPgPool } from "./pg";
 import type { Role } from "./store";
 
 export const COOKIE_NAME = "dikor_session";
-const SECRET = process.env.DIKOR_SESSION_SECRET || "dikor-dev-session-key-override-in-prod";
-const MAX_AGE = 7 * 24 * 3600; // 7 days
+const MAX_AGE = 7 * 24 * 3600;
+type Session = { userId: string; role: Role; exp: number };
+const memory = ((globalThis as any).__dikorSessions ??= new Map<string,Session>()) as Map<string,Session>;
+const digest = (token: string) => createHash("sha256").update(token).digest("hex");
 
-function b64urlEncode(bytes: Uint8Array): string {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export async function signSession(userId: string, role: Role) {
+  const token = randomBytes(32).toString("base64url");
+  const exp = Date.now() + 1000 * (role === "admin" ? 8 * 3600 : MAX_AGE);
+  const pool = getPgPool();
+  if (pool) await pool.query(
+    "insert into dikor_private.sessions(digest,user_id,role,expires_at) values ($1,$2,$3,$4)",
+    [digest(token),userId,role,new Date(exp)]);
+  else memory.set(digest(token),{userId,role,exp});
+  return token;
 }
 
-function b64urlDecode(s: string): Uint8Array {
-  s = s.replace(/-/g, "+").replace(/_/g, "/");
-  while (s.length % 4) s += "=";
-  const bin = atob(s);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-async function hmac(data: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(SECRET),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(data));
-  return b64urlEncode(new Uint8Array(sig));
-}
-
-export interface Session {
-  userId: string;
-  role: Role;
-  exp: number;
-}
-
-export async function signSession(userId: string, role: Role): Promise<string> {
-  const payload = b64urlEncode(new TextEncoder().encode(JSON.stringify({ userId, role, exp: Date.now() + MAX_AGE * 1000 })));
-  const sig = await hmac(payload);
-  return `${payload}.${sig}`;
-}
-
-export async function verifySession(token: string | undefined | null): Promise<Session | null> {
-  if (!token) return null;
-  const [payload, sig] = token.split(".");
-  if (!payload || !sig) return null;
-  const expected = await hmac(payload);
-  if (sig !== expected) return null;
-  try {
-    const data = JSON.parse(new TextDecoder().decode(b64urlDecode(payload))) as Session;
-    if (data.exp < Date.now()) return null;
-    if (!data.userId || (data.role !== "customer" && data.role !== "admin")) return null;
-    return data;
-  } catch {
-    return null;
+export async function verifySession(token?: string | null): Promise<Session | null> {
+  if (!token || token.length !== 43) return null;
+  const pool = getPgPool();
+  if (!pool) {
+    const s = memory.get(digest(token));
+    return s && s.exp>Date.now() ? s : null;
   }
+  const result = await pool.query(
+    'select s.user_id as "userId",s.role,extract(epoch from expires_at)*1000 as exp from dikor_private.sessions s join users u on s.user_id=u.id and s.role=u.role where digest=$1 and expires_at>now()',
+    [digest(token)]);
+  return result.rows[0] || null;
 }
 
-export function sessionCookie(token: string): string {
-  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax${secure}; Max-Age=${MAX_AGE}`;
+export async function revokeSession(token?: string, userId?: string) {
+  const pool=getPgPool();
+  if (pool) await pool.query("delete from dikor_private.sessions where digest=$1 or user_id=$2",[digest(token||""),userId||null]);
+  else for (const [key,value] of memory) if(key===digest(token||"") || value.userId===userId) memory.delete(key);
 }
 
-export function clearSessionCookie(): string {
+export function sessionCookie(token: string) {
   const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-  return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax${secure}; Max-Age=0`;
+  return COOKIE_NAME+"="+token+"; Path=/; HttpOnly; SameSite=Lax"+secure+"; Max-Age="+(token ? MAX_AGE : 0);
 }
+export const clearSessionCookie=()=>sessionCookie("");

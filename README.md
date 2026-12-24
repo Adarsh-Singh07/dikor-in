@@ -1,45 +1,17 @@
-# DIKOR — dikor.in (Demo v1)
+# DIKOR
 
-Premium demo website for DIKOR, a custom 3D-printing gifting studio (from Instagram @dikor_in).
-Warm gifting-atelier aesthetic: cream, champagne, rose-gold, gold — **not** tech-dark.
+Pet miniature storefront and studio console for dikor.in. Runs on Node 24, Next.js 16 and PostgreSQL.
 
-## Run locally
+## Local verification
 
-```bash
-npm install
-npm run dev      # http://localhost:3000
-npm run build    # production build (must pass clean)
-```
+Run `npm ci`, `npm test`, `npm run lint` and `npm run build`. Use `npm run dev` for development. Use an isolated project for QA. For offline UI tests only, leave both database URLs empty and set `DIKOR_LOCAL_TEST=1` with a disposable `DIKOR_ADMIN_EMAIL` and `DIKOR_ADMIN_PASS`. This fixture is disabled on Vercel. It cannot process real payments or private uploads.
 
-## Demo accounts
+## Deployment
 
-| Role     | Email             | Password |
-|----------|-------------------|----------|
-| Customer | customer@demo.in  | demo123  |
-| Admin    | admin@demo.in     | admin123 |
-
-One-tap fill buttons are on the `/auth` page.
-
-## Demo walkthrough (full order pipeline)
-
-1. Sign in as **customer@demo.in** → **+ New order** → upload photos, submit.
-2. Sign in as **admin@demo.in** → open the order → **Send quote** (price + timeline).
-3. As customer: open order → **Pay advance** (mock — no real charge).
-4. As admin: upload a **demo video** file → shared with customer.
-5. As customer: **Approve** (or *Request changes* — revisions included).
-6. As admin: **Start production** → update stage → **Mark ready — request balance**.
-7. As customer: **Pay balance** → order **completed**.
-
-## Architecture
-
-- Next.js 14 App Router + TypeScript + Tailwind
-- three.js / react-three-fiber hero (abstract keepsake sculpture, warm studio light)
-- Lenis smooth scroll + Framer Motion reveals
-- Backend = Next.js Route Handlers only; in-memory demo store (`lib/store.ts`), seeded
-- Auth = HMAC-signed cookie sessions (demo credentials, demo only)
-- Uploads stored as base64 data URLs (demo); payments are mock UI
-- PWA: `app/manifest.ts`, generated icons, `public/sw.js`
-
-## Order pipeline
-
-`submitted → quoted → advance_paid → demo_shared → approved → in_production → ready_for_balance → completed`
+- Apply the SQL migrations once before deploying. The server uses `DATABASE_URL` or `DIRECT_URL` with access to the private schema. Keep private tables outside the Data API. Moving to server sessions requires a fresh login.
+- Set `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL`. Studio sign-in requires the password and emailed code. Verify delivery to the actual admin before accepting orders.
+- Configure `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and server-only `SUPABASE_SERVICE_ROLE_KEY`. New references use the private dikor-order-media bucket. Verify one upload and owner/admin viewing. Legacy public URLs require a separate migration with a backup before retiring old objects.
+- Keep Razorpay in test mode until end-to-end confirmation. Set matching `NEXT_PUBLIC_RAZORPAY_KEY_ID`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and a separate `RAZORPAY_WEBHOOK_SECRET`. Subscribe https://dikor.in/api/razorpay/webhook to payment.captured, order.paid and refund.processed. Set `CRON_SECRET` for scheduled reconciliation and cleanup. Check a test capture, receipt and refund before switching credentials.
+- Admin catalogue edits control variant prices. Homepage pricing uses the lowest positive active option. Custom quote items defer payment.
+- Order stages are order received, full payment, printing and painting, shipped and delivered. Pre-dispatch conversations happen on WhatsApp. Legacy column names remain for existing accounting records. Confirm manual payment only after verifying funds. The transaction fields are optional.
+- Instagram images in public/studio use the original reel identifiers. Google excerpts in components/Reviews.tsx are manually curated. Update them from the public profile as needed.

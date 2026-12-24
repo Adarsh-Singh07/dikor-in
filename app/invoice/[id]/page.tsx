@@ -21,6 +21,7 @@ interface OrderData {
   material?: string;
   city: string;
   totalPrice: number;
+  status?: string;
   advancePct?: number;
   advanceAmount: number;
   balanceAmount: number;
@@ -109,33 +110,10 @@ export default function InvoicePage() {
     year: "numeric",
   });
 
-  const advPct = order.advancePct || 100;
-  const balPct = Math.max(0, 100 - advPct);
   const total = order.totalPrice || 0;
-  const advTotal =
-    typeof order.advanceAmount === "number" && order.advanceAmount > 0
-      ? order.advanceAmount
-      : total
-        ? Math.round((total * advPct) / 100)
-        : 0;
-  const balTotal =
-    typeof order.balanceAmount === "number"
-      ? order.balanceAmount
-      : total
-        ? Math.max(0, total - advTotal)
-        : 0;
-  const advPaidAmt = order.advancePaid ? advTotal : 0;
-  const balPaidAmt = order.balancePaid ? balTotal : 0;
-  const balanceDue = Math.max(0, total - advPaidAmt - balPaidAmt);
-
-  const isPaidFull =
-    total > 0 && order.advancePaid && (order.balancePaid || balTotal === 0 || balanceDue === 0);
-
-  const statusLabel = isPaidFull
-    ? "PAID IN FULL"
-    : order.advancePaid
-      ? "PART PAID"
-      : "PAYMENT DUE";
+  const paid = (order.advancePaid ? order.advanceAmount : 0) + (order.balancePaid ? order.balanceAmount : 0);
+  const isPaidFull = total > 0 && paid >= total;
+  const statusLabel = isPaidFull ? "PAID" : order.status==="cancelled" ? "CANCELLED" : "PAYMENT DUE";
 
   const statusToneCls = isPaidFull
     ? "border-[#1D4E32]/35 bg-[#EFF5F0] text-[#1D4E32]"
@@ -202,8 +180,7 @@ export default function InvoicePage() {
                 <p className="font-bold text-[#1C1917]">DIKOR · A Brand of Qanimo</p>
                 <p>Jalandhar, Punjab, India · PIN 144001</p>
                 <p>
-                  Primary Email: <span className="font-medium text-[#1C1917]">orders@dikor.in</span> · Support:{" "}
-                  <span className="font-medium text-[#1C1917]">dikorgifts@gmail.com</span>
+                  Email: orders@dikor.in
                 </p>
                 <p>
                   WhatsApp: <span className="font-medium text-[#1C1917]">+91 98780 70123</span> ·{" "}
@@ -233,12 +210,6 @@ export default function InvoicePage() {
                 <div className="flex justify-between gap-4 sm:justify-end print:justify-end">
                   <dt>Issue Date:</dt>
                   <dd className="font-semibold text-[#1C1917]">{issueDate}</dd>
-                </div>
-                <div className="flex justify-between gap-4 sm:justify-end print:justify-end">
-                  <dt>Payment:</dt>
-                  <dd className="font-semibold text-[#1C1917]">
-                    {statusLabel}
-                  </dd>
                 </div>
               </dl>
             </div>
@@ -415,7 +386,7 @@ export default function InvoicePage() {
                 Payment Terms &amp; 48h Transit Cover
               </h3>
               <p>
-                1. {advPct===100 ? "Full payment before production." : "Payment as agreed at checkout."} Approval via WhatsApp.
+                1. Full payment before production. Approval via WhatsApp.
               </p>
               <p>
                 2. Custom made-to-order pieces are covered by our 48-hour unboxing transit damage replacement guarantee when shared with an unedited unboxing video via WhatsApp (+91 98780 70123) or orders@dikor.in.
@@ -440,34 +411,8 @@ export default function InvoicePage() {
                   <span>Gross Total</span>
                   <span className="font-semibold">₹{total.toLocaleString("en-IN")}</span>
                 </div>
-                <div className="flex justify-between text-[#1D4E32]">
-                  <span>
-                    Payment ({order.advancePaid ? "Paid" : "Pending"})
-                  </span>
-                  <span className="font-semibold">
-                    {order.advancePaid
-                      ? `-₹${advPaidAmt.toLocaleString("en-IN")}`
-                      : `₹${advTotal.toLocaleString("en-IN")}`}
-                  </span>
-                </div>
-                {balPct > 0 && (
-                  <div className="flex justify-between text-[#1D4E32]">
-                    <span>
-                      Balance ({order.balancePaid ? "Paid" : "Pending"})
-                    </span>
-                    <span className="font-semibold">
-                      {order.balancePaid
-                        ? `-₹${balPaidAmt.toLocaleString("en-IN")}`
-                        : `₹${balTotal.toLocaleString("en-IN")}`}
-                    </span>
-                  </div>
-                )}
-                <div className="flex justify-between border-t border-[#1C1917]/20 pt-2.5 text-sm font-bold text-[#1C1917]">
-                  <span>Balance Due</span>
-                  <span className={balanceDue === 0 ? "text-[#1D4E32]" : "text-[#1C1917]"}>
-                    {balanceDue === 0 ? "₹0.00 (PAID)" : `₹${balanceDue.toLocaleString("en-IN")}`}
-                  </span>
-                </div>
+                <div className="flex justify-between"><span>Amount received</span><span>₹{paid.toLocaleString("en-IN")}</span></div>
+                {!isPaidFull && order.status!=="cancelled" && <div className="flex justify-between"><span>Amount due</span><strong>₹{(total-paid).toLocaleString("en-IN")}</strong></div>}
               </div>
             </div>
           </section>

@@ -3,20 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { StatusPill } from "@/components/ui";
-import { inr, advanceAmount, balanceAmount, type Order } from "@/lib/types";
+import { inr, type Order } from "@/lib/types";
 
 type TabKey = "all" | "action" | "studio" | "delivered";
 
 function needsCustomerAction(o: Order): boolean {
   if (o.status === "cancelled") return false;
-  const advDue = !o.advancePaid && o.totalPrice >= 100 && advanceAmount(o) >= 1;
-  const balDue =
-    !o.balancePaid &&
-    o.advancePaid &&
-    o.totalPrice >= 100 &&
-    balanceAmount(o) >= 1 &&
-    ["approved", "balance_pending"].includes(o.status);
-  return advDue || balDue;
+  return !o.advancePaid && o.totalPrice>=100 && o.advancePct===100;
 }
 
 function isInStudio(o: Order): boolean {

@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   title: "Prices & FAQ",
   description:
     "DIKOR orders, photo tips, payment, WhatsApp approvals and delivery.",
+  openGraph:{"type": "website", "siteName": "DIKOR", "locale": "en_IN", "title": "Prices & FAQ · DIKOR", "description": "DIKOR orders, photo tips, payment, WhatsApp approvals and delivery.", "url": "https://dikor.in/faq", "images": ["/og/dikor-og.png"]},
   alternates: { canonical: "/faq" },
 };
 

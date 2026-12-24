@@ -26,7 +26,7 @@ export const PRODUCT_SIZES: PetSizeOption[] = [
     label: "5-inch · Custom Dog Miniature",
     shortLabel: "5-inch",
     category: "Dogs",
-    price: 2600,
+    price: 2500,
     detail: "Desk & shelf scale in PLA 3D print + hand-painted finish, free personalised name included",
   },
   {
@@ -35,7 +35,7 @@ export const PRODUCT_SIZES: PetSizeOption[] = [
     label: "6-inch · Custom Dog Miniature",
     shortLabel: "6-inch",
     category: "Dogs",
-    price: 3300,
+    price: 3200,
     detail: "Larger display proportion with deeper fur & facial detail, free personalised name included",
   },
   {
@@ -44,7 +44,7 @@ export const PRODUCT_SIZES: PetSizeOption[] = [
     label: "5-inch · Custom Cat Miniature",
     shortLabel: "5-inch",
     category: "Cats",
-    price: 2600,
+    price: 2500,
     detail: "Compact feline portrait in PLA 3D print + hand-painted finish, free personalised name included",
   },
   {
@@ -53,7 +53,7 @@ export const PRODUCT_SIZES: PetSizeOption[] = [
     label: "6-inch · Custom Cat Miniature",
     shortLabel: "6-inch",
     category: "Cats",
-    price: 3300,
+    price: 3200,
     detail: "Larger feline sculpture with finer whisker & coat detailing, free personalised name included",
   },
 ];
@@ -77,7 +77,7 @@ export const CATEGORIES: Category[] = [
     key: "Dogs",
     title: "Custom Dog Miniature",
     tagline: "Your dog, crafted by hand",
-    fromPrice: "₹2,600",
+    fromPrice: "₹2,500",
     priceConfirmed: true,
     image: "/images/hero-dog.webp",
     copy: "Hand-painted from your photos.",
@@ -87,7 +87,7 @@ export const CATEGORIES: Category[] = [
     key: "Cats",
     title: "Custom Cat Miniature",
     tagline: "Your cat, captured in detail",
-    fromPrice: "₹2,600",
+    fromPrice: "₹2,500",
     priceConfirmed: true,
     image: "/images/cat-figurine-card.jpg",
     copy: "Hand-painted from your photos.",
@@ -118,14 +118,21 @@ export interface Faq {
   a: string;
 }
 
-export function productPrice(p: { sizes?: { price?: number | null }[]; basePrice: number }) {
+export function minimumPrice(p: { sizes?: { price?: number | null }[]; basePrice: number }) {
   const prices = (p.sizes || []).map((s) => Number(s.price)).filter((n) => n > 0);
-  const min = prices.length ? Math.min(...prices) : p.basePrice;
+  return prices.length ? Math.min(...prices) : p.basePrice;
+}
+export function startingPrice(products: (Parameters<typeof minimumPrice>[0] & {isActive?:boolean;id?:string})[]) {
+  const amounts = products.filter(p=>p.isActive!==false && p.id!=="prod_base").map(minimumPrice).filter(n=>Number.isFinite(n)&&n>0);
+  return amounts.length ? "From " + inr(Math.min(...amounts)) : "";
+}
+export function productPrice(p: Parameters<typeof minimumPrice>[0]) {
+  const min = minimumPrice(p);
   return min > 0 ? `From ${inr(min)}` : "WhatsApp quote";
 }
 
 export const DISPLAY_BASE_POLICY =
-  "Display bases shown in photos are for presentation only. DIKOR does not include them with miniatures or sell them separately.";
+  "We sell the miniature on its own. We don’t supply or sell display bases.";
 
 export const FAQS: Faq[] = [
   {
@@ -150,7 +157,7 @@ export const FAQS: Faq[] = [
   },
   {
     q: "Can I cancel?",
-    a: "Cancel before sculpting for a full refund. After work starts, the refund depends on materials and artist hours. Approved custom pieces are non-returnable.",
+    a: "Contact us on WhatsApp within 24 hours of placing your order to request cancellation. The studio may approve a request only if work has not started. Once we begin making your miniature, we can’t cancel the order.",
   },
   {
     q: "How long does delivery take?",
@@ -170,7 +177,7 @@ export interface FlowStep {
 }
 
 export const FLOW_STEPS: FlowStep[] = [
-  { n: 1, title: "Choose your miniature", copy: "Pick a size, add a name and tell us about the pose or markings." },
+  { n: 1, title: "Choose your miniature", copy: "Pick a size, add a name and tell us about distinctive markings." },
   {
     n: 2,
     title: "Photos and payment",
@@ -211,7 +218,7 @@ export function priceFor(categoryKey: string, sizeId?: string): number | null {
     if (opt) return opt.price;
   }
   if (categoryKey === "Dogs" || categoryKey === "Cats" || categoryKey === "Pets") {
-    return 2600;
+    return 2500;
   }
   return null;
 }

@@ -123,7 +123,7 @@ function buildStaticAndCatalogChunks(products: DBProduct[]): RagChunk[] {
     id: "returns_cancellations",
     title: "Return, Refund, Revisions & Cancellation Policy",
     category: "policy",
-    text: "Approve or request free tweaks on WhatsApp before dispatch. Cancel before sculpting for a full refund. After work starts, refunds depend on materials and artist hours. Finished approved pieces are non-returnable. For transit damage, send your order ID and a continuous unedited unboxing video showing the shipping label and damage within 48 hours of delivery for repair or replacement.",
+    text: "Approve or request free tweaks on WhatsApp before dispatch. Contact us on WhatsApp within 24 hours of placing your order to request cancellation. The studio may approve a request only if work has not started. Once we begin making your miniature, we can’t cancel the order. Finished approved pieces are non-returnable. For transit damage, send your order ID and a continuous unedited unboxing video showing the shipping label and damage within 48 hours of delivery for repair or replacement.",
     keywords: ["return", "refund", "cancel", "cancellation", "damage", "broken", "tweak", "revision", "replace", "unboxing"],
   });
 
@@ -160,7 +160,7 @@ function buildStaticAndCatalogChunks(products: DBProduct[]): RagChunk[] {
     id: "contact_support",
     title: "Studio Contact & Support Channels",
     category: "logistics",
-    text: `Brand: DIKOR (${BRAND_ATTRIBUTION}). Location: Jalandhar, Punjab (144001). WhatsApp Studio: +91 98780 70123 (${WHATSAPP_LINK}). Order Emails: orders@dikor.in, Support: dikorgifts@gmail.com. Instagram: @dikor_in.`,
+    text: `Brand: DIKOR (${BRAND_ATTRIBUTION}). Location: Jalandhar, Punjab (144001). WhatsApp Studio: +91 98780 70123 (${WHATSAPP_LINK}). Order Emails: orders@dikor.in. Instagram: @dikor_in.`,
     keywords: ["contact", "whatsapp", "phone", "email", "instagram", "address", "location", "support"],
   });
 

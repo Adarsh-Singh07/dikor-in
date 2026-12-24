@@ -3,7 +3,7 @@ import { dikorDB } from "@/lib/db";
 import { publicUser } from "@/lib/store";
 import { getSessionUser, json, err } from "@/lib/api-lib";
 import { hashPassword, verifyPassword } from "@/lib/crypto-auth";
-import { signSession, sessionCookie } from "@/lib/auth";
+import { revokeSession,signSession, sessionCookie } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +65,7 @@ export async function PATCH(req: NextRequest) {
       return err("Enter a valid email address", 400);
     }
     if (nextEmail !== (current.email || "").toLowerCase()) {
+      if(!body.currentPassword || !current.password || !verifyPassword(String(body.currentPassword),current.password)) return err("Confirm your password to change email.",403);
       const taken = await dikorDB.findUserByEmail(nextEmail);
       if (taken && taken.id !== current.id) {
         return err("That email is already linked to another account", 409);
@@ -92,7 +93,8 @@ export async function PATCH(req: NextRequest) {
 
   const profile = publicUser(updated);
   const res = json({ profile });
-  // Keep session cookie fresh if user exists
+  if(!patch.password && !patch.email) return res;
+  await revokeSession(undefined,current.id);
   const token = await signSession(updated.id, updated.role);
   res.headers.set("Set-Cookie", sessionCookie(token));
   return res;

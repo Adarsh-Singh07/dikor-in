@@ -8,7 +8,7 @@ import { StatusPill } from "@/components/ui";
 import { useAuth, api } from "@/lib/client";
 import { whatsappOrderLink } from "@/lib/catalog";
 import { startRazorpayCheckout, prefetchRazorpayCheckout } from "@/lib/razorpay-client";
-import { inr, advanceAmount, balanceAmount, type Order } from "@/lib/types";
+import { inr, type Order } from "@/lib/types";
 export default function OrderDetail({ id, backHref }: { id: string; backHref: string }) {
   const { me } = useAuth();
   const [order, setOrder] = useState<Order | null>(null);
@@ -46,13 +46,13 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
   }, [id]);
 
   const tokenQs = trackingToken ? `?token=${encodeURIComponent(trackingToken)}` : "";
-  const handleInitiatePayment = async (type: "advance" | "balance") => {
+  const handleInitiatePayment = async (type: "full") => {
     if (!order) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const amountInr = type === "advance" ? advanceAmount(order) : balanceAmount(order);
+      const amountInr = order.totalPrice;
       const payLabel = "payment";
       const result = await startRazorpayCheckout({
         amountPaise: Math.round(amountInr * 100),
@@ -108,11 +108,7 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
   if (!order) return null;
 
   const open = !["cancelled", "delivered"].includes(order.status);
-  const due = !order.advancePaid
-    ? advanceAmount(order)
-    : !order.balancePaid && ["approved", "balance_pending"].includes(order.status)
-      ? balanceAmount(order)
-      : 0;
+  const due = !order.advancePaid && order.advancePct===100 ? order.totalPrice : 0;
   const limit = 12 - order.photos.length;
   const chat = whatsappOrderLink(`I have a question about DIKOR order ${order.id}.`);
   const action =
@@ -161,13 +157,13 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
         )}
         <p className="font-semibold">
           {order.totalPrice ? `Total ${inr(order.totalPrice)}` : "Quote via WhatsApp"}
-          {order.advancePaid && (!balanceAmount(order) || order.balancePaid) ? " · Paid" : ""}
+          {order.advancePaid && (order.advancePct===100 || order.balancePaid) ? " · Paid" : ""}
         </p>
         {open && due > 0 && (
           <button
             className={action}
             disabled={busy}
-            onClick={() => handleInitiatePayment(order.advancePaid ? "balance" : "advance")}
+            onClick={() => handleInitiatePayment("full")}
           >
             Pay {inr(due)}
           </button>

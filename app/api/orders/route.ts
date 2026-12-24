@@ -1,3 +1,5 @@
+import { validatePhotos } from "@/lib/private-media";
+import { limitRequest } from "@/lib/rate-limit";
 import { NextRequest } from "next/server";
 import { db, type Category } from "@/lib/store";
 import { getSessionUser, json, err } from "@/lib/api-lib";
@@ -11,11 +13,14 @@ export async function GET(req: NextRequest) {
   if (!me) return err("Not signed in", 401);
 
   const orders = me.role === "admin" ? await db.getOrders() : await db.getOrdersByUser(me.id, me.email);
-  return json({ orders });
+  return json({ orders: me.role==="admin" ? orders : orders.map(order=>({...order,studioNotes:""})) });
 }
 
 // POST /api/orders :  customer or guest creates an order, or admin creates manual order
 export async function POST(req: NextRequest) {
+  const quota = await limitRequest(req,"orders",25,600);
+  if (quota) return quota;
+
   const me = await getSessionUser(req);
   const body = await req.json().catch(() => ({}));
 
@@ -81,6 +86,8 @@ export async function POST(req: NextRequest) {
         return err("Prices changed. Please remove the item and add it again.", 409);
       item.unitPrice = unitPrice;
       item.title = product.title;
+      item.imageUrl=product.imageUrl;
+      item.category=product.category as Category;
       item.sizeLabel = size?.label || "Standard";
       item.tagText = "";
     }
@@ -93,7 +100,7 @@ export async function POST(req: NextRequest) {
 
   // Determine owner details
   const name = customerName || (me ? me.name : "Guest Customer");
-  const email = customerEmail || (me && me.role !== "admin" ? me.email : null);
+  const email = me?.role==="customer" ? me.email : customerEmail || null;
   const phone = customerPhone || (me && me.role !== "admin" ? me.phone : null);
   const manual = me?.role === "admin" && !cleanItems.length;
   const orderSource = manual ? source || "manual_admin" : source === "whatsapp" ? "whatsapp" : "web";
@@ -101,10 +108,8 @@ export async function POST(req: NextRequest) {
   const cleanPhotos = Array.isArray(photos)
     ? photos.filter((p): p is string => typeof p === "string" && p.trim().length > 0).slice(0, 12)
     : [];
-  const cleanPhotoKeys = Array.isArray(photoKeys)
-    ? photoKeys.filter((k): k is string => typeof k === "string" && k.trim().length > 0).slice(0, 12)
-    : [];
-
+  if(!await validatePhotos(cleanPhotos,me?.id)) return err("Please upload your own order photos.",400);
+  const cleanPhotoKeys=cleanPhotos;
   const order = await db.createOrder({
     userId: me && !manual ? me.id : null,
     customerName: String(name).trim(),
@@ -126,7 +131,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (order.customerEmail) {
-    const origin = req.headers.get("origin") || process.env.NEXT_PUBLIC_SITE_URL || "https://dikor.in";
+    const origin = process.env.NEXT_PUBLIC_SITE_URL || "https://dikor.in";
     const trackingUrl = `${origin}/dashboard/orders/${order.id}?token=${order.trackingToken}`;
     sendOrderConfirmationEmail({
       to: order.customerEmail,
@@ -137,7 +142,7 @@ export async function POST(req: NextRequest) {
       totalPrice: order.totalPrice,
       advanceAmount: order.advanceAmount,
       trackingUrl,
-    }).catch((mailErr) => console.error("Order confirmation email failed:", mailErr));
+    }).catch((mailErr) => console.error("Order confirmation email failed"));
   }
 
   return json({ order }, 201);

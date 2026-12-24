@@ -1,3 +1,4 @@
+import { limitRequest } from "@/lib/rate-limit";
 import crypto from "crypto";
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
@@ -57,6 +58,9 @@ function isVerifiedOAuthEmail(supaUser: {
 }
 
 export async function POST(req: NextRequest) {
+  const quota = await limitRequest(req,"auth/google",25,600);
+  if (quota) return quota;
+
   const body = await req.json().catch(() => null);
   const accessToken = typeof body?.access_token === "string" ? body.access_token.trim() : "";
   const rawNext = typeof body?.next === "string" ? body.next : null;
@@ -100,10 +104,11 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  if(user.role==="admin") return err("Use Studio admin sign in.",403);
   await dikorDB.claimGuestOrders(user.id, user.email, user.phone);
 
   const token = await signSession(user.id, user.role);
-  const defaultDest = user.role === "admin" ? "/admin" : "/dashboard";
+  const defaultDest = "/dashboard";
   const redirectTo = explicitNext ? sanitizeNext(explicitNext, defaultDest) : defaultDest;
 
   const res = NextResponse.json({

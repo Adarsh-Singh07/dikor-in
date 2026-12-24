@@ -110,26 +110,8 @@ export const PIPELINE_STEPS: { key: string; label: string; statuses: OrderStatus
   {
     key: "production",
     label: "Printing & painting",
-    statuses: ["in_production"],
+    statuses: ["in_production","approval_shared","changes_requested","approved","balance_pending","balance_paid"],
     blurb: "Sculpted, PLA 3D printed, and hand-painted in our Jalandhar studio (ready in 8 days).",
-  },
-  {
-    key: "approval",
-    label: "WhatsApp review",
-    statuses: ["approval_shared", "changes_requested"],
-    blurb: "Reply to the studio on WhatsApp.",
-  },
-  {
-    key: "approved",
-    label: "You approved it",
-    statuses: ["approved", "balance_pending"],
-    blurb: "Getting ready to ship.",
-  },
-  {
-    key: "balance",
-    label: "Paid",
-    statuses: ["balance_paid"],
-    blurb: "Balance cleared. Packed in insured cushioned protective packaging for dispatch.",
   },
   {
     key: "shipped",
@@ -150,9 +132,9 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
   advance_pending: "Payment due",
   advance_paid: "Payment received",
   in_production: "Printing & painting",
-  approval_shared: "WhatsApp review",
+  approval_shared: "Printing & painting",
   changes_requested: "Changes requested",
-  approved: "Approved by customer",
+  approved: "Printing & painting",
   balance_pending: "Payment due",
   balance_paid: "Paid",
   shipped: "Shipped",
@@ -161,8 +143,8 @@ export const STATUS_LABELS: Record<OrderStatus, string> = {
 };
 
 export const CATEGORIES: { key: "Dogs" | "Cats" | "Gifting"; tagline: string; from: string }[] = [
-  { key: "Dogs", tagline: "Lifelike 5\" and 6\" dog keepsakes", from: "₹2,600" },
-  { key: "Cats", tagline: "Hand-painted 5\" and 6\" cat miniatures", from: "₹2,600" },
+  { key: "Dogs", tagline: "Lifelike 5\" and 6\" dog keepsakes", from: "₹2,500" },
+  { key: "Cats", tagline: "Hand-painted 5\" and 6\" cat miniatures", from: "₹2,500" },
   { key: "Gifting", tagline: "Custom 3D gifts quoted on WhatsApp", from: "Confirmed on WhatsApp" },
 ];
 

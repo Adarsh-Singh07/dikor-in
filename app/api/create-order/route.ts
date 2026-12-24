@@ -1,5 +1,8 @@
+import { mayAccess } from "@/lib/access";
+import { getPgPool } from "@/lib/pg";
+import { limitRequest } from "@/lib/rate-limit";
 import { NextRequest } from "next/server";
-import { db, advanceAmount, balanceAmount } from "@/lib/store";
+import { db } from "@/lib/store";
 import { getSessionUser, json, err } from "@/lib/api-lib";
 import { getRazorpayClient, isRazorpayAuthFailure } from "@/lib/razorpay";
 
@@ -15,6 +18,9 @@ interface CreateOrderBody {
 
 // POST /api/create-order
 export async function POST(req: NextRequest) {
+  const quota = await limitRequest(req,"create-order",30,600);
+  if (quota) return quota;
+
   let body: CreateOrderBody;
   try {
     body = (await req.json()) as CreateOrderBody;
@@ -48,22 +54,7 @@ export async function POST(req: NextRequest) {
 
     const token =
       typeof body.trackingToken === "string" ? body.trackingToken.trim() : "";
-    const isAdmin = me?.role === "admin";
-    const isOwner = Boolean(
-      me &&
-        (me.id === order.userId ||
-          (order.customerEmail &&
-            me.email &&
-            me.email.toLowerCase() === order.customerEmail.toLowerCase()))
-    );
-    const isTokenMatch = Boolean(
-      token && (order.trackingToken === token || order.id === token)
-    );
-    const isGuestOrder = !order.userId || order.userId === "u_guest";
-
-    if (!isAdmin && !isOwner && !isTokenMatch && !isGuestOrder) {
-      return err("Unauthorized to pay for this order", 403);
-    }
+    if (order.id!==orderId || !mayAccess(me,order,token)) return err("Order access required",403);
 
     if (order.status === "cancelled") {
       return err("This order has been cancelled", 400);
@@ -78,47 +69,25 @@ export async function POST(req: NextRequest) {
     }
 
     const rawType = body.paymentType ?? body.type;
-    const payType = rawType === "balance" ? "balance" : "advance";
-
-    if (payType === "advance" && order.advancePaid) {
-      return err("Already paid", 400);
-    }
-    if (payType === "balance") {
-      if (order.balancePaid) {
-        return err("Balance already paid", 400);
-      }
-      if (!order.advancePaid && advanceAmount(order) > 0) {
-        return err("No payment is due at this stage.", 400);
-      }
-    }
-
-    const amountInr =
-      payType === "advance" ? advanceAmount(order) : balanceAmount(order);
+    if ((rawType && rawType!=="full") || order.advancePct!==100) return err("Full payment only.",400);
+    if (order.advancePaid) return err("Payment unavailable.",409);
+    const payType="full";
+    const amountInr=order.totalPrice;
     amountInPaise = Math.round(amountInr * 100);
     if (amountInPaise < 100) {
       return err("Minimum payable amount is 100 paise (₹1)", 400);
     }
 
-    receipt = (
-      typeof body.receipt === "string" && body.receipt.trim()
-        ? body.receipt.trim()
-        : `${order.id}_${payType}`
-    ).slice(0, 40);
+    receipt = crypto.randomUUID();
     notes.dikor_order_id = order.id;
     notes.payment_type = payType;
   } else {
-    const parsedAmount = Number(body.amount);
-    if (
-      !Number.isFinite(parsedAmount) ||
-      !Number.isInteger(parsedAmount) ||
-      parsedAmount < 100
-    ) {
-      return err("Amount must be an integer of at least 100 paise", 400);
-    }
-    amountInPaise = parsedAmount;
+    return err("Select a DIKOR order first.",400);
   }
 
   try {
+    const pool=getPgPool();
+    if(!pool) return err("Checkout unavailable",503);
     const razorpay = getRazorpayClient();
     const rzpOrder = await razorpay.orders.create({
       amount: amountInPaise,
@@ -127,6 +96,8 @@ export async function POST(req: NextRequest) {
       ...(Object.keys(notes).length > 0 ? { notes } : {}),
     });
 
+    if (Number(rzpOrder.amount)!==amountInPaise || rzpOrder.currency!=="INR") return err("Checkout mismatch",502);
+    await pool.query("insert into dikor_private.checkout(provider_order,order_id,stage,paise) values($1,$2,$3,$4)",[rzpOrder.id,orderId,"advance",amountInPaise]);
     return json({
       order_id: rzpOrder.id,
       amount: Number(rzpOrder.amount),
@@ -134,10 +105,10 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     if (isRazorpayAuthFailure(error)) {
-      console.error("Razorpay authentication failure:", error);
+      console.error("Razorpay authentication failed");
       return err("Razorpay authentication failed", 401);
     }
-    console.error("Razorpay create-order error:", error);
+    console.error("Razorpay order creation failed");
     return err("Failed to create Razorpay order", 500);
   }
 }

@@ -1,3 +1,4 @@
+import { limitRequest } from "@/lib/rate-limit";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { dikorDB } from "@/lib/db";
@@ -23,6 +24,9 @@ function defaultNameFromEmail(email: string): string {
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  const quota = await limitRequest(req,"auth/otp/verify",16,600,email);
+  if (quota) return quota;
+
   const code = typeof body?.code === "string" ? body.code.trim().replace(/\s+/g, "") : "";
   const providedName = typeof body?.name === "string" ? body.name.trim() : "";
 
@@ -59,7 +63,7 @@ export async function POST(req: NextRequest) {
     return err(`Invalid verification code (${remaining} ${remaining === 1 ? "attempt" : "attempts"} remaining).`, 401);
   }
 
-  await dikorDB.deleteOtp(email);
+  if(!await dikorDB.consumeOtp(email,record.codeHash)) return err("Code already used. Request another.",401);
 
   let user = await dikorDB.findUserByEmail(email);
   if (!user) {
@@ -71,6 +75,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  if(user.role==="admin") return err("Use Studio admin sign in.",403);
   await dikorDB.claimGuestOrders(user.id, user.email, user.phone);
 
   const token = await signSession(user.id, user.role);

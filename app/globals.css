@@ -124,11 +124,12 @@ select:not(:disabled),
 
 :root {
   --help-right: max(1rem, env(safe-area-inset-right));
-  --help-bottom: max(.75rem, env(safe-area-inset-bottom));
+  --help-bottom: calc(1.75rem + env(safe-area-inset-bottom));
 }
+body:has(.order-actions) .studio-launcher { bottom: max(.75rem,env(safe-area-inset-bottom)); }
 .studio-launcher {
   right: var(--help-right);
-  bottom: calc(var(--help-bottom) + var(--lift, 0px));
+  bottom: var(--help-bottom);
 }
 @media (min-width: 900px) {
   :root { --help-right: 1.5rem; --help-bottom: 1.5rem; }

@@ -1,3 +1,4 @@
+import { limitRequest } from "@/lib/rate-limit";
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { dikorDB } from "@/lib/db";
@@ -12,6 +13,9 @@ const EXPIRY_MS = 10 * 60_000;
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const rawEmail = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  const quota = await limitRequest(req,"auth/otp/request",6,600,rawEmail);
+  if (quota) return quota;
+
 
   if (!rawEmail || !EMAIL_RE.test(rawEmail)) {
     return err("Please enter a valid email address.", 400);
@@ -46,7 +50,7 @@ export async function POST(req: NextRequest) {
     purpose: "sign in to your DIKOR account",
   });
 
-  if (!mailResult.success) {
+  if (!mailResult.success || (mailResult.mock && process.env.NODE_ENV==="production" && (process.env.VERCEL || process.env.DIKOR_LOCAL_TEST!=="1"))) {
     // The code was never delivered, so drop it. Otherwise the 45 second
     // cooldown would lock the customer out of a code they never received.
     await dikorDB.deleteOtp(rawEmail).catch(() => undefined);

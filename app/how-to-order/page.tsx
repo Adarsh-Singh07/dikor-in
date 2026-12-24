@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import OrderingGuide, { type GuideParams } from "@/components/OrderingGuide";
 
-export default function HowToOrder({ searchParams }: { searchParams: GuideParams }) {
+export default async function HowToOrder({ searchParams: input }: { searchParams: Promise<GuideParams> }) {
+  const searchParams=await input;
   // Keep older links from the size and upload steps working.
   if (searchParams.step === "2" || searchParams.step === "3") {
     const section = searchParams.step === "2" ? "size-guide" : "photo-guide";

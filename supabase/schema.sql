@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS products (
   tagline TEXT DEFAULT '',
   description TEXT DEFAULT '',
   image TEXT DEFAULT '/images/hero-dog.webp',
-  price INTEGER NOT NULL DEFAULT 2600,
+  price INTEGER NOT NULL DEFAULT 2500,
   advance_pct INTEGER NOT NULL DEFAULT 100,
   sizes JSONB NOT NULL DEFAULT '[]'::jsonb,
   photo_hint TEXT DEFAULT '',
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS orders (
   phone TEXT,
   source TEXT NOT NULL DEFAULT 'web',
   status TEXT NOT NULL DEFAULT 'photos_received',
-  price INTEGER NOT NULL DEFAULT 2600,
+  price INTEGER NOT NULL DEFAULT 2500,
   advance_pct INTEGER NOT NULL DEFAULT 100,
   timeline_days INTEGER NOT NULL DEFAULT 14,
   demo_video TEXT,
@@ -116,6 +116,7 @@ CREATE TABLE IF NOT EXISTS payments (
   status TEXT NOT NULL DEFAULT 'pending',
   mode TEXT DEFAULT 'razorpay',
   easepayid TEXT,
+  raw JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

@@ -1,3 +1,5 @@
+import {privateUpload} from "@/lib/private-media";
+import { limitRequest } from "@/lib/rate-limit";
 import { NextRequest } from "next/server";
 import { err, getSessionUser, json } from "@/lib/api-lib";
 import { clientIpFrom, rateLimit } from "@/lib/rate-limit";
@@ -16,6 +18,9 @@ const ALLOWED_FOLDERS = ["uploads", "orders", "proof-videos", "references", "gif
 
 // POST /api/media/upload-url
 export async function POST(req: NextRequest) {
+  const quota = await limitRequest(req,"media/upload-url",40,600);
+  if (quota) return quota;
+
   const me = await getSessionUser(req);
   if (!me) {
     return err("Please sign in to upload photos or media.", 401);
@@ -68,6 +73,11 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    if (folder!=="gifting" || me.role!=="admin") {
+      if(me.role!=="admin" && !contentType.startsWith("image/")) return err("Please choose a photo.",400);
+      return json(await privateUpload(me.id,contentType,Math.round(sizeBytes)));
+    }
+    if(!contentType.startsWith("image/")) return err("Please choose a product image.",400);
     const signed = await createMediaUploadUrl({
       filename,
       contentType,
@@ -80,8 +90,7 @@ export async function POST(req: NextRequest) {
       url: signed.publicUrl,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to prepare upload URL";
-    console.error("[/api/media/upload-url] Error:", message);
-    return err(message, 503);
+    console.error("Media upload unavailable");
+    return err("Could not upload this file. Please retry or contact the studio.",503);
   }
 }

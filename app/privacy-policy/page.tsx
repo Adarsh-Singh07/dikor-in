@@ -8,6 +8,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
     "Privacy Policy for DIKOR (A Brand of Qanimo): customer data, Email OTP & Google sign-in, Razorpay payments, and 30-day photo retention.",
+  openGraph:{"type": "website", "siteName": "DIKOR", "locale": "en_IN", "title": "Privacy Policy · DIKOR", "description": "Privacy Policy for DIKOR (A Brand of Qanimo): customer data, Email OTP & Google sign-in, Razorpay payments, and 30-day photo retention.", "url": "https://dikor.in/privacy-policy", "images": ["/og/dikor-og.png"]},
   alternates: { canonical: "/privacy-policy" },
 };
 
@@ -54,12 +55,7 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
         Under applicable Indian data protection laws (including the Digital Personal Data Protection Act), you may request access to, correction of, or early deletion of your personal data and remaining order photos by emailing{" "}
         <a href="mailto:orders@dikor.in" className="font-semibold text-charcoal underline">
           orders@dikor.in
-        </a>{" "}
-        (or support alias{" "}
-        <a href="mailto:dikorgifts@gmail.com" className="font-semibold text-charcoal underline">
-          dikorgifts@gmail.com
-        </a>
-        ) or messaging our studio via the{" "}
+        </a>{" "} or messaging our studio via the{" "}
         <Link href="/contact" className="font-semibold text-rosegold-dark underline">
           Contact
         </Link>{" "}

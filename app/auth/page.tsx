@@ -58,10 +58,9 @@ function AuthContent() {
       : "customer";
   const [viewMode, setViewMode] = useState<ViewMode>(initialMode);
   const [showPassword, setShowPassword] = useState(false);
+  const [challenge,setChallenge]=useState(false);
+  const [studioCode,setStudioCode]=useState("");
   const [studioEmail, setStudioEmail] = useState("");
-  useEffect(() => {
-    setViewMode(initialMode);
-  }, [initialMode]);
   const [otpStep, setOtpStep] = useState<OtpStep>("email");
   const [email, setEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
@@ -79,11 +78,6 @@ function AuthContent() {
     }
   }, [authLoading, me, nextUrl, staySignedInView, router]);
 
-  useEffect(() => {
-    if (initialError) {
-      setError(initialError);
-    }
-  }, [initialError]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -188,14 +182,16 @@ function AuthContent() {
     setBusy(true);
 
     try {
-      const data = await api<{ user: { role: "customer" | "admin" } }>("/api/auth/login", {
+      const data = await api<{ challenge?:boolean; user: { role: "customer" | "admin" } }>("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({
           email: studioEmail.trim().toLowerCase(),
           password: adminPassword,
+          code: challenge ? studioCode : undefined,
         }),
       });
-      refresh();
+      if (data.challenge) {setChallenge(true);setShowPassword(false);return;}
+      setAdminPassword("");setStudioCode("");await refresh();
       const destination = nextUrl || (data.user.role === "admin" ? "/admin" : "/dashboard");
       router.push(destination);
       router.refresh();
@@ -244,7 +240,7 @@ function AuthContent() {
               type="button"
               onClick={async () => {
                 await api("/api/auth/logout", { method: "POST" }).catch(() => {});
-                refresh();
+      setAdminPassword("");setStudioCode("");await refresh();
               }}
               className="mt-1 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-sm text-xs font-semibold uppercase tracking-wider text-[#7D2B33] hover:underline"
             >
@@ -265,6 +261,14 @@ function AuthContent() {
           </div>
           <h1 className="mt-2 font-display text-3xl">Admin sign in</h1>
           <form onSubmit={submitAdminLogin} className="mt-5 space-y-4" aria-busy={busy}>
+            {challenge ? <div className="space-y-3">
+              <p className="text-sm">Check your studio email for a six-digit code. It expires in five minutes.</p>
+              <Field label="Verification code">
+                <input autoFocus name="studio-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" className={inputCls}
+                  value={studioCode} onChange={e=>setStudioCode(e.target.value.replace(/\D/g,""))} required />
+              </Field>
+              <button type="button" className="min-h-11 text-sm underline" onClick={()=>{setChallenge(false);setStudioCode("");setError("");}}>Back to password</button>
+            </div> : <>
             <Field label="Studio email">
               <input
                 type="email"
@@ -306,20 +310,21 @@ function AuthContent() {
                 </button>
               </div>
             </div>
+            </>}
             {error && (
               <p role="alert" className="break-words rounded-lg bg-blush px-3 py-2 text-sm text-[#7D2B33]">
                 {error}
               </p>
             )}
             <GoldButton type="submit" disabled={busy} className="w-full">
-              {busy ? "Signing in…" : "Sign in to studio"}
+              {busy ? "Please wait…" : challenge ? "Verify and sign in" : "Send sign-in code"}
             </GoldButton>
           </form>
           <button
             type="button"
             disabled={busy}
             onClick={() => {
-              setAdminPassword("");
+              setChallenge(false);setStudioCode("");setAdminPassword("");
               setShowPassword(false);
               setViewMode("customer");
               setError("");

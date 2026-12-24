@@ -1,6 +1,5 @@
 "use client";
 
-import BaseNote from "@/components/BaseNote";
 import { useAuth } from "@/lib/client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -10,60 +9,48 @@ import type { DBProduct } from "@/lib/db";
 const FILTERS = ["All", "Dogs", "Cats", "Gifting"] as const;
 type FilterCategory = (typeof FILTERS)[number];
 
-interface Piece {
-  category: Exclude<FilterCategory, "All">;
-  title: string;
-  note: string;
-  image: string;
-  scale: string;
-  quoteMessage?: string;
-}
-
-const PIECES: Piece[] = [
-  {
-    category: "Dogs",
-    title: "Golden Retriever · Hand-Painted PLA",
-    note: "Hand-painted with a personalised name",
-    image: "/images/hero-dog.webp",
-    scale: "5-inch & 6-inch",
-  },
-  {
-    category: "Dogs",
-    title: "Dog Side Profile Reference",
-    note: "Clear front, left, right & tail photos help sculptors match exact fur markings",
-    image: "/images/dog-figurine.jpg",
-    scale: "Photo guide",
-  },
-  {
-    category: "Dogs",
-    title: "Border Collie & Pug Studio Set",
-    note: "Approved on WhatsApp before shipping",
-    image: "/images/pets-group.webp",
-    scale: "5-inch & 6-inch",
-  },
-  {
-    category: "Cats",
-    title: "Simba · Ginger Tabby Cat",
-    note: "Hand-painted coat markings",
-    image: "/images/cat-figurine-card.jpg",
-    scale: "5-inch & 6-inch",
-  },
-  {
-    category: "Cats",
-    title: "Simba · Collector Angle",
-    note: "Hand-painted whiskers and coat details",
-    image: "/images/cat-figurine.jpg",
-    scale: "6-inch",
-  },
-  {
-    category: "Gifting",
-    title: "Personalised Sculptural Gifting",
-    note: "Custom 3D trays, keepsake signs, and bespoke gifts · Price confirmed on WhatsApp",
-    image: "/images/decor.webp",
-    scale: "Made to quote",
-    quoteMessage: "Hi DIKOR! I would like to inquire about custom sculptural gifting.",
-  },
-];
+const reels = [
+  [
+    "DgFCU-PI9_w",
+    "Cream Shih Tzu"
+  ],
+  [
+    "Dfr9FXNIEdC",
+    "Grey dog with a blue bandana"
+  ],
+  [
+    "DghgjkoyeVJ",
+    "Tan dog with white paws"
+  ],
+  [
+    "DfNPYYPSkf2",
+    "Black and white Shih Tzu"
+  ],
+  [
+    "DhVO9QpImMT",
+    "White dog with a brown patch"
+  ],
+  [
+    "DhPouA3IyUF",
+    "Shih Tzu with a red bow"
+  ],
+  [
+    "DhHsKd-okUj",
+    "Black dog with a white chest"
+  ],
+  [
+    "DhC8SM0IWSS",
+    "Black dog with a red collar"
+  ],
+  [
+    "Dg7T5mOSG7Z",
+    "Dark grey dog in a blue scarf"
+  ],
+  [
+    "Dgmc4vhyGDd",
+    "Ginger Spitz"
+  ]
+] as const;
 
 function normalizeCategory(cat: string): Exclude<FilterCategory, "All"> {
   if (cat === "Dogs" || cat === "Cats" || cat === "Gifting") return cat;
@@ -105,7 +92,7 @@ export default function GalleryPage() {
       ? liveProducts
       : liveProducts.filter((p) => normalizeCategory(p.category) === filter);
 
-  const shownHighlights = filter === "All" ? PIECES : PIECES.filter((p) => p.category === filter);
+
 
   return (
     <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 pt-20 md:px-8 md:pt-28 min-[960px]:pb-24">
@@ -150,6 +137,19 @@ export default function GalleryPage() {
         </p>
       )}
 
+      {(filter==="All"||filter==="Dogs")&&
+        <section className="mb-10">
+          <h2 className="font-display text-2xl mb-1">Miniatures in hand</h2>
+          <p className="mb-4 text-sm text-charcoal-soft">Select a photo to watch the original reel on @dikor_in.</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-3 gap-y-5">
+            {reels.map(([id,name])=><a key={id} href={"https://www.instagram.com/dikor_in/reel/"+id+"/"} target="_blank" rel="noreferrer" className="group">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={"/studio/"+id+".jpg"} alt={name+" miniature"} width={361} height={640} loading="lazy"
+                className="w-full h-auto aspect-[6/5] object-cover rounded-lg" style={{objectPosition:id==="DhVO9QpImMT"?"50% 40%":"50% 54%"}}/>
+              <span className="block mt-2 text-sm font-medium group-hover:underline">{name} ↗</span>
+            </a>)}
+          </div>
+        </section>}
       {/* Available to order from /api/products */}
       {(loadingLive || filteredLive.length > 0) && (
         <section className="mb-14">
@@ -200,12 +200,11 @@ export default function GalleryPage() {
                           loading="lazy"
                         />
                       </div>
-                      <BaseNote src={p.imageUrl} />
                       <div className="mt-3 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.18em]">
                         <span className="text-gold-dark">{p.category}</span>
                         <span className="text-[#57534E]">{priceSummary}</span>
                       </div>
-                      <h3 className="mt-1 font-display text-xl sm:text-2xl text-charcoal">{p.title}</h3>
+                      <h3 className="mt-1 font-display text-xl sm:text-2xl text-charcoal"><Link className="hover:underline" href={["Dogs","Cats","Gifting"].includes(p.category)?"/keepsakes/"+p.category.toLowerCase():"/order"}>{p.title}</Link></h3>
                       <p className="mt-1 text-sm text-[#57534E]">
                         {p.description || p.tagline || "Custom crafted in our Jalandhar studio."}
                       </p>
@@ -237,64 +236,6 @@ export default function GalleryPage() {
           )}
         </section>
       )}
-
-      {/* Static Studio highlights */}
-      <section>
-        <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-2xl text-charcoal md:text-3xl">
-            Studio highlights
-          </h2>
-          <p className="text-xs text-[#57534E]">{shownHighlights.length} {shownHighlights.length === 1 ? "piece" : "pieces"}</p>
-        </div>
-
-        {shownHighlights.length === 0 ? (
-          <div className="rounded-sm border border-charcoal/15 bg-white p-8 text-center">
-            <p className="font-display text-xl text-charcoal">No showcase highlights in this filter</p>
-            <button
-              type="button"
-              onClick={() => setFilter("All")}
-              className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center rounded-sm border border-charcoal/20 bg-white px-5 py-2 text-xs font-bold uppercase tracking-wider text-charcoal hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
-            >
-              Show All Pieces
-            </button>
-          </div>
-        ) : (
-          <div className="grid gap-x-6 gap-y-6 sm:gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-            {shownHighlights.map((p, i) => (
-              <div key={`${p.title}-${i}`} className="border-t border-charcoal/15 pt-5">
-                <div className="overflow-hidden rounded-xl border border-charcoal/10 bg-[#F3ECE1] p-3 sm:p-4">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={p.image}
-                    alt={p.title}
-                    width={800}
-                    height={600}
-                    className="h-36 w-full sm:aspect-[4/3] sm:h-auto bg-[#F3ECE1] object-contain"
-                    loading="lazy"
-                  />
-                </div>
-                <BaseNote src={p.image} />
-                <div className="mt-3 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.18em]">
-                  <span className="text-gold-dark">{p.category}</span>
-                  <span className="text-[#57534E]">{p.scale}</span>
-                </div>
-                <h3 className="mt-1 font-display text-xl sm:text-2xl text-charcoal">{p.title}</h3>
-                <p className="mt-1 text-sm text-[#57534E]">{p.note}</p>
-                {p.quoteMessage && (
-                  <a
-                    href={whatsappOrderLink(p.quoteMessage)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-2 inline-flex min-h-[44px] cursor-pointer items-center text-xs font-bold uppercase tracking-wider text-rosegold-dark underline underline-offset-4 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
-                  >
-                    Quote on WhatsApp
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
 
       <div className="mt-8 flex flex-wrap gap-3 border-t border-charcoal/15 pt-6">
         {!loading && !me && (

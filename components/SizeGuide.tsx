@@ -1,6 +1,5 @@
 "use client";
 
-import BaseNote from "@/components/BaseNote";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { PRODUCT_SIZES, inr } from "@/lib/catalog";
@@ -64,7 +63,6 @@ export default function SizeGuide() {
         <figcaption className="border-t border-charcoal/10 px-3 py-2 text-xs leading-relaxed text-charcoal-soft">
           Shown to relative scale. Both sizes are 3D printed in PLA and hand-painted. Your pet’s name is
           included.
-          <BaseNote src="/images/dikor-dog-cutout.webp" />
         </figcaption>
       </figure>
     </section>

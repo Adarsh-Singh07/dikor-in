@@ -1,3 +1,4 @@
+import {reconcilePayments} from "@/lib/settlement";
 import crypto from "crypto";
 import { NextRequest } from "next/server";
 import { err, getSessionUser, json } from "@/lib/api-lib";
@@ -23,6 +24,7 @@ async function isAuthorized(req: NextRequest): Promise<boolean> {
   if (isValidCronBearer(req.headers.get("authorization"))) {
     return true;
   }
+  if(req.method==="GET")return false;
   const me = await getSessionUser(req);
   return Boolean(me && me.role === "admin");
 }
@@ -32,6 +34,7 @@ async function handleCleanup(req: NextRequest, requestedDays?: number) {
     return err("Unauthorized", 401);
   }
 
+  if(req.method==="GET") await reconcilePayments().catch(()=>console.error("Payment reconciliation failed"));
   const daysParam = Number(req.nextUrl.searchParams.get("days"));
   const retentionDays =
     Number.isFinite(requestedDays) && (requestedDays as number) >= 1

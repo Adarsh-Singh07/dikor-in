@@ -141,10 +141,12 @@ export default function DikorChatbot() {
   const { me } = useAuth();
   const isAdmin = me?.role === "admin";
 
-  const [open, setOpen] = useState(false);
+  const [openPath, setOpenPath] = useState<string|null>(null);
+  const open=openPath===pathname;
+  const setOpen=(value:boolean)=>setOpenPath(value?pathname:null);
   const [atTop, setAtTop] = useState(true);
   const showLabel = pathname === "/" && atTop;
-  const [chatMode, setChatMode] = useState<"customer" | "admin">("customer");
+  const [chatMode, setChatMode] = useState<"customer" | "admin">("admin");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -156,15 +158,6 @@ export default function DikorChatbot() {
   const launcherRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (isAdmin) {
-      setChatMode("admin");
-    } else {
-      setChatMode("customer");
-    }
-  }, [isAdmin]);
-
-  useEffect(() => {
-    setOpen(false);
     if (pathname !== "/") return;
     const update = () => setAtTop(window.scrollY <= 4);
     update();
@@ -172,59 +165,6 @@ export default function DikorChatbot() {
     return () => window.removeEventListener("scroll", update);
   }, [pathname]);
 
-  // Checkout reserves a slot in its action row. On other pages, keep the
-  // bottom corner clear of controls when a form or link scrolls underneath it.
-  useEffect(() => {
-    const button = launcherRef.current;
-    if (!button || showLabel || open) return;
-    let frame = 0;
-    let offset = 0;
-    const position = () => {
-      frame = 0;
-      const rect = button.getBoundingClientRect();
-      const bottom = rect.bottom + offset;
-      // Keep the launcher in its reserved space even as fields pass behind the sticky row.
-      const dock = document.querySelector(".order-actions, .help-dock")?.getBoundingClientRect();
-      if (dock && dock.top <= bottom - rect.height && dock.bottom >= bottom) {
-        offset = 0;
-        button.style.removeProperty("--lift");
-        return;
-      }
-      let edge = bottom;
-      const avoid = document.querySelectorAll<HTMLElement>(
-        "main :is(a[href], button, input, textarea, select, summary, [role=button]), footer a[href]"
-      );
-      const bounds = Array.from(avoid, (el) => el.getBoundingClientRect()).filter(
-        (box) => box.width && box.right > rect.left - 6 && box.left < rect.right + 6 &&
-          box.top < bottom + 6 && box.bottom > bottom - 240
-      ).sort((a, b) => b.bottom - a.bottom);
-      for (const box of bounds) {
-        if (box.bottom <= edge - rect.height - 6) break;
-        if (box.top >= edge + 6) continue;
-        const next = box.top - 8;
-        if (next < Math.max(120, bottom - 190)) break;
-        edge = next;
-      }
-      offset = bottom - edge;
-      button.style.setProperty("--lift", offset + "px");
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(position);
-    };
-    const observer = new ResizeObserver(schedule);
-    const main = document.querySelector("main");
-    if (main) observer.observe(main);
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    schedule();
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      button.style.removeProperty("--lift");
-    };
-  }, [open, pathname, showLabel]);
 
   useEffect(() => {
     if (!open) {
@@ -244,11 +184,11 @@ export default function DikorChatbot() {
     const dismiss = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         restoreFocus.current = true;
-        setOpen(false);
+        setOpenPath(null);
       }
     };
     const outside = (event: PointerEvent) => {
-      if (!panel.current?.contains(event.target as Node)) setOpen(false);
+      if (!panel.current?.contains(event.target as Node)) setOpenPath(null);
     };
     fit();
     view?.addEventListener("resize", fit);
@@ -288,7 +228,7 @@ export default function DikorChatbot() {
     if (!textOverride) setInput("");
 
     const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
+      id: `u-${messages.length}`,
       role: "user",
       content: text,
     };
@@ -311,7 +251,7 @@ export default function DikorChatbot() {
       }
 
       const assistantMsg: ChatMessage = {
-        id: `a-${Date.now()}`,
+        id: `a-${messages.length}`,
         role: "assistant",
         content: String(data.reply || "How can I help you with your DIKOR keepsake?"),
         actions: Array.isArray(data.suggestedActions) ? data.suggestedActions : undefined,
@@ -362,7 +302,7 @@ export default function DikorChatbot() {
                 type="button"
                 onClick={() => {
                   restoreFocus.current = true;
-                  setOpen(false);
+                  setOpenPath(null);
                 }}
                 aria-label="Close DIKOR Studio Assistant"
                 className="grid h-11 w-11 cursor-pointer place-items-center rounded-sm text-[#FAF7F2] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E9CE7A]"

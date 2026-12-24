@@ -1,6 +1,5 @@
 "use client";
 
-import BaseNote from "@/components/BaseNote";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -10,10 +9,10 @@ import { JsonLd } from "@/components/JsonLd";
 import { scrollToId } from "@/components/LenisProvider";
 import FaqAccordion from "@/components/FaqAccordion";
 import DeliveryEstimator from "@/components/DeliveryEstimator";
-import { CATEGORIES, DELIVERY_WINDOW_TEXT, FAQS, productPrice } from "@/lib/catalog";
+import { CATEGORIES, DELIVERY_WINDOW_TEXT, FAQS, productPrice, startingPrice } from "@/lib/catalog";
 import type { DBProduct } from "@/lib/db";
-import { REVIEWS } from "@/lib/reviews";
-function Hero() {
+import Reviews from "@/components/Reviews";
+function Hero({products}: {products: DBProduct[] | null}) {
   return (
     <section className="store-hero flex flex-col items-center justify-center gap-[clamp(12px,2.5svh,24px)] bg-charcoal px-4 text-center text-cream">
       <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-gold-light">
@@ -36,10 +35,10 @@ function Hero() {
           className="hero-float relative -mt-[min(5vw,3svh)] h-[min(53vw,30svh,310px)] w-auto select-none object-contain drop-shadow-xl"
           draggable={false}
         />
-        <BaseNote src="/images/dikor-dog-cutout.webp" dark />
       </div>
       <h1 className="max-w-[26ch] text-balance text-base font-medium leading-snug sm:max-w-none sm:text-lg">
         Hand-painted pet miniatures from your photos
+        <span className="block text-sm text-gold-light mt-1">{startingPrice(products ?? [])}</span>
       </h1>
       <Link
         href="/order"
@@ -85,26 +84,21 @@ function CategoryRows({ products }: { products: DBProduct[] | null }) {
       <h2 className="mb-4 font-display text-2xl text-charcoal sm:text-4xl">Choose a keepsake</h2>
       <div className="grid gap-2 sm:grid-cols-3 sm:gap-5">
         {rows.map((item) => (
-          <Link
-            key={item.id}
-            href={`/order?product=${encodeURIComponent(item.id)}`}
-            className="group flex min-w-0 items-center gap-3 rounded-xl border border-charcoal/10 bg-white/60 p-2 hover:border-rosegold-dark sm:block sm:p-4"
-          >
+          <article key={item.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-charcoal/10 bg-white/60 p-2 sm:block sm:p-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={item.image || "/images/decor.webp"}
-              alt=""
-              className="h-20 w-20 shrink-0 rounded-lg object-contain sm:aspect-square sm:h-auto sm:w-full"
-            />
+            <img width={320} height={320} src={item.image || "/images/decor.webp"} alt=""
+              className="h-20 w-20 shrink-0 rounded-lg object-contain sm:h-auto sm:w-full" />
             <div className="min-w-0 break-words sm:pt-4">
               <h3 className="font-display text-lg leading-tight sm:text-2xl">{item.title}</h3>
               <p className="mt-1 text-sm font-medium text-rosegold-dark">{item.price}</p>
-              <BaseNote src={item.image} />
-              <span className="mt-1 inline-block text-xs font-semibold group-hover:underline">
-                Order now →
-              </span>
+              <div className="flex flex-wrap items-center gap-x-3 text-xs font-semibold">
+                <Link className="inline-flex min-h-11 items-center hover:underline" href={`/order?product=${encodeURIComponent(item.id)}`}>Order now →</Link>
+                {["prod_dogs","prod_cats","prod_gifting"].includes(item.id) &&
+                  <Link href={"/keepsakes/"+item.id.slice(5)} aria-label={"View details for "+item.title}
+                    className="inline-flex min-h-11 items-center font-medium text-charcoal-soft underline underline-offset-4">View details</Link>}
+              </div>
             </div>
-          </Link>
+          </article>
         ))}
       </div>
       <Link
@@ -151,46 +145,9 @@ function CraftLine() {
   );
 }
 /* ---------- Reviews preview linking to /testimonials ---------- */
-function Reviews() {
-  const featured = REVIEWS[0];
-  const more = [REVIEWS[1], REVIEWS[3]];
-  return (
-    <section className="bg-blush/45 py-8 md:py-16">
-      <div className="mx-auto max-w-5xl px-4">
-        <h2 className="mb-5 font-display text-2xl sm:text-4xl">Customer stories</h2>
-        <blockquote className="max-w-4xl">
-          <p className="font-display text-xl leading-snug text-charcoal md:text-4xl">“{featured.quote}”</p>
-          <footer className="mt-5 text-sm text-[#57534E]">
-            @{featured.handle} · {featured.context}, {featured.date}
-          </footer>
-        </blockquote>
-        <ul className="mt-6 grid gap-5 md:grid-cols-2">
-          {more.map((r) => (
-            <li key={r.handle ?? r.context} className="border-t border-charcoal/10 pt-5">
-              <p className="text-sm leading-relaxed text-charcoal sm:text-base">“{r.quote}”</p>
-              <p className="mt-3 text-xs text-[#57534E]">
-                {r.handle ? `@${r.handle} · ` : ""}
-                {r.context}, {r.date}
-              </p>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-4">
-          <Link
-            href="/testimonials"
-            className="inline-flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-rosegold-dark underline underline-offset-4 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
-          >
-            Read all {REVIEWS.length} customer stories
-          </Link>
-        </p>
-      </div>
-    </section>
-  );
-}
-
 function PricesAndFaq() {
   return (
-    <section id="faq" className="mx-auto grid max-w-5xl scroll-mt-24 gap-8 px-5 py-12 md:grid-cols-2">
+    <section id="faq" className="mx-auto grid max-w-5xl scroll-mt-24 gap-8 px-4 py-8 md:py-12 md:grid-cols-2">
       <div>
         <h2 className="mb-4 font-display text-3xl">Common questions</h2>
         <FaqAccordion />
@@ -207,19 +164,24 @@ export default function HomePage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/products", { cache: "no-store" })
+    const refresh = () => fetch("/api/products", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data || !Array.isArray(data.products)) return;
         const activeOnly = data.products.filter(
           (p: DBProduct) => p && p.id !== "prod_base" && p.isActive !== false,
         );
-        if (activeOnly.length) setLiveProducts(activeOnly);
+        setLiveProducts(activeOnly);
       })
       .catch(() => {
         // Keep SSR fallback categories on network error
       });
+    refresh();
+    const timer=window.setInterval(()=>{if(!document.hidden)refresh()},60000);
+    window.addEventListener("focus",refresh);
     return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus",refresh);
       active = false;
     };
   }, []);
@@ -237,7 +199,7 @@ export default function HomePage() {
           })),
         }}
       />
-      <Hero />
+      <Hero products={liveProducts} />
       <CategoryRows products={liveProducts} />
       <CraftLine />
       {!loading && !me && <Reviews />}

@@ -541,6 +541,10 @@ export async function deleteMediaObject(
   provider: string | null | undefined,
   keyOrUrl: string
 ): Promise<{ deleted: boolean; provider: MediaProvider | "external"; key: string }> {
+  if(keyOrUrl.startsWith("/api/media/private/")){
+    const {removePrivateMedia}=await import("./private-media");
+    return {deleted:await removePrivateMedia(keyOrUrl),provider:"supabase",key:keyOrUrl};
+  }
   const target = resolveDeleteTarget(provider, keyOrUrl);
   if (target.provider === "external" || !target.key) {
     return { deleted: false, provider: "external", key: target.key };

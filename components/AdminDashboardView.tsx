@@ -142,16 +142,8 @@ async function uploadProductImageFile(file: File): Promise<string> {
 
 function getActionReason(o: DBOrder): string | null {
   if (o.status === "cancelled" || o.status === "delivered") return null;
-  const advPct = o.advancePct || 100;
-  const balPct = Math.max(0, 100 - advPct);
-  if (o.status === "changes_requested") return "Revision requested by customer";
-  if (o.status === "balance_paid") return "Balance paid, ready to ship";
-  if(o.status==="approval_shared")return "Awaiting WhatsApp approval";
-  if (o.status === "approved" || o.status === "balance_pending") {
-    return balPct>0 && !o.balancePaid?"Payment due":"Approved, ready to ship";
-  }
   if (o.totalPrice === 0) return "Gifting quote needed";
-  if (!o.advancePaid) {
+  if (!o.advancePaid || (o.advancePct<100 && !o.balancePaid)) {
     return "Payment due";
   }
   return null;
@@ -176,13 +168,12 @@ export default function AdminDashboardView({
       ? t
       : "needs_action";
 
-  const [activeTab, setActiveTab] = useState<AdminTab>(() => validTab(urlTab));
+  const activeTab=validTab(urlTab);
   const [orders, setOrders] = useState<DBOrder[]>(initialOrders);
   const [products, setProducts] = useState<DBProduct[]>(initialProducts);
   const [expiredVideos, setExpiredVideos] = useState<DBOrder[]>(initialExpiredVideos);
   const [purgeablePhotos, setPurgeablePhotos] = useState<DBOrder[]>(initialPurgeablePhotos);
   const [storageSummary, setStorageSummary] = useState<StorageSummary | null>(initialStorageSummary);
-  const [loadingStorage, setLoadingStorage] = useState(false);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -194,28 +185,18 @@ export default function AdminDashboardView({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (urlTab) {
-      setActiveTab(validTab(urlTab));
-    }
-  }, [urlTab]);
-
-  useEffect(() => {
-    if (activeTab !== "retention" || storageSummary || loadingStorage) return;
+    if (activeTab !== "retention" || storageSummary) return;
     let alive = true;
-    setLoadingStorage(true);
     fetch("/api/admin/storage")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (alive && d?.summary) setStorageSummary(d.summary);
       })
-      .catch(() => {})
-      .finally(() => {
-        if (alive) setLoadingStorage(false);
-      });
+      .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [activeTab, storageSummary, loadingStorage]);
+  }, [activeTab, storageSummary]);
 
   // Inline delete confirmation
   const [confirmDeleteOrderId, setConfirmDeleteOrderId] = useState<string | null>(null);
@@ -750,7 +731,6 @@ export default function AdminDashboardView({
       <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
         {list.map((o) => {
           const reason = showReasonBadge ? getActionReason(o) : null;
-          const advPct = o.advancePct || 100;
           return (
             <Link
               key={o.id}
@@ -793,13 +773,8 @@ export default function AdminDashboardView({
                     {o.totalPrice ? inr(o.totalPrice) : "Quote"}
                   </span>
                   <span className={`text-[11px] font-semibold ${o.advancePaid ? "text-[#1D4E32]" : "text-[#7D2B33]"}`}>
-                    Payment {o.advancePaid ? "received" : "due"}
+                    Payment {o.advancePaid && (o.advancePct===100 || o.balancePaid) ? "received" : "due"}
                   </span>
-                  {advPct < 100 && (
-                    <span className={`text-[11px] font-semibold ${o.balancePaid ? "text-[#1D4E32]" : "text-charcoal-muted"}`}>
-                      Bal: {o.balancePaid ? "Paid" : "Due"}
-                    </span>
-                  )}
                 </div>
                 <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-charcoal-muted group-hover:text-charcoal">
                   Open →
@@ -853,7 +828,13 @@ export default function AdminDashboardView({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setActiveTab(t.key)}
+                onClick={() => {
+
+                  const url = new URL(window.location.href);
+                  url.searchParams.set("tab", t.key);
+                  window.history.replaceState(null,"",url);
+                  requestAnimationFrame(()=>document.getElementById("admin-panel")?.scrollIntoView({block:"start"}));
+                }}
                 className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors duration-150 ${
                   active
                     ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
@@ -922,12 +903,13 @@ export default function AdminDashboardView({
       </div>
 
       {/* TAB 1: NEEDS ACTION */}
+      <div id="admin-panel" className="scroll-mt-24" />
       {activeTab === "needs_action" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-2xl text-charcoal">Orders Requiring Action</h2>
             <p className="text-xs text-charcoal-muted">
-              Payments, WhatsApp reviews and dispatch.
+              Payments, production and dispatch.
             </p>
           </div>
           {renderOrderTableOrCards(needsActionOrders, true)}
@@ -977,10 +959,6 @@ export default function AdminDashboardView({
                       "photos_received",
                       "advance_paid",
                       "in_production",
-                      "approval_shared",
-                      "changes_requested",
-                      "approved",
-                      "balance_paid",
                       "shipped",
                       "delivered",
                       "cancelled",
@@ -1078,7 +1056,7 @@ export default function AdminDashboardView({
               <span className="mb-1.5 block text-xs font-semibold text-charcoal">Keepsake Title</span>
               <input
                 type="text"
-                placeholder="e.g. Leo: Golden Retriever 5-inch Sitting Pose"
+                placeholder="e.g. Leo: Golden Retriever 5-inch"
                 value={manualTitle}
                 onChange={(e) => setManualTitle(e.target.value)}
                 className={`${inputCls} min-h-[44px] text-xs`}
@@ -1170,7 +1148,7 @@ export default function AdminDashboardView({
                 <span className="mb-1.5 block text-xs font-semibold text-charcoal">Craft Notes</span>
                 <input
                   type="text"
-                  placeholder="Coat markings, ear pose, or gifting details"
+                  placeholder="Coat markings, eye colour, or gifting details"
                   value={manualNotes}
                   onChange={(e) => setManualNotes(e.target.value)}
                   className={`${inputCls} min-h-[44px] text-xs`}
@@ -1388,7 +1366,7 @@ export default function AdminDashboardView({
                           {
                             id: `size-${Date.now().toString(36)}-${prev.length + 1}`,
                             label: "New Size",
-                            price: 2600,
+                            price: 2500,
                           },
                         ])
                       }
@@ -1647,7 +1625,7 @@ export default function AdminDashboardView({
                                 {
                                   id: `sz-${Date.now().toString(36)}-${(draft.sizes?.length || 0) + 1}`,
                                   label: "Custom Size",
-                                  price: 2600,
+                                  price: 2500,
                                 },
                               ],
                             })
