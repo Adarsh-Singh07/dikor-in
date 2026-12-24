@@ -143,7 +143,7 @@ export default function ProfilePage() {
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-charcoal/15 pb-5">
         <div>
           <h1 className="font-display text-3xl text-charcoal sm:text-4xl">
-            {isAdmin ? "Studio Admin Profile" : "Account & Delivery Details"}
+            {isAdmin ? "Studio profile" : "Profile"}
           </h1>
           <p className="mt-1 text-sm text-charcoal-muted">
             {isAdmin
@@ -153,10 +153,10 @@ export default function ProfilePage() {
         </div>
         <div className="flex flex-wrap gap-2.5">
           <Link
-            href={isAdmin ? "/admin" : "/dashboard"}
+            href="/dashboard"
             className="inline-flex min-h-[44px] items-center rounded-md border border-charcoal/20 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-wider text-charcoal transition-colors duration-150 hover:border-charcoal"
           >
-            {isAdmin ? "Studio Panel" : "My Orders"}
+            {isAdmin ? "Orders" : "My Orders"}
           </Link>
           {!isAdmin && (
             <Link

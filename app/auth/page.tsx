@@ -73,7 +73,7 @@ function AuthContent() {
 
   useEffect(() => {
     if (!authLoading && me && !staySignedInView) {
-      const target = nextUrl || (me.role === "admin" ? "/admin" : "/dashboard");
+      const target = nextUrl || "/dashboard";
       router.replace(target);
     }
   }, [authLoading, me, nextUrl, staySignedInView, router]);
@@ -160,12 +160,12 @@ function AuthContent() {
 
     setBusy(true);
     try {
-      const data = await api<{ user: { role: "customer" | "admin" } }>("/api/auth/otp/verify", {
+      await api<{ user: { role: "customer" | "admin" } }>("/api/auth/otp/verify", {
         method: "POST",
         body: JSON.stringify({ email: email.trim().toLowerCase(), code: cleanCode }),
       });
       refresh();
-      const destination = nextUrl || (data.user.role === "admin" ? "/admin" : "/dashboard");
+      const destination = nextUrl || "/dashboard";
       router.push(destination);
       router.refresh();
     } catch (e) {
@@ -192,7 +192,7 @@ function AuthContent() {
       });
       if (data.challenge) {setChallenge(true);setShowPassword(false);return;}
       setAdminPassword("");setStudioCode("");await refresh();
-      const destination = nextUrl || (data.user.role === "admin" ? "/admin" : "/dashboard");
+      const destination = nextUrl || "/dashboard";
       router.push(destination);
       router.refresh();
     } catch (e) {
@@ -203,13 +203,13 @@ function AuthContent() {
   };
 
   if (!authLoading && me) {
-    const dashHref = me.role === "admin" ? "/admin" : "/dashboard";
-    const dashLabel = me.role === "admin" ? "Open Studio Panel" : "Go to My Orders";
+    const dashHref = "/dashboard";
+    const dashLabel = me.role === "admin" ? "Open orders" : "Go to My Orders";
     return (
       <div className="mx-auto flex min-h-screen max-w-lg items-center justify-center bg-[#FAF7F2] px-4 pb-16 pt-28">
         <div className="w-full space-y-5 rounded-sm border border-[#1C1917]/15 bg-white p-7 text-center sm:p-9">
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#9E7B34]">
-            Active DIKOR Session
+            DIKOR
           </p>
           <h1 className="font-display text-3xl text-[#1C1917]">Signed in as {me.name || me.email}</h1>
           <p className="text-sm text-[#57534E]">

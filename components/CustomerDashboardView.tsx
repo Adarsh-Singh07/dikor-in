@@ -1,16 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { StatusPill } from "@/components/ui";
-import { inr, type Order } from "@/lib/types";
+import { OrdersHeading, OrderList, paymentDue } from "./OrderList";
+import type { Order } from "@/lib/types";
 
 type TabKey = "all" | "action" | "studio" | "delivered";
-
-function needsCustomerAction(o: Order): boolean {
-  if (o.status === "cancelled") return false;
-  return !o.advancePaid && o.totalPrice>=100 && o.advancePct===100;
-}
 
 function isInStudio(o: Order): boolean {
   return !["delivered", "cancelled"].includes(o.status);
@@ -18,10 +12,8 @@ function isInStudio(o: Order): boolean {
 
 export default function CustomerDashboardView({
   initialOrders,
-  customerName,
 }: {
   initialOrders: Order[];
-  customerName: string;
 }) {
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<TabKey>("all");
@@ -30,22 +22,14 @@ export default function CustomerDashboardView({
       [o.title, o.id, o.subjectName].join(" ").toLowerCase().includes(search.trim().toLowerCase()) &&
       (tab === "all" ||
         (tab === "action"
-          ? needsCustomerAction(o)
+          ? paymentDue(o)
           : tab === "studio"
             ? isInStudio(o)
             : o.status === "delivered")),
   );
   return (
-    <div className="mx-auto min-h-screen max-w-3xl space-y-5 px-4 pb-32 pt-28 text-charcoal">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-3xl sm:text-4xl">My orders</h1>
-        <Link
-          href="/order"
-          className="inline-flex min-h-11 items-center rounded-lg bg-charcoal px-4 text-sm font-semibold text-white"
-        >
-          Order now
-        </Link>
-      </header>
+    <div className="space-y-5">
+      <OrdersHeading />
       {initialOrders.length > 3 && (
         <div className="flex flex-wrap gap-2">
           <input
@@ -68,33 +52,7 @@ export default function CustomerDashboardView({
           </select>
         </div>
       )}
-      {!orders.length && (
-        <p>
-          {initialOrders.length
-            ? "No matching orders."
-            : `Hi ${customerName.split(" ")[0]}, your orders will appear here.`}
-        </p>
-      )}
-      {orders.map((o) => (
-        <Link
-          key={o.id}
-          className="block space-y-2 break-words rounded-xl border border-charcoal/10 bg-white p-4 text-sm hover:border-gold-dark"
-          href={`/dashboard/orders/${o.id}`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span>#{o.id}</span>
-            <StatusPill status={o.status} />
-          </div>
-          <h2 className="text-lg font-semibold">{o.title}</h2>
-          <div className="flex flex-wrap justify-between gap-2">
-            <span>{o.totalPrice ? inr(o.totalPrice) : "Quote via WhatsApp"}</span>
-            <span className="font-semibold underline">
-              {needsCustomerAction(o) ? "Pay now" : o.status === "delivered" ? "View invoice" : "View order"}{" "}
-              →
-            </span>
-          </div>
-        </Link>
-      ))}
+      <OrderList orders={orders} empty={initialOrders.length ? "No matching orders." : "You haven’t placed an order yet."} />
     </div>
   );
 }

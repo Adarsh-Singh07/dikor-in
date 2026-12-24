@@ -185,3 +185,10 @@ body:has(.order-actions) .studio-chat {
   scroll-margin-block: 5rem;
 }
 .auth-shell :is(input, button[type=submit]) { border-radius: .5rem; }
+
+/* Orders use a short account footer and the document's native scroll. */
+main:has(> .account-page) { min-height: 0; }
+body:has(.account-page) { min-height: 100dvh; }
+body:has(.account-page) > footer { display: none; }
+html:has(#mobile-menu) { overflow-y: hidden; }
+html:has(#mobile-menu) :is(.studio-launcher, .studio-chat) { visibility: hidden; }

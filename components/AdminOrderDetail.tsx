@@ -215,7 +215,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
     return (
       <div className="mx-auto max-w-5xl px-5 pb-28 pt-40 text-center">
         <p className="text-charcoal-muted">{error || "Order not found"}</p>
-        <Link href="/admin" className="mt-4 inline-flex min-h-[44px] items-center text-rosegold-dark underline">
+        <Link href="/dashboard" className="mt-4 inline-flex min-h-[44px] items-center text-rosegold-dark underline">
           Back to studio panel
         </Link>
       </div>
@@ -247,7 +247,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
       <Reveal>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
-            href="/admin"
+            href="/dashboard"
             className="inline-flex min-h-[44px] items-center rounded-sm text-sm font-semibold text-charcoal-muted hover:text-rosegold-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
           >
             Back to Admin Center
@@ -727,7 +727,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                           try {
                             const res = await fetch(`/api/orders/${order.id}`, { method: "DELETE" });
                             if (!res.ok) throw new Error("Failed to delete order");
-                            router.push("/admin?tab=orders");
+                            router.push("/dashboard");
                           } catch (err) {
                             setError(err instanceof Error ? err.message : "Could not delete order.");
                             setBusy(false);

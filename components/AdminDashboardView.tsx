@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { OrdersHeading, OrderList, paymentDue, orderStage } from "./OrderList";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { GoldButton, GhostButton, StatusPill, inputCls } from "@/components/ui";
+import { GoldButton, GhostButton, inputCls } from "@/components/ui";
 import type { DBOrder, DBProduct, DBProductSize, OrderStatus, Category } from "@/lib/db";
 import { inr } from "@/lib/catalog";
 import { STATUS_LABELS } from "@/lib/types";
@@ -25,7 +26,6 @@ export interface StorageSummary {
 interface AdminDashboardViewProps {
   initialOrders: DBOrder[];
   initialProducts: DBProduct[];
-  adminName: string;
   initialExpiredVideos?: DBOrder[];
   initialPurgeablePhotos?: DBOrder[];
   initialStorageSummary?: StorageSummary | null;
@@ -140,23 +140,13 @@ async function uploadProductImageFile(file: File): Promise<string> {
   return uploadedUrl;
 }
 
-function getActionReason(o: DBOrder): string | null {
-  if (o.status === "cancelled" || o.status === "delivered") return null;
-  if (o.totalPrice === 0) return "Gifting quote needed";
-  if (!o.advancePaid || (o.advancePct<100 && !o.balancePaid)) {
-    return "Payment due";
-  }
-  return null;
-}
-
-function isOrderNeedsAction(o: DBOrder): boolean {
-  return getActionReason(o) !== null;
+function isOrderNeedsAction(o: DBOrder) {
+  return paymentDue(o) || (!o.totalPrice && !["cancelled", "delivered"].includes(o.status));
 }
 
 export default function AdminDashboardView({
   initialOrders,
   initialProducts,
-  adminName,
   initialExpiredVideos = [],
   initialPurgeablePhotos = [],
   initialStorageSummary = null,
@@ -166,7 +156,7 @@ export default function AdminDashboardView({
   const validTab = (t: string | null): AdminTab =>
     t === "orders" || t === "manual" || t === "products" || t === "retention" || t === "needs_action"
       ? t
-      : "needs_action";
+      : "orders";
 
   const activeTab=validTab(urlTab);
   const [orders, setOrders] = useState<DBOrder[]>(initialOrders);
@@ -258,8 +248,8 @@ export default function AdminDashboardView({
   }, [emailModalOrder]);
 
   // Stats
-  const totalRevenue = orders.reduce((sum, o) => sum + (o.totalPrice || 0), 0);
-  const advanceCollected = orders.filter((o) => o.advancePaid).reduce((sum, o) => sum + (o.advanceAmount || 0), 0);
+  const collected = orders.reduce((sum, o) => sum +
+    (o.advancePaid ? o.advanceAmount : 0) + (o.balancePaid ? o.balanceAmount : 0), 0);
   const inProductionCount = orders.filter((o) => o.status === "in_production").length;
   const needsActionOrders = useMemo(() => orders.filter(isOrderNeedsAction), [orders]);
 
@@ -268,13 +258,14 @@ export default function AdminDashboardView({
     return orders.filter((o) => {
       const matchSearch =
         !q ||
+        (o.subjectName || "").toLowerCase().includes(q) ||
         o.title.toLowerCase().includes(q) ||
         o.customerName.toLowerCase().includes(q) ||
         o.id.toLowerCase().includes(q) ||
         (o.customerEmail || "").toLowerCase().includes(q) ||
         (o.customerPhone || "").includes(q) ||
         (o.city || "").toLowerCase().includes(q);
-      const matchStatus = statusFilter === "all" || o.status === statusFilter;
+      const matchStatus = statusFilter === "all" || orderStage(o) === statusFilter;
       const matchSource = sourceFilter === "all" || (o.source || "web") === sourceFilter;
       return matchSearch && matchStatus && matchSource;
     });
@@ -713,141 +704,12 @@ export default function AdminDashboardView({
     }
   };
 
-  const renderOrderTableOrCards = (list: DBOrder[], showReasonBadge: boolean) => {
-    if (list.length === 0) {
-      return (
-        <div className="rounded-sm border border-charcoal/15 bg-white p-10 text-center">
-          <p className="font-display text-2xl text-charcoal">No orders in this view</p>
-          <p className="mt-1 text-xs text-charcoal-muted">
-            {showReasonBadge
-              ? "All active orders are currently up to date."
-              : "Adjust your search or status filters to see more orders."}
-          </p>
-        </div>
-      );
-    }
-
-    return (
-      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-        {list.map((o) => {
-          const reason = showReasonBadge ? getActionReason(o) : null;
-          return (
-            <Link
-              key={o.id}
-              href={`/admin/orders/${o.id}`}
-              className="group flex min-w-0 flex-col justify-between gap-3 rounded-md border border-charcoal/15 bg-white p-4 transition-colors duration-150 hover:border-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
-            >
-              <div className="space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[10px] font-bold uppercase tracking-wider text-gold-dark">
-                      #{o.id} · {o.category} · {o.source || "web"}
-                    </p>
-                    <h3 className="mt-0.5 truncate font-display text-lg font-bold text-charcoal group-hover:text-rosegold-dark">
-                      {o.title}
-                    </h3>
-                    <p className="truncate text-xs text-charcoal-muted">
-                      {o.customerName} · {o.customerPhone || o.customerEmail || "Guest"}
-                    </p>
-                  </div>
-                  <StatusPill status={o.status} />
-                </div>
-
-                {reason && (
-                  <p className="rounded-sm border border-[#C9A227]/45 bg-[#F9F3E4] px-2.5 py-1.5 text-[11px] font-semibold text-[#6D5218]">
-                    {reason}
-                  </p>
-                )}
-
-                {Array.isArray(o.items) && o.items.length > 0 && (
-                  <p className="truncate rounded-sm border border-charcoal/10 bg-[#FAF7F2] px-2.5 py-1.5 text-[11px] text-charcoal-soft">
-                    <strong className="text-charcoal">{o.items.length} item{o.items.length > 1 ? "s" : ""}:</strong>{" "}
-                    {o.items.map((it) => `${it.quantity}x ${it.title}`).join(", ")}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between gap-2 border-t border-charcoal/10 pt-2.5 text-xs">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="font-display text-sm font-bold text-charcoal">
-                    {o.totalPrice ? inr(o.totalPrice) : "Quote"}
-                  </span>
-                  <span className={`text-[11px] font-semibold ${o.advancePaid ? "text-[#1D4E32]" : "text-[#7D2B33]"}`}>
-                    Payment {o.advancePaid && (o.advancePct===100 || o.balancePaid) ? "received" : "due"}
-                  </span>
-                </div>
-                <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-charcoal-muted group-hover:text-charcoal">
-                  Open →
-                </span>
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-    );
-  };
-
-  const tabItems: { key: AdminTab; label: string }[] = [
-    { key: "needs_action", label: `Needs Action (${needsActionOrders.length})` },
-    { key: "orders", label: `All Orders (${orders.length})` },
-    { key: "manual", label: "Add DM Order" },
-    { key: "products", label: `Catalog (${products.length})` },
-    {
-      key: "retention",
-      label: `Storage (${expiredVideos.length + purgeablePhotos.length})`,
-    },
-  ];
-
+  const listing = activeTab === "orders" || activeTab === "needs_action";
+  const visible = activeTab === "needs_action" ? filteredAllOrders.filter(isOrderNeedsAction) : filteredAllOrders;
   return (
-    <div className="space-y-6">
-      {/* Studio Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-charcoal/10 pb-5 md:flex-row md:items-end">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-3xl text-charcoal sm:text-4xl">
-              Studio Desk
-            </h1>
-            <Link
-              href="/profile"
-              className="inline-flex min-h-[40px] items-center rounded-md border border-charcoal/20 bg-white px-3.5 py-1.5 text-xs font-semibold text-charcoal transition-colors duration-150 hover:border-charcoal hover:bg-[#FAF7F2]"
-            >
-              Profile
-            </Link>
-          </div>
-          <p className="mt-1 text-xs text-charcoal-muted">
-            Signed in as {adminName} · Manage orders, custom quotes &amp; catalog
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Admin sections">
-          {tabItems.map((t) => {
-            const active = activeTab === t.key;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-
-                  const url = new URL(window.location.href);
-                  url.searchParams.set("tab", t.key);
-                  window.history.replaceState(null,"",url);
-                  requestAnimationFrame(()=>document.getElementById("admin-panel")?.scrollIntoView({block:"start"}));
-                }}
-                className={`inline-flex min-h-[40px] cursor-pointer items-center rounded-md border px-3.5 py-2 text-xs font-semibold transition-colors duration-150 ${
-                  active
-                    ? "border-[#1C1917] bg-[#1C1917] text-[#FAF5EC]"
-                    : "border-charcoal/15 bg-white text-charcoal-soft hover:border-charcoal hover:text-charcoal"
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
+    <div className="space-y-5">
+      {listing ? <OrdersHeading studio /> :
+        <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm hover:underline">← Orders</Link>}
       {notice && (
         <div
           role="status"
@@ -880,46 +742,18 @@ export default function AdminDashboardView({
         </div>
       )}
 
-      {/* KPI Stats Strip */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        <div className="rounded-md border border-charcoal/10 bg-white p-3.5 sm:p-4">
-          <p className="text-[11px] font-medium text-charcoal-muted">Needs Action</p>
-          <p className="mt-0.5 font-display text-2xl font-bold text-rosegold-dark">{needsActionOrders.length}</p>
-        </div>
-        <div className="rounded-md border border-charcoal/10 bg-white p-3.5 sm:p-4">
-          <p className="text-[11px] font-medium text-charcoal-muted">Collected</p>
-          <p className="mt-0.5 font-display text-2xl font-bold text-gold-dark">{inr(advanceCollected)}</p>
-        </div>
-        <div className="rounded-md border border-charcoal/10 bg-white p-3.5 sm:p-4">
-          <p className="text-[11px] font-medium text-charcoal-muted">In Studio</p>
-          <p className="mt-0.5 font-display text-2xl font-bold text-[#6D5218]">{inProductionCount}</p>
-        </div>
-        <div className="rounded-md border border-charcoal/10 bg-white p-3.5 sm:p-4">
-          <p className="text-[11px] font-medium text-charcoal-muted">Cleanup Due</p>
-          <p className="mt-0.5 font-display text-2xl font-bold text-charcoal">
-            {expiredVideos.length + purgeablePhotos.length}
-          </p>
-        </div>
-      </div>
-
-      {/* TAB 1: NEEDS ACTION */}
-      <div id="admin-panel" className="scroll-mt-24" />
-      {activeTab === "needs_action" && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-2xl text-charcoal">Orders Requiring Action</h2>
-            <p className="text-xs text-charcoal-muted">
-              Payments, production and dispatch.
-            </p>
-          </div>
-          {renderOrderTableOrCards(needsActionOrders, true)}
-        </div>
-      )}
-
-      {/* TAB 2: ALL ORDERS */}
-      {activeTab === "orders" && (
-        <div className="space-y-4">
-          <div className="space-y-3 rounded-sm border border-charcoal/10 bg-white p-3.5 sm:p-4">
+      {listing && (
+        <section className="space-y-4">
+          <nav aria-label="Order views" className="flex items-center gap-6 border-b border-charcoal/15 text-sm">
+            {[["orders", "All", orders.length], ["needs_action", "Needs attention", needsActionOrders.length]].map(([key, name, count]) => (
+              <Link key={key} href={key === "orders" ? "/dashboard" : "/dashboard?tab=needs_action"}
+                scroll={false} aria-current={activeTab === key ? "page" : undefined}
+                className="inline-flex min-h-11 items-center gap-2 border-b-2 border-transparent text-charcoal-soft aria-[current=page]:border-charcoal aria-[current=page]:font-semibold aria-[current=page]:text-charcoal">
+                {name} <span className="tabular-nums">{count}</span>
+              </Link>
+            ))}
+          </nav>
+          <div>
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex flex-1 items-center gap-2">
                 <label htmlFor="admin-order-search" className="sr-only">
@@ -928,15 +762,15 @@ export default function AdminDashboardView({
                 <input
                   id="admin-order-search"
                   type="search"
-                  placeholder="Search ID, pet name, customer, email, phone, or city..."
+                  placeholder="Search orders"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="min-h-[44px] w-full rounded-sm border border-charcoal/20 px-3.5 py-2 text-xs text-charcoal focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-gold/30"
+                  className="min-h-[44px] min-w-0 w-full rounded-md border border-charcoal/20 bg-white/60 px-3.5 py-2 text-base sm:text-sm text-charcoal focus:border-charcoal focus:outline-none focus:ring-2 focus:ring-gold/30"
                 />
                 <button
                   type="button"
                   onClick={() => setShowFiltersMobile((v) => !v)}
-                  className="inline-flex min-h-[44px] shrink-0 items-center rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-3.5 text-xs font-bold uppercase tracking-wider text-charcoal sm:hidden"
+                  className="inline-flex min-h-[44px] shrink-0 items-center rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-3.5 text-sm font-medium text-charcoal sm:hidden"
                 >
                   {showFiltersMobile ? "Hide" : "Filters"}
                 </button>
@@ -953,20 +787,9 @@ export default function AdminDashboardView({
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-3 py-2 text-xs font-semibold text-charcoal focus:border-charcoal focus:outline-none"
                 >
-                  <option value="all">All Statuses ({orders.length})</option>
-                  {(
-                    [
-                      "photos_received",
-                      "advance_paid",
-                      "in_production",
-                      "shipped",
-                      "delivered",
-                      "cancelled",
-                    ] as OrderStatus[]
-                  ).map((st) => (
-                    <option key={st} value={st}>
-                      {STATUS_LABELS[st] || st}
-                    </option>
+                  <option value="all">All statuses</option>
+                  {Array.from(new Set(orders.map(orderStage))).sort().map(label => (
+                    <option key={label} value={label}>{label}</option>
                   ))}
                 </select>
 
@@ -976,7 +799,7 @@ export default function AdminDashboardView({
                   onChange={(e) => setSourceFilter(e.target.value)}
                   className="min-h-[44px] rounded-sm border border-charcoal/20 bg-[#FAF7F2] px-3 py-2 text-xs font-semibold text-charcoal focus:border-charcoal focus:outline-none"
                 >
-                  <option value="all">All Channels</option>
+                  <option value="all">All sources</option>
                   <option value="web">Website</option>
                   <option value="whatsapp">WhatsApp</option>
                   <option value="instagram">Instagram DM</option>
@@ -1000,16 +823,24 @@ export default function AdminDashboardView({
             </div>
           </div>
 
-          {renderOrderTableOrCards(filteredAllOrders, false)}
-        </div>
+          <OrderList studio orders={visible} empty={search || sourceFilter !== "all" || statusFilter !== "all"
+            ? "No matching orders." : activeTab === "needs_action" ? "No payments or quotes pending." : "No orders yet."} />
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-charcoal-soft">
+            <span>Collected {inr(collected)}</span>
+            <span>In production {inProductionCount}</span>
+            <Link href="/dashboard?tab=retention" className="underline underline-offset-4">
+              Storage{expiredVideos.length + purgeablePhotos.length > 0 ? " (" + (expiredVideos.length + purgeablePhotos.length) + " to review)" : ""}
+            </Link>
+          </div>
+        </section>
       )}
 
       {/* TAB 3: MANUAL DM ORDER */}
       {activeTab === "manual" && (
-        <div className="mx-auto max-w-3xl rounded-sm border border-gold/40 bg-white p-6 md:p-10">
+        <div className="max-w-3xl">
           <div className="mb-6">
             <h2 className="font-display text-2xl font-bold text-charcoal">
-              Add Manual Instagram / WhatsApp DM Order
+              Add DM order
             </h2>
             <p className="mt-1 text-xs text-charcoal-muted">
               Choose a catalogue price or enter a custom quote.
@@ -1157,7 +988,7 @@ export default function AdminDashboardView({
             </div>
 
             <GoldButton type="submit" disabled={busy} className="w-full">
-              {busy ? "Registering Order..." : "Create Order & Generate Tracking Link"}
+              {busy ? "Registering Order..." : "Create order"}
             </GoldButton>
           </form>
 
@@ -1211,14 +1042,14 @@ export default function AdminDashboardView({
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-2xl font-bold text-charcoal">
-                  Studio Catalog &amp; Pricing Management
+                  Catalogue
                 </h2>
                 <p className="mt-1 text-xs text-charcoal-muted">
-                  Manage products, sizes and prices.
+                  Sizes and prices
                 </p>
               </div>
               <GoldButton type="button" onClick={() => setShowNewProduct((v) => !v)}>
-                {showNewProduct ? "Close Form" : "+ Add New Product / Gifting Item"}
+                {showNewProduct ? "Close Form" : "Add product"}
               </GoldButton>
             </div>
 
@@ -1734,10 +1565,10 @@ export default function AdminDashboardView({
           {/* Storage Usage Panel */}
           <div className="rounded-sm border border-charcoal/15 bg-white p-6">
             <h2 className="font-display text-2xl font-bold text-charcoal">
-              Media Storage Overview (Cloudflare R2 vs Supabase)
+              Storage
             </h2>
             <p className="mt-1 text-xs text-charcoal-muted">
-              Active primary storage provider:{" "}
+              Active provider{" "}
               <strong className="uppercase text-charcoal">
                 {storageSummary?.activeProvider || "Auto-failover (Supabase / R2)"}
               </strong>

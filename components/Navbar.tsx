@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   BookOpen,
   Camera,
   Home,
   Images,
-  LayoutDashboard,
+  HardDrive,
   LogIn,
   LogOut,
   Menu,
@@ -36,16 +36,17 @@ const DISCOVER = [
 const PROFILE = { href: "/profile", label: "Profile", icon: UserRound };
 const ACCOUNT = [PROFILE, { href: "/dashboard", label: "My orders", icon: Package }];
 const ADMIN = [
-  { href: "/admin", label: "Studio panel", icon: LayoutDashboard },
-  { href: "/admin?tab=orders", label: "Orders", icon: Package },
-  { href: "/admin?tab=manual", label: "DM order", icon: PackagePlus },
-  { href: "/admin?tab=products", label: "Catalog", icon: BookOpen },
+  { href: "/dashboard", label: "Orders", icon: Package },
+  { href: "/dashboard?tab=manual", label: "DM order", icon: PackagePlus },
+  { href: "/dashboard?tab=products", label: "Catalogue", icon: BookOpen },
+  { href: "/dashboard?tab=retention", label: "Storage", icon: HardDrive },
   { href: "/", label: "Storefront", icon: Store },
   PROFILE,
 ];
 
 export default function Navbar() {
   const pathname = usePathname();
+  const tab = useSearchParams().get("tab");
   const router = useRouter();
   const { me, loading, refresh } = useAuth();
   const [open, setOpen] = useState(false);
@@ -105,6 +106,8 @@ export default function Navbar() {
   };
 
   const isAdmin = me?.role === "admin";
+  const current = isAdmin && pathname === "/dashboard" && tab && ["manual","products","retention"].includes(tab)
+    ? "/dashboard?tab=" + tab : pathname;
   const dark = pathname === "/" && !scrolled && !open;
   const shopShortcut = pathname === "/" && scrolled && !isAdmin;
   const links = isAdmin ? ADMIN : [...SHOP, ...(me ? ACCOUNT : loading ? [] : DISCOVER)];
@@ -146,9 +149,9 @@ export default function Navbar() {
             <Link
               key={href}
               href={href}
-              aria-current={pathname === href ? "page" : undefined}
+              aria-current={current === href ? "page" : undefined}
               className={`inline-flex min-h-11 items-center whitespace-nowrap text-sm font-medium hover:underline underline-offset-4 ${
-                pathname === href ? (dark ? "text-gold-light" : "text-rosegold-dark") : ""
+                current === href ? (dark ? "text-gold-light" : "text-rosegold-dark") : ""
               }`}
             >
               {label}
@@ -204,7 +207,7 @@ export default function Navbar() {
             <Link
               key={href}
               href={href}
-              aria-current={pathname === href ? "page" : undefined}
+              aria-current={current === href ? "page" : undefined}
               className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-cream-dark aria-[current=page]:bg-charcoal aria-[current=page]:text-cream"
             >
               <Icon size={16} aria-hidden /> {label}
