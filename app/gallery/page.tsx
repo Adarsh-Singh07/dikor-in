@@ -143,8 +143,8 @@ export default function GalleryPage() {
           <p className="mb-4 text-sm text-charcoal-soft">Select a photo to watch the original reel on @dikor_in.</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-3 gap-y-5">
             {reels.map(([id,name])=><a key={id} href={"https://www.instagram.com/dikor_in/reel/"+id+"/"} target="_blank" rel="noreferrer" className="group">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <div className="aspect-[335/294] overflow-hidden rounded-lg">
+                {/* eslint-disable-next-line @next/next/no-img-element -- small precompressed reel stills */}
                 <img src={"/studio/"+id+".jpg"} alt={name+" miniature"} width={335} height={294} loading="lazy"
                   className="w-full h-full object-cover" style={id==="DhVO9QpImMT"?{transform:"scale(1.08)",transformOrigin:"center top"}:undefined}/>
               </div>
