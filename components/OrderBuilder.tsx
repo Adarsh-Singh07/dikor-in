@@ -226,7 +226,7 @@ function InlineAuthPanel({
         type="button"
         disabled={googleBusy || otpBusy}
         onClick={onGoogleSignIn}
-        className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-sm border border-[#1C1917]/20 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#1C1917] transition hover:border-[#1C1917] hover:bg-[#FAF5EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-sm border border-[#1C1917]/20 bg-white px-5 py-2.5 text-xs font-bold text-[#1C1917] transition hover:border-[#1C1917] hover:bg-[#FAF5EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
       >
         <GoogleGlyph />
         <span>{googleBusy ? "Connecting to Google..." : "Continue with Google"}</span>
@@ -234,7 +234,7 @@ function InlineAuthPanel({
 
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
-        <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#57534E]">
+        <span className="text-[11px] font-semibold text-[#57534E]">
           or email OTP
         </span>
         <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
@@ -258,7 +258,7 @@ function InlineAuthPanel({
             type="button"
             disabled={otpBusy || googleBusy}
             onClick={onRequestOtp}
-            className="min-h-[44px] w-full cursor-pointer rounded-sm bg-[#1C1917] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#FAF5EC] transition hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-[44px] w-full cursor-pointer rounded-sm bg-[#1C1917] px-5 py-2.5 text-xs font-bold text-[#FAF5EC] transition hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {otpBusy ? "Sending..." : "Send Email OTP"}
           </button>
@@ -284,7 +284,7 @@ function InlineAuthPanel({
               type="button"
               disabled={otpBusy || googleBusy}
               onClick={onVerifyOtp}
-              className="min-h-[44px] flex-1 cursor-pointer rounded-sm bg-[#1C1917] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#FAF5EC] transition hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-[44px] flex-1 cursor-pointer rounded-sm bg-[#1C1917] px-5 py-2.5 text-xs font-bold text-[#FAF5EC] transition hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {otpBusy ? "Verifying..." : verifyLabel}
             </button>

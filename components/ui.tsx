@@ -44,7 +44,7 @@ export function GoldButton({
     <button
       {...rest}
       disabled={disabled}
-      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-charcoal px-6 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-cream transition-colors duration-150 hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-charcoal px-6 py-3 text-sm font-semibold text-cream transition-colors duration-150 hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
       {children}
     </button>
@@ -61,7 +61,7 @@ export function GhostButton({
     <button
       {...rest}
       disabled={disabled}
-      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-charcoal/20 bg-white px-5 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-charcoal transition-colors duration-150 hover:border-charcoal hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-charcoal/20 bg-white px-5 py-3 text-sm font-semibold text-charcoal transition-colors duration-150 hover:border-charcoal hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
     >
       {children}
     </button>
@@ -83,13 +83,12 @@ export function SectionHeading({
 }) {
   const a = align === "center" ? "text-center mx-auto" : "text-left";
   return (
-    <div className={`mb-10 max-w-2xl ${a}`}>
+    <div className={`mb-7 max-w-2xl ${a}`}>
       {eyebrow && (
-        <p className="mb-2.5 text-[11px] font-bold uppercase tracking-[0.24em] text-gold-dark">{eyebrow}</p>
+        <p className="mb-2.5 text-xs font-semibold text-gold-dark">{eyebrow}</p>
       )}
       <Tag className="font-display text-3xl leading-tight text-charcoal sm:text-4xl md:text-5xl">{title}</Tag>
       {sub && <p className="mt-3 text-sm leading-relaxed text-charcoal-soft sm:text-base">{sub}</p>}
-      <div className={`mt-5 h-px w-20 bg-gold ${align === "center" ? "mx-auto" : ""}`} />
     </div>
   );
 }
@@ -112,7 +111,7 @@ const PILL: Record<OrderStatus, string> = {
 export function StatusPill({ status }: { status: OrderStatus }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-sm border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.12em] ${
+      className={`inline-flex items-center gap-1.5 rounded-sm border px-3 py-1 text-xs font-semibold ${
         PILL[status] || "bg-cream text-charcoal border-charcoal/20"
       }`}
     >
@@ -130,7 +129,7 @@ export const DemoBadge = StudioBadge;
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.18em] text-charcoal-soft">
+      <span className="mb-1.5 block text-sm font-semibold text-charcoal-soft">
         {label}
       </span>
       {children}

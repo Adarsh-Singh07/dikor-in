@@ -45,7 +45,6 @@ export default async function KeepsakesPage() {
 
       <SectionHeading
         as="h1"
-        eyebrow="Cats · Custom Keepsakes"
         title="Custom Cat Miniatures"
         sub={`Every coat stripe, ear tilt, and whisker detail crafted in ${DISPATCH_DAYS} studio days and delivered across India in ${DELIVERY_WINDOW_TEXT}.`}
       />

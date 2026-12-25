@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Testimonials — Verified Pet Parent Stories",
+  title: "Customer reviews",
   description:
-    "Read verified Instagram reviews from pet parents across India who ordered custom DIKOR 3D printed dog and cat miniatures.",
-  openGraph:{"type": "website", "siteName": "DIKOR", "locale": "en_IN", "title": "Testimonials — Verified Pet Parent Stories · DIKOR", "description": "Read verified Instagram reviews from pet parents across India who ordered custom DIKOR 3D printed dog and cat miniatures.", "url": "https://dikor.in/testimonials", "images": ["/og/dikor-og.png"]},
+    "Read Google and Instagram reviews of DIKOR pet miniatures and personalised gifts.",
+  openGraph:{"type": "website", "siteName": "DIKOR", "locale": "en_IN", "title": "Customer reviews · DIKOR", "description": "Read Google and Instagram reviews of DIKOR pet miniatures and personalised gifts.", "url": "https://dikor.in/testimonials", "images": ["/og/dikor-og.png"]},
   alternates: { canonical: "/testimonials" },
 };
 

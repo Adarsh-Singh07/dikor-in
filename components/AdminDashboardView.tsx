@@ -719,7 +719,7 @@ export default function AdminDashboardView({
           <button
             type="button"
             onClick={() => setNotice("")}
-            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs uppercase tracking-wider text-[#1D4E32] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
+            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs text-[#1D4E32] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Dismiss
           </button>
@@ -735,7 +735,7 @@ export default function AdminDashboardView({
           <button
             type="button"
             onClick={() => setError("")}
-            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs uppercase tracking-wider text-[#7D2B33] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
+            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs text-[#7D2B33] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Dismiss
           </button>
@@ -995,7 +995,7 @@ export default function AdminDashboardView({
           {createdOrderLink && (
             <div className="mt-6 rounded-sm border border-[#C9A227]/45 bg-[#FAF7F2] p-5">
               <label htmlFor="manual-created-order-link" className="block text-xs font-bold text-charcoal">
-                Order #{createdOrderMeta?.id} Customer Tracking &amp; Payment Link:
+                Order #{createdOrderMeta?.id} tracking and payment link
               </label>
               <input
                 id="manual-created-order-link"
@@ -1038,7 +1038,7 @@ export default function AdminDashboardView({
       {/* TAB 4: CATALOG & PRICING */}
       {activeTab === "products" && (
         <div className="space-y-6">
-          <div className="rounded-sm border border-charcoal/10 bg-white p-6">
+          <div className="border-t border-charcoal/15 pt-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-2xl font-bold text-charcoal">
@@ -1060,7 +1060,7 @@ export default function AdminDashboardView({
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="font-display text-xl font-bold text-charcoal">
-                    New Catalog / Gifting Item
+                    New product
                   </h3>
                   <button
                     type="button"
@@ -1142,7 +1142,7 @@ export default function AdminDashboardView({
                   <div className="space-y-3">
                     <div>
                       <label htmlFor="new-prod-file" className="mb-1 block text-xs font-semibold text-charcoal">
-                        Upload Product Photo (folder: gifting)
+                        Upload product photo
                       </label>
                       <input
                         id="new-prod-file"
@@ -1286,11 +1286,11 @@ export default function AdminDashboardView({
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-gold-dark">
+                          <span className="text-[10px] font-bold text-gold-dark">
                             {draft.category}
                           </span>
                           <span
-                            className={`rounded-sm border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
+                            className={`rounded-sm border px-1.5 py-0.5 text-[9px] font-bold ${
                               draft.isActive
                                 ? "border-[#1D4E32]/25 bg-[#EFF5F0] text-[#1D4E32]"
                                 : "border-charcoal/20 bg-white text-charcoal-muted"
@@ -1352,7 +1352,7 @@ export default function AdminDashboardView({
                             htmlFor={`prod-img-file-${p.id}`}
                             className="mb-1 block text-[11px] font-semibold text-charcoal-muted"
                           >
-                            Upload Photo (gifting folder)
+                            Replace photo
                           </label>
                           <input
                             id={`prod-img-file-${p.id}`}
@@ -1444,8 +1444,8 @@ export default function AdminDashboardView({
 
                     <div className="space-y-2 pt-1">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-charcoal">
-                          Size Options &amp; Prices
+                        <span className="text-[11px] font-semibold text-charcoal">
+                          Sizes and prices
                         </span>
                         <button
                           type="button"
@@ -1563,7 +1563,7 @@ export default function AdminDashboardView({
       {activeTab === "retention" && (
         <div className="space-y-6">
           {/* Storage Usage Panel */}
-          <div className="rounded-sm border border-charcoal/15 bg-white p-6">
+          <div className="border-t border-charcoal/15 pt-5">
             <h2 className="font-display text-2xl font-bold text-charcoal">
               Storage
             </h2>
@@ -1617,11 +1617,11 @@ export default function AdminDashboardView({
           </div>
 
           {/* 7-Day Post-Delivery Proof Video Cleanup */}
-          <div className="rounded-sm border border-charcoal/15 bg-white p-6">
+          <div className="border-t border-charcoal/15 pt-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-2xl font-bold text-charcoal">
-                  Expiring 360° Proof Videos (&gt;7 Days Post-Delivery)
+                  Videos over 7 days after delivery
                 </h2>
                 <p className="mt-1 text-xs text-charcoal-muted">
                   Videos from orders delivered more than 7 days ago are automatically cleared daily at 03:00 UTC or via manual run below.
@@ -1665,9 +1665,9 @@ export default function AdminDashboardView({
           </div>
 
           {/* 30-Day Reference Photos Cleanup */}
-          <div className="rounded-sm border border-charcoal/15 bg-white p-6">
+          <div className="border-t border-charcoal/15 pt-5">
             <h2 className="font-display text-2xl font-bold text-charcoal">
-              Orders &gt;30 Days Old with Extra Reference Photos
+              Extra photos on orders over 30 days old
             </h2>
             <p className="mt-1 text-xs text-charcoal-muted">
               Purge extra uploaded photos while keeping the 1st main recognition photo and emailing the customer.
@@ -1699,7 +1699,7 @@ export default function AdminDashboardView({
                             onClick={() => setConfirmPurgeOrderId(o.id)}
                             className="min-h-[44px] rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-2 font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                           >
-                            Notify &amp; Purge Extra Photos
+                            Notify customer and remove extra photos
                           </button>
                         ) : (
                           <>
@@ -1709,7 +1709,7 @@ export default function AdminDashboardView({
                               onClick={() => handlePurgeOrderPhotos(o.id)}
                               className="min-h-[44px] rounded-sm bg-[#7D2B33] px-4 py-2 font-bold text-white transition-colors hover:bg-[#622026] disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                              Confirm Purge (Keep Main Photo)
+                              Remove all but the main photo
                             </button>
                             <button
                               type="button"
@@ -1752,7 +1752,7 @@ export default function AdminDashboardView({
               <button
                 type="button"
                 onClick={() => setEmailModalOrder(null)}
-                className="min-h-[44px] rounded-sm px-3 text-xs font-bold uppercase tracking-wider text-charcoal-muted hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
+                className="min-h-[44px] rounded-sm px-3 text-xs font-bold text-charcoal-muted hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
               >
                 Close
               </button>

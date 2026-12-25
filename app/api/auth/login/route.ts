@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     if (record && now-record.lastSentAt < 45000) return NextResponse.json({challenge:true});
     const otp=randomInt(100000,1000000).toString();
     await db.upsertOtp(scope,hashPassword(otp),now+300000,now);
-    const delivery=await sendOtpEmail({to:user.email,otp,purpose:"sign in to DIKOR Studio"});
+    const delivery=await sendOtpEmail({to:user.email,otp,minutes:5,purpose:"sign in to DIKOR Studio"});
     const test = !process.env.VERCEL && process.env.DIKOR_LOCAL_TEST === "1" && delivery.mock;
     if (!delivery.success || (delivery.mock && !test)){
       await db.deleteOtp(scope);

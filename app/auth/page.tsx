@@ -208,7 +208,7 @@ function AuthContent() {
     return (
       <div className="mx-auto flex min-h-screen max-w-lg items-center justify-center bg-[#FAF7F2] px-4 pb-16 pt-28">
         <div className="w-full space-y-5 rounded-sm border border-[#1C1917]/15 bg-white p-7 text-center sm:p-9">
-          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#9E7B34]">
+          <p className="text-xs font-semibold text-[#9E7B34]">
             DIKOR
           </p>
           <h1 className="font-display text-3xl text-[#1C1917]">Signed in as {me.name || me.email}</h1>
@@ -218,21 +218,21 @@ function AuthContent() {
           <div className="flex flex-col gap-2.5 pt-2">
             <Link
               href={nextUrl || dashHref}
-              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm bg-[#1C1917] px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF5EC] transition hover:bg-black"
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm bg-[#1C1917] px-6 py-3 text-xs font-bold text-[#FAF5EC] transition hover:bg-black"
             >
               {dashLabel}
             </Link>
             {me.role !== "admin" && (
               <Link
                 href="/order"
-                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-[#1C1917]/20 bg-white px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#1C1917] transition hover:border-[#1C1917]"
+                className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-[#1C1917]/20 bg-white px-6 py-3 text-xs font-bold text-[#1C1917] transition hover:border-[#1C1917]"
               >
                 Order Yours
               </Link>
             )}
             <Link
               href="/profile"
-              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-[#1C1917]/20 bg-[#FAF7F2] px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#1C1917] transition hover:border-[#1C1917]"
+              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-[#1C1917]/20 bg-[#FAF7F2] px-6 py-3 text-xs font-bold text-[#1C1917] transition hover:border-[#1C1917]"
             >
               Edit Profile
             </Link>
@@ -242,7 +242,7 @@ function AuthContent() {
                 await api("/api/auth/logout", { method: "POST" }).catch(() => {});
       setAdminPassword("");setStudioCode("");await refresh();
               }}
-              className="mt-1 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-sm text-xs font-semibold uppercase tracking-wider text-[#7D2B33] hover:underline"
+              className="mt-1 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-sm text-xs font-semibold text-[#7D2B33] hover:underline"
             >
               Sign out &amp; switch account
             </button>
@@ -255,8 +255,8 @@ function AuthContent() {
   if (viewMode === "admin") {
     return (
       <div className="auth-shell flex min-h-[100dvh] items-center justify-center px-4">
-        <div className="w-full max-w-[25rem] rounded-2xl border border-charcoal/10 bg-white p-5 shadow-card sm:p-8">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-gold-dark">
+        <div className="w-full max-w-[25rem] py-6">
+          <div className="flex items-center gap-2 text-xs font-semibold text-gold-dark">
             <LockKeyhole size={15} aria-hidden /> DIKOR Studio
           </div>
           <h1 className="mt-2 font-display text-3xl">Admin sign in</h1>
@@ -285,7 +285,7 @@ function AuthContent() {
             <div>
               <label
                 htmlFor="studio-password"
-                className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.18em] text-charcoal-soft"
+                className="mb-1.5 block text-xs font-semibold text-charcoal-soft"
               >
                 Password
               </label>
@@ -341,44 +341,9 @@ function AuthContent() {
 
   return (
     <div className="auth-shell mx-auto flex min-h-[100dvh] max-w-7xl items-center justify-center px-4 sm:px-6 md:px-8">
-      <div className="grid w-full max-w-md overflow-hidden rounded-2xl border md:max-w-4xl border-[#1C1917]/15 bg-white md:grid-cols-2">
-        {/* Studio side */}
-        <div className="hidden flex-col justify-between bg-[#2A2320] p-8 text-[#FAF5EC] md:flex lg:p-10">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/brand/dikor-mark.png"
-            alt="DIKOR"
-            width={48}
-            height={48}
-            className="h-12 w-12 shrink-0 rounded-md object-cover ring-1 ring-[#FAF5EC]/20"
-            draggable={false}
-          />
-
-          <div className="my-6">
-            <h2 className="font-display text-3xl leading-tight text-[#FAF5EC] lg:text-4xl">
-              Sculpted. Verified. Delivered.
-            </h2>
-            <div className="mt-6 overflow-hidden rounded-sm border border-[#FAF5EC]/15 bg-[#F3ECE1] p-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/pets-group.webp"
-                alt="Completed DIKOR custom pet miniatures"
-                width={1920}
-                height={1280}
-                loading="eager"
-                className="max-h-52 w-full object-contain"
-                draggable={false}
-              />
-            </div>
-          </div>
-
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E9CE7A]">
-            DIKOR · A Brand of Qanimo
-          </p>
-        </div>
-
+      <div className="w-full max-w-[25rem]">
         {/* Form panel */}
-        <div className="flex min-w-0 flex-col justify-center p-5 sm:p-7 md:p-8">
+        <div className="flex min-w-0 flex-col justify-center py-6">
           <h1 className="font-display text-3xl text-charcoal sm:text-4xl">Sign in</h1>
           <div className="mt-5">
             <div className="space-y-3">
@@ -394,13 +359,13 @@ function AuthContent() {
 
               <div className="flex items-center gap-3">
                 <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
-                <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#57534E]">or</span>
+                <span className="text-xs font-semibold text-[#57534E]">or</span>
                 <span className="h-px flex-1 bg-[#1C1917]/15" aria-hidden="true" />
               </div>
 
               {otpStep === "email" ? (
                 <form onSubmit={requestOtp} className="space-y-4">
-                  <Field label="Email Address">
+                  <Field label="Email address">
                     <input
                       type="email"
                       autoComplete="email"
@@ -489,7 +454,7 @@ function AuthContent() {
                     type="button"
                     onClick={() => requestOtp()}
                     disabled={busy || cooldown > 0}
-                    className="min-h-[44px] w-full cursor-pointer rounded-sm border border-[#1C1917]/15 bg-white px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#1C1917] transition-colors hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="min-h-[44px] w-full cursor-pointer rounded-sm border border-[#1C1917]/15 bg-white px-4 py-2.5 text-xs font-semibold text-[#1C1917] transition-colors hover:bg-[#FAF7F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C6510] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend verification code"}
                   </button>
@@ -525,7 +490,7 @@ function AuthContent() {
               }}
               className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-charcoal-soft underline underline-offset-4 hover:text-charcoal"
             >
-              <LockKeyhole size={14} aria-hidden /> Studio admin login
+              <LockKeyhole size={14} aria-hidden /> Admin sign in
             </button>
           </div>
         </div>

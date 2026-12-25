@@ -39,51 +39,43 @@ function baseEmailShell(params: {
   pretitle: string;
   bodyHtml: string;
 }): string {
-  const heading = sanitizeText(params.heading);
-  const pretitle = sanitizeText(params.pretitle);
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escapeHtml(heading)}</title>
+  const heading = escapeHtml(sanitizeText(params.heading));
+  const pretitle = escapeHtml(sanitizeText(params.pretitle));
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${heading}</title>
+<style>@media only screen and (max-width:520px){.content{padding:22px 16px!important}.canvas{padding:10px 6px!important}.content td,.content th{padding-left:4px!important;padding-right:4px!important}}</style>
 </head>
-<body style="margin:0;padding:24px 16px;background-color:#FAF7F2;color:#1C1917;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;margin:0 auto;background-color:#FFFFFF;border:1px solid #E5DEC9;">
-    <tr>
-      <td style="background-color:#1C1917;padding:28px 32px;border-bottom:2px solid #9E7B34;">
-        <p style="margin:0;font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:#9E7B34;font-weight:700;">DIKOR · A Brand of Qanimo</p>
-        <p style="margin:10px 0 0 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:#D6D3D1;">${escapeHtml(pretitle)}</p>
-        <h1 style="margin:8px 0 0 0;font-size:24px;line-height:1.25;font-weight:600;color:#FAF7F2;font-family:Georgia,'Times New Roman',serif;">${escapeHtml(heading)}</h1>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:32px;font-size:14px;line-height:1.65;color:#1C1917;background-color:#FFFFFF;">
-        ${params.bodyHtml}
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:20px 32px;border-top:1px solid #E5DEC9;font-size:12px;line-height:1.6;color:#57534E;background-color:#FAF7F2;">
-        <p style="margin:0 0 4px 0;font-weight:600;color:#1C1917;">DIKOR · A Brand of Qanimo</p>
-        <p style="margin:0 0 4px 0;">Jalandhar Craft Studio, Punjab · orders@dikor.in (Support: orders@dikor.in)</p>
-        <p style="margin:0;">WhatsApp Support: +91 98780 70123 · Instagram: @dikor_in · dikor.in</p>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+<body style="margin:0;background:#f6f2eb;color:#29231e;font-family:Arial,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${heading}. ${pretitle}.${"&nbsp;&zwnj;".repeat(95)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="canvas" align="center" style="padding:32px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#fff;text-align:left;border-top:3px solid #322922">
+<tr><td class="content" style="padding:28px 36px 20px;font-size:21px;font-weight:bold;letter-spacing:1px">
+<img src="https://dikor.in/brand/dikor-mark.png" alt="" width="38" height="38" style="vertical-align:middle;margin-right:10px;border-radius:6px">DIKOR
+</td></tr>
+<tr><td class="content" style="padding:22px 36px 32px;border-top:1px solid #eee8df;line-height:1.6;font-size:15px;overflow-wrap:anywhere;word-break:break-word">
+<p style="margin:0 0 6px;font-size:13px;color:#795341">${pretitle}</p>
+<h1 style="margin:0 0 18px;font:normal 29px/1.2 Georgia,serif;color:#29231e">${heading}</h1>
+${params.bodyHtml}
+</td></tr>
+<tr><td class="content" style="padding:20px 36px;border-top:1px solid #eee8df;color:#655d55;font-size:13px;line-height:1.7">
+<a href="https://dikor.in" style="color:#322922">DIKOR</a> · Jalandhar, Punjab<br>
+<a href="mailto:orders@dikor.in" style="color:#655d55">orders@dikor.in</a> &nbsp;·&nbsp; <a href="https://wa.me/919878070123" style="color:#655d55">WhatsApp</a>
+</td></tr></table></td></tr></table></body></html>`;
 }
 
 function ctaButton(href: string, label: string): string {
   return `<p style="margin:24px 0 8px 0;">
-    <a href="${escapeHtml(safeUrl(href))}" style="display:inline-block;padding:13px 26px;background-color:#1C1917;color:#FAF7F2;text-decoration:none;font-weight:600;font-size:12px;letter-spacing:0.14em;text-transform:uppercase;border:1px solid #1C1917;">${escapeHtml(sanitizeText(label))}</a>
+    <a href="${escapeHtml(safeUrl(href))}" style="display:inline-block;padding:13px 26px;background-color:#1C1917;color:#FAF7F2;text-decoration:none;font-weight:600;font-size:14px;border-radius:5px;border:1px solid #1C1917;">${escapeHtml(sanitizeText(label))}</a>
   </p>`;
 }
 
 export async function sendEmail({ to, subject, html, idempotencyKey }: EmailPayload): Promise<EmailSendResult> {
   const apiKey = process.env.RESEND_API_KEY?.trim() || "";
-  const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || "DIKOR Studio <orders@dikor.in>";
+  const configured = process.env.RESEND_FROM_EMAIL?.trim() || "orders@dikor.in";
+  const address = configured.match(/<([^<>]+)>$/)?.[1] || configured;
+  if (!/^[^<>\s,;@]+@[^<>\s,;@]+$/.test(address)) return {success:false,error:"Invalid sender address"};
+  const fromEmail = `DIKOR <${address}>`;
 
   if (!to || !to.includes("@")) {
     return { success: false, error: "Invalid recipient email address" };
@@ -145,14 +137,14 @@ export async function sendOrderConfirmationEmail(params: {
     heading: "Order received",
     bodyHtml: `
       <p style="margin-top:0;">Hi ${escapeHtml(params.customerName)},</p>
-      <p>We have received your custom DIKOR request for <strong>${escapeHtml(params.title)}</strong> (${escapeHtml(params.size)}).</p>
+      <p>Thanks for ordering <strong>${escapeHtml(params.title)}</strong> (${escapeHtml(params.size)}).</p>
       <div style="margin:20px 0;padding:18px;background-color:#FAF7F2;border:1px solid #E5DEC9;">
         <p style="margin:0 0 8px 0;"><strong>Order ID:</strong> #${escapeHtml(params.orderId)}</p>
-        <p style="margin:0 0 8px 0;"><strong>Craft &amp; Finish:</strong> PLA 3D printing + hand-painted finish (free personalised name included)</p>
-        <p style="margin:0 0 8px 0;"><strong>Delivery Window:</strong> 11-17 days total (8 days studio crafting + PIN-code transit)</p>
+        <p style="margin:0 0 8px 0;"><strong>Finish:</strong> PLA 3D printing + hand-painted finish (free personalised name included)</p>
+        <p style="margin:0 0 8px 0;"><strong>Delivery:</strong> 11–17 days, including 8 days in the studio</p>
         <p style="margin:0;">${priceLine}</p>
       </div>
-      ${ctaButton(params.trackingUrl, "Track Order Progress")}
+      ${ctaButton(params.trackingUrl, "Track order")}
     `,
   });
 
@@ -177,19 +169,18 @@ export async function sendPaymentReceiptEmail(params: {
   const nextStep="We’ll share updates and your approval video on WhatsApp.";
 
   const html = baseEmailShell({
-    pretitle: `Payment Verified · #${params.orderId}`,
+    pretitle: `Order #${params.orderId}`,
     heading: `${stageLabel} received`,
     bodyHtml: `
       <p style="margin-top:0;">Hi ${escapeHtml(params.customerName)},</p>
       <p>Your payment of <strong>₹${params.amount.toLocaleString("en-IN")}</strong> for <strong>${escapeHtml(params.title)}</strong> has been verified via Razorpay.</p>
       <div style="margin:20px 0;padding:18px;background-color:#FAF7F2;border:1px solid #E5DEC9;">
-        <p style="margin:0 0 8px 0;"><strong>Stage:</strong> ${escapeHtml(stageLabel)}</p>
         <p style="margin:0 0 8px 0;"><strong>Transaction ID:</strong> ${escapeHtml(params.transactionId)}</p>
         <p style="margin:0 0 8px 0;"><strong>Order ID:</strong> #${escapeHtml(params.orderId)}</p>
         <p style="margin:0;"><strong>Material:</strong> PLA 3D print + hand-painted acrylic finish</p>
       </div>
       <p>${nextStep}</p>
-      ${ctaButton(params.trackingUrl, "Open Order Dashboard")}
+      ${ctaButton(params.trackingUrl, "View order")}
     `,
   });
 
@@ -262,23 +253,20 @@ export async function sendOtpEmail(params: {
   to: string;
   otp: string;
   purpose?: string;
+  minutes?: number;
 }): Promise<EmailSendResult> {
   const purpose = sanitizeText(params.purpose || "sign in to your DIKOR account");
   const html = baseEmailShell({
-    pretitle: "One-Time Verification Code",
-    heading: "Your DIKOR sign-in code",
+    pretitle: "Use once within " + (params.minutes ?? 10) + " minutes",
+    heading: "Your sign-in code",
     bodyHtml: `
-      <p style="margin-top:0;">Enter this 6-digit verification code to ${escapeHtml(purpose)}:</p>
-      <div style="margin:24px 0;padding:20px;background-color:#FAF7F2;border:1px solid #9E7B34;text-align:center;">
-        <span style="font-size:30px;font-weight:700;letter-spacing:0.32em;color:#1C1917;font-family:monospace;">${escapeHtml(params.otp)}</span>
-      </div>
-      <p style="margin:0;font-size:12px;color:#57534E;">This code expires in 10 minutes and works once. If you did not request it, you can safely ignore this email.</p>
-    `,
+      <p>Enter this code to ${escapeHtml(purpose)}.</p>
+      <p dir="ltr" style="margin:22px 0;padding:18px 0;text-align:center;background:#f8f5ef;color:#29231e;font:bold 32px/1.3 monospace;letter-spacing:5px">${escapeHtml(params.otp)}</p>
+      <p style="margin:0;color:#5b534c;font-size:14px">Keep this code private. If you didn’t request it, you can ignore this email.</p>`,
   });
-
   return sendEmail({
     to: params.to,
-    subject: `${params.otp} is your DIKOR verification code`,
+    subject: "Your DIKOR sign-in code",
     html,
   });
 }
@@ -330,7 +318,7 @@ export async function sendCustomCustomerEmail(params: {
   const formattedMessage = escapeHtml(sanitizeText(params.messageBody)).replace(/\r?\n/g, "<br />");
   const pretitle = params.orderId ? `Studio Update · Order #${params.orderId}` : "DIKOR Studio Update";
   const actionHtml = params.actionUrl
-    ? ctaButton(params.actionUrl, params.actionLabel || "Open Order Dashboard")
+    ? ctaButton(params.actionUrl, params.actionLabel || "View order")
     : "";
 
   const html = baseEmailShell({
@@ -380,10 +368,10 @@ export function generateInvoiceEmailHtml(params: {
 
   return baseEmailShell({
     pretitle: `Invoice ${invoiceNumber} · Order #${orderId}`,
-    heading: "Tax Invoice & Delivery Receipt",
+    heading: "Tax invoice",
     bodyHtml: `
       <p style="margin-top:0;">Dear <strong>${escapeHtml(customerName)}</strong>,</p>
-      <p>Your bespoke DIKOR keepsake has been delivered. Below is your official receipt.</p>
+      <p>Your order has been delivered. Here’s your receipt.</p>
 
       <table role="presentation" style="width:100%;border-collapse:collapse;margin-top:20px;font-size:13px;">
         <thead>

@@ -28,7 +28,7 @@ export default function DeliveryEstimator({
     <div className={`border border-charcoal/15 bg-white ${compact ? "rounded-xl p-3 sm:p-5" : "p-6 md:p-8"}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-rosegold-dark">
+          <p className="text-xs font-semibold text-rosegold-dark">
             Delivery estimate
           </p>
           <h3 className="mt-1 font-display text-xl sm:text-2xl text-charcoal">
@@ -93,7 +93,7 @@ export default function DeliveryEstimator({
         <div className="mt-5 border-t border-charcoal/10 pt-5">
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-charcoal-muted">
+              <p className="text-xs font-semibold text-charcoal-muted">
                 Studio Dispatch
               </p>
               <p className="mt-1 font-display text-xl sm:text-2xl text-charcoal">
@@ -102,7 +102,7 @@ export default function DeliveryEstimator({
               <p className="text-xs text-charcoal-muted">Ships around {estimate.dispatchDateLabel}</p>
             </div>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-charcoal-muted">
+              <p className="text-xs font-semibold text-charcoal-muted">
                 Courier Transit
               </p>
               <p className="mt-1 font-display text-xl sm:text-2xl text-charcoal">
@@ -113,7 +113,7 @@ export default function DeliveryEstimator({
               <p className="text-xs text-charcoal-muted">{estimate.courierMode}</p>
             </div>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-rosegold-dark">
+              <p className="text-xs font-semibold text-rosegold-dark">
                 Total Expected
               </p>
               <p className="mt-1 font-display text-xl sm:text-2xl text-gold-dark">

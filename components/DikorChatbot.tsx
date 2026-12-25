@@ -274,7 +274,7 @@ export default function DikorChatbot() {
           role="dialog"
           aria-modal="false"
           aria-label="DIKOR Studio Assistant"
-          className="studio-chat fixed right-3 z-[60] flex w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-charcoal/15 bg-cream shadow-xl outline-none md:right-6 md:w-[360px]"
+          className="studio-chat fixed right-3 z-[60] flex w-[min(21rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-lg border border-charcoal/15 bg-cream shadow-md outline-none md:right-6 md:w-[360px]"
         >
           {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-[#9E7B34]/40 shrink-0 bg-charcoal py-1 pl-4 pr-1 text-cream">
@@ -455,7 +455,7 @@ export default function DikorChatbot() {
               <button
                 type="submit"
                 disabled={busy || !input.trim()}
-                className="min-h-[44px] shrink-0 cursor-pointer rounded-sm bg-[#1C1917] px-4 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#FAF7F2] transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-[44px] shrink-0 cursor-pointer rounded-sm bg-[#1C1917] px-4 py-2 text-xs font-semibold text-[#FAF7F2] transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9E7B34] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Send
               </button>

@@ -83,7 +83,6 @@ export default function TermsPage() {
       />
       <SectionHeading
         as="h1"
-        eyebrow="DIKOR · A Brand of Qanimo"
         title="Terms & Conditions"
         sub="Clear terms governing custom PLA miniatures, checkout payment terms, guest WhatsApp orders, photo retention, and pan-India insured delivery."
       />

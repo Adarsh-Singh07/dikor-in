@@ -36,7 +36,6 @@ export default function FaqPage() {
 
       <SectionHeading
         as="h1"
-        eyebrow="DIKOR · Help & Pricing"
         title="Frequently asked questions"
         sub="Photos, payment, approval and delivery."
       />

@@ -82,16 +82,16 @@ function CategoryRows({ products }: { products: DBProduct[] | null }) {
   return (
     <section id="categories-scene" className="mx-auto max-w-5xl scroll-mt-16 px-4 py-7 md:py-16">
       <h2 className="mb-4 font-display text-2xl text-charcoal sm:text-4xl">Choose a keepsake</h2>
-      <div className="grid gap-2 sm:grid-cols-3 sm:gap-5">
+      <div className="grid divide-y divide-charcoal/15 sm:grid-cols-3 sm:gap-5 sm:divide-y-0">
         {rows.map((item) => (
-          <article key={item.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-charcoal/10 bg-white/60 p-2 sm:block sm:p-4">
+          <article key={item.id} className="flex min-w-0 items-center gap-3 py-4 sm:flex-col sm:items-stretch sm:py-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img width={320} height={320} src={item.image || "/images/decor.webp"} alt=""
-              className="h-20 w-20 shrink-0 rounded-lg object-contain sm:h-auto sm:w-full" />
-            <div className="min-w-0 break-words sm:pt-4">
-              <h3 className="font-display text-lg leading-tight sm:text-2xl">{item.title}</h3>
-              <p className="mt-1 text-sm font-medium text-rosegold-dark">{item.price}</p>
-              <div className="flex flex-wrap items-center gap-x-3 text-xs font-semibold">
+              className={`h-24 w-24 shrink-0 rounded-md bg-[#eee2d1] sm:h-auto sm:aspect-square sm:w-full ${item.id==="prod_dogs"?"object-contain":"object-cover"}`} />
+            <div className="flex min-w-0 flex-1 flex-col break-words">
+              <h3 className="font-display text-lg leading-tight sm:min-h-[2.5em] sm:text-xl lg:min-h-0 lg:text-2xl">{item.title}</h3>
+              <p className="mt-auto pt-1 text-sm font-medium text-rosegold-dark">{item.price}</p>
+              <div className="flex flex-wrap items-center gap-x-3 text-xs font-semibold sm:gap-x-4">
                 <Link className="inline-flex min-h-11 items-center hover:underline" href={`/order?product=${encodeURIComponent(item.id)}`}>Order now →</Link>
                 {["prod_dogs","prod_cats","prod_gifting"].includes(item.id) &&
                   <Link href={"/keepsakes/"+item.id.slice(5)} aria-label={"View details for "+item.title}

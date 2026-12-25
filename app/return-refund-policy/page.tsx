@@ -72,7 +72,6 @@ export default function ReturnRefundPolicyPage() {
       />
       <SectionHeading
         as="h1"
-        eyebrow="DIKOR · A Brand of Qanimo"
         title="Return, Cancellation & Refund Policy"
         sub="Clear terms for bespoke PLA keepsakes, 360-degree pre-dispatch video approval, cancellations, and 48-hour transit damage replacement."
       />

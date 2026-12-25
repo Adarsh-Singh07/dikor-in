@@ -25,7 +25,6 @@ export default function GiftingKeepsakesPage() {
 
       <SectionHeading
         as="h1"
-        eyebrow="Gifting"
         title="Custom Gifting"
         sub="Personalised 3D name signs, and custom sculptural gifts quoted directly on WhatsApp."
       />

@@ -97,16 +97,12 @@ export default function GalleryPage() {
   return (
     <div className="mx-auto flex min-h-screen max-w-7xl flex-col px-4 pt-20 md:px-8 md:pt-28 min-[960px]:pb-24">
       <div className="mb-5 max-w-2xl sm:mb-9">
-        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-rosegold-dark">
-          Studio Gallery · DIKOR
-        </p>
         <h1 className="mt-2 font-display text-3xl leading-tight text-charcoal sm:text-4xl md:text-5xl">
-          From our studio
+          Studio gallery
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-[#57534E] sm:text-base">
-          Explore pet miniatures and custom gifts, 3D printed in PLA and hand-painted in Jalandhar.
+          Pet miniatures and gifts, hand-painted in Jalandhar.
         </p>
-        <div className="mt-5 h-px w-20 bg-gold" />
       </div>
 
       <div role="group" aria-label="Filter gallery" className="help-dock z-20 grid grid-cols-4 gap-1 bg-cream max-[959px]:sticky max-[959px]:border-t max-[959px]:border-charcoal/15 sm:gap-3 min-[960px]:mb-10 min-[960px]:flex">
@@ -202,7 +198,7 @@ export default function GalleryPage() {
                           loading="lazy"
                         />
                       </div>
-                      <div className="mt-3 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.18em]">
+                      <div className="mt-3 flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-[0.18em]">
                         <span className="text-gold-dark">{p.category}</span>
                         <span className="text-[#57534E]">{priceSummary}</span>
                       </div>
@@ -216,7 +212,7 @@ export default function GalleryPage() {
                       {hasPrice ? (
                         <Link
                           href={`/order?product=${encodeURIComponent(p.id)}`}
-                          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm bg-charcoal px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-cream transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
+                          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-sm bg-charcoal px-5 py-2 text-xs font-bold text-cream transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
                         >
                           Order This Item
                         </Link>
@@ -225,7 +221,7 @@ export default function GalleryPage() {
                           href={whatsappOrderLink(`Hi DIKOR! I would like a quote for ${p.title}.`)}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex min-h-[44px] cursor-pointer items-center text-xs font-bold uppercase tracking-wider text-rosegold-dark underline underline-offset-4 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
+                          className="inline-flex min-h-[44px] cursor-pointer items-center text-xs font-bold text-rosegold-dark underline underline-offset-4 hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
                         >
                           Quote on WhatsApp
                         </a>
@@ -247,7 +243,7 @@ export default function GalleryPage() {
         )}
           <Link
             href="/order"
-            className="inline-flex min-h-[44px] cursor-pointer items-center rounded-sm bg-charcoal px-7 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-cream transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
+            className="inline-flex min-h-[44px] cursor-pointer items-center rounded-sm bg-charcoal px-7 py-2.5 text-xs font-bold text-cream transition-colors hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
           >
             Start Your Order
           </Link>

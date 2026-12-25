@@ -57,7 +57,6 @@ export default function CookiePolicyPage() {
       />
       <SectionHeading
         as="h1"
-        eyebrow="DIKOR · A Brand of Qanimo"
         title="Cookie Policy"
         sub="Transparent overview of essential session cookies, order draft storage, and Razorpay payment scripts used on dikor.in."
       />

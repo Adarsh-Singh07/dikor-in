@@ -24,7 +24,6 @@ export default function AboutPage() {
       />
       <SectionHeading
         as="h1"
-        eyebrow={`DIKOR · ${BRAND_ATTRIBUTION}`}
         title="Crafted in Jalandhar, kept for life."
         sub="Hand-painted miniatures made from your photos in Jalandhar."
       />

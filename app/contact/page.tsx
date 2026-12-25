@@ -44,7 +44,6 @@ export default function ContactPage() {
       />
       <SectionHeading
         as="h1"
-        eyebrow="DIKOR · A Brand of Qanimo"
         title="Contact our Jalandhar studio"
         sub="Talk directly with our studio artists for custom gifting quotes, photo checks, or order support."
       />
@@ -52,7 +51,7 @@ export default function ContactPage() {
       <div className="grid gap-8 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-5">
           <div className="border border-charcoal/15 bg-white p-6">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-dark">
+            <p className="text-xs font-bold text-gold-dark">
               Studio &amp; Legal Entity
             </p>
             <h2 className="mt-2 font-display text-2xl text-charcoal">
@@ -124,7 +123,7 @@ export default function ContactPage() {
           </div>
 
           <div className="border border-charcoal/15 bg-white p-6">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-rosegold-dark">
+            <p className="text-xs font-bold text-rosegold-dark">
               Direct Prefilled WhatsApp
             </p>
             <div className="mt-4 space-y-3">
@@ -151,7 +150,7 @@ export default function ContactPage() {
           <DeliveryEstimator />
 
           <div className="border border-charcoal/15 bg-white p-6">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-dark">
+            <p className="text-xs font-bold text-gold-dark">
               Helpful Links
             </p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">

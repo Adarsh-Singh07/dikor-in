@@ -76,7 +76,6 @@ export default function PrivacyPolicyPage() {
       />
       <SectionHeading
         as="h1"
-        eyebrow="DIKOR · A Brand of Qanimo"
         title="Privacy Policy"
         sub="How DIKOR collects, secures, and automatically cleans up customer data, authentication records, and pet media."
       />

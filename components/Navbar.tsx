@@ -200,7 +200,7 @@ export default function Navbar() {
         <nav
           id="mobile-menu"
           aria-label="Mobile"
-          className="absolute right-3 top-full grid max-h-[calc(100dvh-5rem-env(safe-area-inset-top))] w-[min(18rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-xl border border-charcoal/10 bg-cream p-2 shadow-xl lg:hidden"
+          className="absolute right-3 top-full grid max-h-[calc(100dvh-5rem-env(safe-area-inset-top))] w-[min(18rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-xl border border-charcoal/10 bg-cream p-2 shadow-md lg:hidden"
         >
           {me && <p className="truncate px-3 py-2 text-sm font-bold">{me.name || "My account"}</p>}
           {mobileLinks.map(({ href, label, icon: Icon }) => (

@@ -45,7 +45,6 @@ export default async function KeepsakesPage() {
 
       <SectionHeading
         as="h1"
-        eyebrow="Dogs · Custom Keepsakes"
         title="Custom Dog Miniatures"
         sub={`Sculpted from your photos, PLA 3D printed, and hand-painted in ${DISPATCH_DAYS} studio days. Delivered across India in ${DELIVERY_WINDOW_TEXT}.`}
       />

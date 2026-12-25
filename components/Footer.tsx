@@ -10,7 +10,7 @@ export default function Footer() {
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1.2fr]">
           <div>
             <Logo dark />
-            <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-gold-light">
+            <p className="mt-5 text-xs font-bold text-gold-light">
               DIKOR · A Brand of Qanimo
             </p>
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-cream/70">
@@ -18,7 +18,7 @@ export default function Footer() {
             </p>
           </div>
           <nav aria-label="Shop">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Shop</p>
+            <p className="text-xs font-bold text-gold-light">Shop</p>
             <ul className="mt-3 space-y-1 text-sm">
               {[["dogs","Custom dog miniatures"],["cats","Custom cat miniatures"],["gifting","Personalised 3D gifts"]].map(([slug,label]) =>
                 <li key={slug}><Link className="inline-flex min-h-11 items-center hover:text-gold-light" href={"/keepsakes/"+slug}>{label}</Link></li>)}
@@ -51,7 +51,7 @@ export default function Footer() {
             </ul>
           </nav>
           <nav aria-label="Help">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Help</p>
+            <p className="text-xs font-bold text-gold-light">Help</p>
             <ul className="mt-3 space-y-1 text-sm">
               <li>
                 <Link href="/about" className="inline-flex min-h-[44px] items-center hover:text-gold-light">
@@ -89,7 +89,7 @@ export default function Footer() {
             </ul>
           </nav>
           <nav aria-label="Policies">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Policies</p>
+            <p className="text-xs font-bold text-gold-light">Policies</p>
             <ul className="mt-3 space-y-1 text-sm">
               <li>
                 <Link
@@ -122,7 +122,7 @@ export default function Footer() {
             </ul>
           </nav>
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold-light">Studio &amp; Contact</p>
+            <p className="text-xs font-bold text-gold-light">Studio &amp; Contact</p>
             <ul className="mt-3 space-y-1 text-sm">
               <li>
                 <a href="tel:+919878070123" className="inline-flex min-h-[44px] items-center hover:text-gold-light">

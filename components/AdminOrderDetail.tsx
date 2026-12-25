@@ -273,7 +273,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
 
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-[0.24em] text-gold-dark">
+            <p className="text-xs font-bold text-gold-dark">
               {order.category} · #{order.id}
             </p>
             <h1 className="mt-1 break-words font-display text-3xl text-charcoal md:text-4xl">{order.title}</h1>
@@ -295,7 +295,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
           <button
             type="button"
             onClick={() => setNotice("")}
-            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs uppercase tracking-wider text-[#1D4E32] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
+            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs text-[#1D4E32] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Dismiss
           </button>
@@ -311,7 +311,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
           <button
             type="button"
             onClick={() => setError("")}
-            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs uppercase tracking-wider text-[#7D2B33] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
+            className="min-h-[44px] shrink-0 rounded-sm px-2 text-xs text-[#7D2B33] underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark"
           >
             Dismiss
           </button>
@@ -323,10 +323,10 @@ export default function AdminOrderDetail({ id }: { id: string }) {
           {/* Itemized Order Breakdown (when order.items is present) */}
           {Array.isArray(order.items) && order.items.length > 0 && (
             <Reveal>
-              <div className="rounded-sm border border-charcoal/10 bg-white p-5 sm:p-6 md:p-8">
+              <div className="border-t border-charcoal/20 pt-6">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-display text-2xl text-charcoal">
-                    Order Items ({order.items.length})
+                    Items ({order.items.length})
                   </h2>
                   <span className="font-display text-xl text-gold-dark">
                     {order.totalPrice ? inr(order.totalPrice) : "WhatsApp Quote"}
@@ -352,7 +352,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                           </div>
                         )}
                         <div className="min-w-0">
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-rosegold-dark">
+                          <p className="text-xs font-semibold text-rosegold-dark">
                             {it.category} · Qty {it.quantity}
                           </p>
                           <p className="break-words font-display text-lg font-bold text-charcoal">
@@ -390,10 +390,10 @@ export default function AdminOrderDetail({ id }: { id: string }) {
 
           {/* Reference Photos & Cleanup */}
           <Reveal>
-            <div className="rounded-sm border border-charcoal/10 bg-white p-5 sm:p-6 md:p-8">
+            <div className="border-t border-charcoal/20 pt-6">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-display text-2xl text-charcoal">
-                  Reference Photos ({order.photos?.length || 0})
+                  Reference photos ({order.photos?.length || 0})
                 </h2>
                 {order.photos && order.photos.length > 1 && !order.photosPurgedAt && (
                   !confirmPurge ? (
@@ -493,7 +493,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
             <GhostButton disabled={busy} onClick={()=>patch({studioNotes},"Notes saved.")}>Save notes</GhostButton>
           </section>
           <Reveal>
-            <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
+            <div className="border-t border-charcoal/20 pt-6">
               <h2 className="mb-4 font-display text-2xl text-charcoal">
                 Price and timeline
               </h2>
@@ -541,8 +541,8 @@ export default function AdminOrderDetail({ id }: { id: string }) {
 
           {/* Shipping Details */}
           <Reveal>
-            <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
-              <h2 className="mb-4 font-display text-2xl text-charcoal">Courier &amp; AWB Details</h2>
+            <div className="border-t border-charcoal/20 pt-6">
+              <h2 className="mb-4 font-display text-2xl text-charcoal">Shipping</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Courier Partner">
                   <input
@@ -581,10 +581,10 @@ export default function AdminOrderDetail({ id }: { id: string }) {
             </div>
           </Reveal>
 
-          {/* Send Custom Email to Customer */}
+          {/* Email customer */}
           <Reveal>
-            <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
-              <h2 className="mb-2 font-display text-2xl text-charcoal">Send Custom Email to Customer</h2>
+            <div className="border-t border-charcoal/20 pt-6">
+              <h2 className="mb-2 font-display text-2xl text-charcoal">Email customer</h2>
               <p className="mb-4 text-xs text-charcoal-muted">
                 Recipient: <strong>{order.customerEmail || "No email on file"}</strong>
               </p>
@@ -617,7 +617,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
 
           {/* Status Pipeline Step Advance */}
           <Reveal>
-            <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
+            <div className="border-t border-charcoal/20 pt-6">
               <h2 className="mb-4 font-display text-2xl text-charcoal">Order status</h2>
               {record && <p className="mb-4 break-words text-sm">{["Manual payment",record.method,record.date,record.reference].filter(Boolean).join(" · ")}</p>}
               {!paid && order.status!=="cancelled" &&
@@ -656,8 +656,8 @@ export default function AdminOrderDetail({ id }: { id: string }) {
 
           {/* Audit Log */}
           <Reveal>
-            <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
-              <h2 className="mb-4 font-display text-2xl text-charcoal">Event Audit Log</h2>
+            <div className="border-t border-charcoal/20 pt-6">
+              <h2 className="mb-4 font-display text-2xl text-charcoal">Order history</h2>
               {events.length === 0 ? (
                 <p className="text-xs text-charcoal-muted">No events recorded yet.</p>
               ) : (
@@ -665,7 +665,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                   {events.map((ev: OrderEvent, idx: number) => (
                     <li key={idx} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-start sm:justify-between">
                       <div>
-                        <span className="rounded-sm border border-charcoal/15 bg-[#FAF7F2] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-charcoal">
+                        <span className="rounded-sm border border-charcoal/15 bg-[#FAF7F2] px-2.5 py-0.5 text-xs font-semibold text-charcoal">
                           {STATUS_LABELS[ev.status as OrderStatus] || ev.status}
                         </span>
                         <span className="ml-2 text-xs font-semibold text-charcoal-soft">
@@ -685,8 +685,8 @@ export default function AdminOrderDetail({ id }: { id: string }) {
         {/* Sidebar Journey */}
         <div className="space-y-6 lg:sticky lg:top-28 lg:self-start">
           <Reveal delay={0.1}>
-            <div className="rounded-sm border border-charcoal/10 bg-white p-6 md:p-8">
-              <h2 className="mb-5 font-display text-2xl text-charcoal">Journey</h2>
+            <div className="border-t border-charcoal/20 pt-6">
+              <h2 className="mb-5 font-display text-2xl text-charcoal">Progress</h2>
               <OrderTimeline status={order.status} />
               <div className="mt-6 space-y-2 border-t border-charcoal/10 pt-5 text-xs">
                 <div className="flex justify-between">
@@ -701,7 +701,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                   href={waUpdateUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm bg-[#1D4E32] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#163C26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm bg-[#1D4E32] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#163C26] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-dark focus-visible:ring-offset-2"
                 >
                   WhatsApp Customer
                 </a>
@@ -709,7 +709,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(true)}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#7D2B33] transition-colors hover:bg-[#F3DFDF]"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] px-4 py-2 text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF]"
                   >
                     Delete Order
                   </button>
