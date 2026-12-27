@@ -1,0 +1,19 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm ci
+    build:
+      commands:
+        - env | grep -E '^(SUPABASE_|DATABASE_URL|DIRECT_URL|DIKOR_|R2_|CRON_|RAZORPAY_|RESEND_|AGNES_|SEEK100M_)' >> .env.production
+        - env | grep -E '^NEXT_PUBLIC_' >> .env.production
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - .next/cache/**/*
+      - node_modules/**/*
