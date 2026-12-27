@@ -93,7 +93,14 @@ export default function AdminOrderDetail({ id }: { id: string }) {
   const [trackingNumber, setTrackingNumber] = useState("");
   const [courierPartner, setCourierPartner] = useState("");
   const [studioNotes, setStudioNotes] = useState("");
-  const [payment, setPayment] = useState<{ id: string; mode: string; status: string; amount: number; refundedPaise: number } | null>(null);
+  const [payment, setPayment] = useState<{
+    id: string;
+    mode: string;
+    status: string;
+    amount: number;
+    refundedPaise: number;
+    refund?: { id?: string | null; status?: string; speed?: string; amountPaise?: number; arn?: string | null; createdAt?: string } | null;
+  } | null>(null);
   const [confirmRefund, setConfirmRefund] = useState(false);
   const [refundReason, setRefundReason] = useState("");
 
@@ -524,29 +531,23 @@ export default function AdminOrderDetail({ id }: { id: string }) {
             <Field label="Studio notes"><textarea value={studioNotes} onChange={e=>setStudioNotes(e.target.value)} className={inputCls}/></Field>
             <GhostButton disabled={busy} onClick={()=>patch({studioNotes},"Notes saved.")}>Save notes</GhostButton>
           </section>
+          {!paid && order.status !== "cancelled" && (
           <Reveal>
             <div className="border-t border-charcoal/20 pt-6">
-              <h2 className="mb-4 font-display text-2xl text-charcoal">
-                Price and timeline
+              <h2 className="mb-1 font-display text-2xl text-charcoal">
+                Set quote price
               </h2>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <p className="mb-4 text-xs text-charcoal-muted">
+                Set the confirmed price for this custom order so the customer can pay online.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Total Price (INR)">
                   <input
                     type="number"
                     min={0}
                     className={`${inputCls} min-h-[44px]`}
-                    value={price} disabled={order.advancePaid}
+                    value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                  />
-                </Field>
-                <Field label="Timeline (Days)">
-                  <input
-                    type="number"
-                    min={1}
-                    max={90}
-                    className={`${inputCls} min-h-[44px]`}
-                    value={timelineDays}
-                    onChange={(e) => setTimelineDays(e.target.value)}
                   />
                 </Field>
               </div>
@@ -559,17 +560,17 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                   patch(
                     {
                       price: Number(price) || 0,
-                      timelineDays: Number(timelineDays) || 14,
-                      note: `Price and timeline saved (Total: ${inr(Number(price) || 0)})`,
+                      note: `Quote price set (Total: ${inr(Number(price) || 0)})`,
                     },
-                    "Price and timeline saved."
+                    "Quote price saved."
                   )
                 }
               >
-                Save price and timeline ({price ? inr(Number(price) || 0) : "Quote"})
+                Save quote price ({price ? inr(Number(price) || 0) : "Quote"})
               </GoldButton>
             </div>
           </Reveal>
+          )}
 
           {/* Shipping Details */}
           <Reveal>
@@ -740,9 +741,25 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                   </div>
                 )}
                 {payment && payment.refundedPaise > 0 && (
-                  <div className="flex justify-between text-[#7D2B33]">
-                    <span>Refunded</span>
-                    <span className="font-semibold tabular-nums">{inr(payment.refundedPaise / 100)}</span>
+                  <div className="space-y-1 rounded-md border border-[#7D2B33]/20 bg-[#FAEEEE] p-2.5 text-[#7D2B33]">
+                    <div className="flex justify-between font-semibold">
+                      <span>Refunded</span>
+                      <span className="tabular-nums">{inr(payment.refundedPaise / 100)}</span>
+                    </div>
+                    {payment.refund?.id && (
+                      <p className="break-all font-mono text-[11px]">ID: {payment.refund.id}</p>
+                    )}
+                    {payment.refund?.status && (
+                      <p className="text-[11px] capitalize">Status: {payment.refund.status}</p>
+                    )}
+                    {payment.refund?.arn && (
+                      <p className="break-all font-mono text-[11px]">ARN/RRN: {payment.refund.arn}</p>
+                    )}
+                    <p className="text-[11px]">
+                      {payment.refund?.speed === "optimum"
+                        ? "Expected: Instant (usually within minutes)."
+                        : "Expected: 5-7 working days to source account."}
+                    </p>
                   </div>
                 )}
               </div>

@@ -1,5 +1,6 @@
 import {createHmac,timingSafeEqual} from "node:crypto";
 import {getIntent,settle} from "@/lib/settlement";
+import {query} from "@/lib/pg";
 
 export async function POST(req:Request){
   const secret=process.env.RAZORPAY_WEBHOOK_SECRET;
@@ -11,10 +12,26 @@ export async function POST(req:Request){
   const id=req.headers.get("x-razorpay-event-id");
   if(!id) return new Response(null,{status:400});
   const {event,payload}=JSON.parse(raw);
-  if(!["payment.captured","order.paid","refund.processed","payment.refunded"].includes(event)) return new Response(null,{status:204});
+  if(!["payment.captured","order.paid","refund.created","refund.processed","refund.failed","payment.refunded"].includes(event)) return new Response(null,{status:204});
   const p=payload?.payment?.entity;
-  const paymentId=p?.id||payload?.refund?.entity?.payment_id;
+  const r=payload?.refund?.entity;
+  const paymentId=p?.id||r?.payment_id;
   if(!paymentId) return new Response(null,{status:400});
+  if(r){
+    const refundMeta={
+      id:r.id||null,
+      status:r.status||(event==="refund.processed"?"processed":event==="refund.failed"?"failed":"pending"),
+      speed:r.speed_processed||r.speed_requested||"normal",
+      amountPaise:Number(r.amount)||0,
+      arn:r.acquirer_data?.arn||r.acquirer_data?.rrn||null,
+      createdAt:r.created_at?new Date(r.created_at*1000).toISOString():new Date().toISOString(),
+    };
+    await query(
+      "update payments set raw=coalesce(raw,'{}'::jsonb)||jsonb_build_object('refund',$2::jsonb), updated_at=now() where txnid=$1",
+      [paymentId,JSON.stringify(refundMeta)]
+    ).catch(()=>{});
+    if(event==="refund.created"||event==="refund.failed") return Response.json({outcome:"refund_meta_updated"},{status:200});
+  }
   const orderId=p?.order_id || (await import("@/lib/razorpay")).getRazorpayClient().payments.fetch(paymentId).then(payment=>payment.order_id);
   const order=await orderId;
   if(!order||!await getIntent(order)) return new Response(null,{status:204});

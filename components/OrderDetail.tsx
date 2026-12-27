@@ -17,6 +17,7 @@ interface PaymentInfo {
   status: string;
   amount: number;
   refundedPaise: number;
+  refund?: { id?: string | null; status?: string; speed?: string; amountPaise?: number; arn?: string | null; createdAt?: string } | null;
   createdAt?: string;
 }
 
@@ -457,9 +458,25 @@ export default function OrderDetail({ id, backHref }: { id: string; backHref: st
                 </div>
               )}
               {payment && payment.refundedPaise > 0 && (
-                <div className="flex justify-between gap-2 text-[#7D2B33]">
-                  <dt>Refunded</dt>
-                  <dd className="font-semibold tabular-nums">{inr(payment.refundedPaise / 100)}</dd>
+                <div className="space-y-1 rounded-md border border-[#7D2B33]/20 bg-[#FAEEEE] p-2.5 text-[#7D2B33]">
+                  <div className="flex justify-between gap-2 font-semibold">
+                    <dt>Refunded</dt>
+                    <dd className="tabular-nums">{inr(payment.refundedPaise / 100)}</dd>
+                  </div>
+                  {payment.refund?.id && (
+                    <p className="break-all font-mono text-[11px]">ID: {payment.refund.id}</p>
+                  )}
+                  {payment.refund?.status && (
+                    <p className="text-[11px] capitalize">Status: {payment.refund.status}</p>
+                  )}
+                  {payment.refund?.arn && (
+                    <p className="break-all font-mono text-[11px]">ARN/RRN: {payment.refund.arn}</p>
+                  )}
+                  <p className="text-[11px]">
+                    {payment.refund?.speed === "optimum"
+                      ? "Expected: Instant (usually within minutes)."
+                      : "Expected: 5-7 working days to your source account."}
+                  </p>
                 </div>
               )}
             </dl>

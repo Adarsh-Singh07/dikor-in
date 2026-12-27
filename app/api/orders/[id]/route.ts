@@ -39,6 +39,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
         status: String(paymentRow.status || ""),
         amount: Number(paymentRow.amount) || 0,
         refundedPaise: Number(paymentRow.raw?.refunded_paise) || 0,
+        refund: paymentRow.raw?.refund || null,
         createdAt: paymentRow.created_at,
       }
     : null;

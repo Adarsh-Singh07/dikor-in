@@ -66,6 +66,29 @@ export async function POST(req: NextRequest, { params }: Ctx) {
       },
     });
 
+    const refundAny = refund as unknown as {
+      id?: string;
+      status?: string;
+      speed_processed?: string;
+      speed_requested?: string;
+      acquirer_data?: { arn?: string; rrn?: string };
+      created_at?: number;
+    };
+    const refundMeta = {
+      id: refundAny.id || null,
+      status: refundAny.status || "pending",
+      speed: refundAny.speed_processed || refundAny.speed_requested || "normal",
+      amountPaise: refundPaise,
+      arn: refundAny.acquirer_data?.arn || refundAny.acquirer_data?.rrn || null,
+      createdAt: refundAny.created_at
+        ? new Date(refundAny.created_at * 1000).toISOString()
+        : new Date().toISOString(),
+    };
+    await query(
+      "update payments set raw=coalesce(raw,'{}'::jsonb)||jsonb_build_object('refund',$2::jsonb), updated_at=now() where txnid=$1",
+      [checkoutRow.payment_id, JSON.stringify(refundMeta)]
+    );
+
     await query(
       "insert into dikor_private.audit(action,actor,subject) values($1,$2,$3)",
       [`refund_initiated_${refundPaise}`, me.id, checkoutRow.payment_id]
@@ -94,6 +117,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
             status: paymentRow.status,
             amount: Number(paymentRow.amount) || 0,
             refundedPaise: Number(paymentRow.raw?.refunded_paise) || refundPaise + alreadyRefunded,
+            refund: paymentRow.raw?.refund || refundMeta,
             createdAt: paymentRow.created_at,
           }
         : null,
