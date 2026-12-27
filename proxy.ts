@@ -20,7 +20,8 @@ export function proxy(req: NextRequest) {
   headers.set("Content-Security-Policy",policy);
   const response=NextResponse.next({request:{headers}});
   response.headers.set("Content-Security-Policy",policy);
-  if(api||/^\/(admin|auth|order|dashboard|profile|invoice)(\/|$)/.test(path)) {
+  const isPublicCatalog = path === "/api/products" && (req.method === "GET" || req.method === "HEAD");
+  if ((api && !isPublicCatalog) || /^\/(admin|auth|order|dashboard|profile|invoice)(\/|$)/.test(path)) {
     response.headers.set("Cache-Control","private, no-store");
     response.headers.set("Referrer-Policy","no-referrer");
   }
