@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       return err("DIKOR orders only support INR currency", 400);
     }
 
-    if (!order.totalPrice || order.totalPrice < 100) {
+    if (!order.totalPrice || order.totalPrice < 1) {
       return err("Price isn't set yet. Our studio will confirm on WhatsApp.", 400);
     }
 

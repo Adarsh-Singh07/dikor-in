@@ -50,7 +50,7 @@ export function OrderList({orders, studio = false, empty}: {
           </div>
           <span className={due ? "font-medium text-[#853b32]" : "text-charcoal-soft"}>{orderStage(o)}</span>
           <span className="flex items-center justify-end gap-1 font-semibold tabular-nums">
-            {o.totalPrice ? inr(o.totalPrice) : "—"}
+            {o.totalPrice ? inr(o.totalPrice) : "Quote"}
             <ChevronRight className="md:hidden" size={16} aria-hidden />
           </span>
           <ChevronRight className="hidden md:block" size={16} aria-hidden />
