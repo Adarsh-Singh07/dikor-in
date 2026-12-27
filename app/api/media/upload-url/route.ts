@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
       url: signed.publicUrl,
     });
   } catch (error) {
-    console.error("Media upload unavailable");
+    console.error("Media upload unavailable:", error instanceof Error ? error.message : String(error));
     return err("Could not upload this file. Please retry or contact the studio.",503);
   }
 }
