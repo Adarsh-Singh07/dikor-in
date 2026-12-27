@@ -246,15 +246,12 @@ function CallbackHandler() {
         return;
       }
 
-      refresh();
       setStage(3);
       const dest =
         typeof data.redirectTo === "string" && data.redirectTo.startsWith("/")
           ? data.redirectTo
           : "/dashboard";
-      window.setTimeout(() => {
-        if (active) window.location.replace(dest);
-      }, 420);
+      window.location.replace(dest);
     };
 
     void run().catch(() => {

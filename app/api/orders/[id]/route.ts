@@ -28,9 +28,23 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   if (!order) return err("Order not found", 404);
 
   if(!mayAccess(me,order,token)) return err("Order access required",403);
-  if(me?.role!=="admin") return json({order:{...order,studioNotes:""}});
+  const paymentRow = (await query(
+    "select txnid, mode, status, amount, raw, created_at from payments where order_id=$1 order by created_at desc limit 1",
+    [order.id]
+  ))?.rows[0];
+  const payment = paymentRow
+    ? {
+        id: String(paymentRow.txnid || ""),
+        mode: String(paymentRow.mode || ""),
+        status: String(paymentRow.status || ""),
+        amount: Number(paymentRow.amount) || 0,
+        refundedPaise: Number(paymentRow.raw?.refunded_paise) || 0,
+        createdAt: paymentRow.created_at,
+      }
+    : null;
+  if(me?.role!=="admin") return json({order:{...order,studioNotes:""}, payment});
   const transaction=(await query("select raw from payments where order_id=$1 and mode='manual' and status='success' order by created_at desc limit 1",[order.id]))?.rows[0]?.raw;
-  return json({order,transaction});
+  return json({order,transaction,payment});
 }
 
 // PATCH /api/orders/[id]: admin manages all fields; signed-in owner can attach/update reference photos

@@ -91,8 +91,11 @@ export default function AdminOrderDetail({ id }: { id: string }) {
   const [transaction,setTransaction]=useState({reference:"",date:"",method:""});
 
   const [trackingNumber, setTrackingNumber] = useState("");
-  const [courierPartner, setCourierPartner] = useState("BlueDart Express");
+  const [courierPartner, setCourierPartner] = useState("");
   const [studioNotes, setStudioNotes] = useState("");
+  const [payment, setPayment] = useState<{ id: string; mode: string; status: string; amount: number; refundedPaise: number } | null>(null);
+  const [confirmRefund, setConfirmRefund] = useState(false);
+  const [refundReason, setRefundReason] = useState("");
 
   // Custom Email Form
   const [emailSubject, setEmailSubject] = useState("");
@@ -108,10 +111,10 @@ export default function AdminOrderDetail({ id }: { id: string }) {
     setTimelineDays(String(o.timelineDays || 14));
     setTransaction({reference:"",date:"",method:""});
     setTrackingNumber(o.trackingNumber || "");
-    setCourierPartner(o.courierPartner || "BlueDart Express");
+    setCourierPartner(o.courierPartner || "");
     setStudioNotes(o.studioNotes || "");
     if (!emailSubject) {
-      setEmailSubject(`Update on your DIKOR Order #${o.id} (${o.title})`);
+      setEmailSubject(`Update on your DIKOR Order ${o.id} (${o.title})`);
     }
   };
 
@@ -123,6 +126,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
         if (!live) return;
         syncFromOrder(d.order);
         if(d.transaction)setRecord(d.transaction);
+        if(d.payment)setPayment(d.payment);
       } catch (e) {
         if (live) setError(e instanceof Error ? e.message : "Could not load order");
       } finally {
@@ -227,12 +231,40 @@ export default function AdminOrderDetail({ id }: { id: string }) {
   const origin = typeof window !== "undefined" ? window.location.origin : "https://dikor.in";
   const trackUrl = `${origin}/dashboard/orders/${order.id}?token=${order.trackingToken}`;
 
+  const handleRefund = async () => {
+    if (!order || busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}/refund`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: refundReason.trim() || "Studio refund before printing" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Refund failed.");
+        return;
+      }
+      if (data.order) syncFromOrder(data.order);
+      if (data.payment) setPayment(data.payment);
+      setConfirmRefund(false);
+      setRefundReason("");
+      setNotice(`Refund initiated (${data.refundId || "Razorpay"}) for ${inr(data.refundAmount || 0)}. Webhook will sync final status automatically.`);
+    } catch {
+      setError("Network error while initiating refund.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // Tailored WhatsApp message based on current order status
-  let waMessage = `Hi ${order.customerName}, update on your DIKOR 3D order #${order.id} (${order.title}): Current status is "${STATUS_LABELS[order.status] || order.status}". View live progress: ${trackUrl}`;
+  let waMessage = `Hi ${order.customerName}, update on your DIKOR 3D order ${order.id} (${order.title}): Current status is "${STATUS_LABELS[order.status] || order.status}". View live progress: ${trackUrl}`;
   if (!order.advancePaid && order.totalPrice > 0) {
-    waMessage=`Hi ${order.customerName}, please pay ${inr(order.totalPrice)} for DIKOR order #${order.id} so we can start crafting. ${trackUrl}`;
+    waMessage=`Hi ${order.customerName}, please pay ${inr(order.totalPrice)} for DIKOR order ${order.id} so we can start crafting. ${trackUrl}`;
   } else if (order.status === "shipped") {
-    waMessage = `Hi ${order.customerName}, Order #${order.id} (${order.title}) has shipped via ${order.courierPartner || "BlueDart Express"} (AWB: ${order.trackingNumber || "updating"}). Track: ${trackUrl}`;
+    waMessage = `Hi ${order.customerName}, Order ${order.id} (${order.title}) has shipped${order.courierPartner?.trim() ? ` via ${order.courierPartner}` : ""}${order.trackingNumber?.trim() ? ` (AWB: ${order.trackingNumber})` : ""}. Track: ${trackUrl}`;
   }
 
   const waDigits = normalizePhoneForWa(order.customerPhone);
@@ -273,8 +305,8 @@ export default function AdminOrderDetail({ id }: { id: string }) {
 
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-xs font-bold text-gold-dark">
-              {order.category} · #{order.id}
+            <p className="font-mono text-xs font-semibold text-gold-dark">
+              {order.category} · {order.id}
             </p>
             <h1 className="mt-1 break-words font-display text-3xl text-charcoal md:text-4xl">{order.title}</h1>
             <p className="mt-1 break-words text-xs text-charcoal-muted">
@@ -549,7 +581,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                     className={`${inputCls} min-h-[44px]`}
                     value={courierPartner}
                     onChange={(e) => setCourierPartner(e.target.value)}
-                    placeholder="BlueDart Express / Delhivery"
+                    placeholder="Enter courier name"
                   />
                 </Field>
                 <Field label="Air Waybill (AWB) / Tracking Number">
@@ -557,7 +589,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                     className={`${inputCls} min-h-[44px]`}
                     value={trackingNumber}
                     onChange={(e) => setTrackingNumber(e.target.value)}
-                    placeholder="BLUEDART-84920492"
+                    placeholder="Enter tracking number"
                   />
                 </Field>
               </div>
@@ -690,12 +722,87 @@ export default function AdminOrderDetail({ id }: { id: string }) {
               <OrderTimeline status={order.status} />
               <div className="mt-6 space-y-2 border-t border-charcoal/10 pt-5 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-charcoal-muted">
-                    Payment
+                  <span className="text-charcoal-muted">Payment</span>
+                  <span className="font-bold">
+                    {payment?.status === "refunded"
+                      ? "Refunded"
+                      : payment?.status === "partial_refund"
+                        ? "Partial refund"
+                        : paid
+                          ? "Paid"
+                          : "Pending"}
                   </span>
-                  <span className="font-bold">{paid ? "Paid" : "Pending"}</span>
                 </div>
+                {payment?.id && (
+                  <div className="flex flex-col gap-0.5 pt-1">
+                    <span className="text-charcoal-muted">Razorpay Payment ID</span>
+                    <span className="break-all font-mono text-[11px] font-semibold text-charcoal">{payment.id}</span>
+                  </div>
+                )}
+                {payment && payment.refundedPaise > 0 && (
+                  <div className="flex justify-between text-[#7D2B33]">
+                    <span>Refunded</span>
+                    <span className="font-semibold tabular-nums">{inr(payment.refundedPaise / 100)}</span>
+                  </div>
+                )}
               </div>
+
+              {Array.isArray(order.events) && order.events.some((ev) => /cancellation requested/i.test(ev.note || "")) && (
+                <div className="mt-4 rounded-lg border border-[#9E7B34]/35 bg-[#FDF6E7] px-3 py-2 text-xs font-medium text-[#7A5410]">
+                  Customer requested cancellation before printing.
+                </div>
+              )}
+
+              {payment?.mode === "razorpay" && payment.id.startsWith("pay_") && payment.refundedPaise < Math.round(payment.amount * 100) && (
+                <div className="mt-4 border-t border-charcoal/10 pt-4">
+                  {["photos_received", "advance_pending", "advance_paid", "balance_pending", "balance_paid"].includes(order.status) ? (
+                    !confirmRefund ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirmRefund(true)}
+                        className="inline-flex min-h-[44px] w-full items-center justify-center rounded-sm border border-[#7D2B33]/35 bg-[#FAEEEE] px-4 py-2 text-xs font-bold text-[#7D2B33] transition-colors hover:bg-[#F3DFDF] disabled:opacity-50"
+                      >
+                        Issue Razorpay Refund ({inr(payment.amount - payment.refundedPaise / 100)})
+                      </button>
+                    ) : (
+                      <div className="space-y-2 rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] p-3">
+                        <p className="text-[11px] font-semibold text-[#7D2B33]">
+                          Refund {inr(payment.amount - payment.refundedPaise / 100)} via Razorpay for {order.id}?
+                        </p>
+                        <input
+                          type="text"
+                          value={refundReason}
+                          onChange={(e) => setRefundReason(e.target.value)}
+                          placeholder="Reason (optional)"
+                          className="w-full rounded-sm border border-[#7D2B33]/25 bg-white px-2.5 py-2 text-xs text-charcoal"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={handleRefund}
+                            className="min-h-[44px] flex-1 rounded-sm bg-[#7D2B33] px-3 text-xs font-bold text-white hover:bg-[#622026] disabled:opacity-50"
+                          >
+                            {busy ? "Refunding..." : "Confirm Refund"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRefund(false)}
+                            className="min-h-[44px] flex-1 rounded-sm border border-charcoal/20 bg-white px-3 text-xs font-bold text-charcoal"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  ) : (
+                    <p className="text-[11px] text-charcoal-muted">
+                      PLA printing has started. Refunds are disabled.
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="mt-5 space-y-2 border-t border-charcoal/10 pt-4">
                 <a
                   href={waUpdateUrl}
@@ -716,7 +823,7 @@ export default function AdminOrderDetail({ id }: { id: string }) {
                 ) : (
                   <div className="space-y-2 rounded-sm border border-[#7D2B33]/30 bg-[#FAEEEE] p-3">
                     <p className="text-[11px] font-semibold text-[#7D2B33]">
-                      Permanently delete order #{order.id}?
+                      Permanently delete order {order.id}?
                     </p>
                     <div className="flex gap-2">
                       <button

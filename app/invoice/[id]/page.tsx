@@ -40,6 +40,7 @@ export default function InvoicePage() {
   const orderId = params.id as string;
 
   const [order, setOrder] = useState<OrderData | null>(null);
+  const [payment, setPayment] = useState<{ id: string; mode: string; status: string; amount: number; refundedPaise: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -54,6 +55,7 @@ export default function InvoicePage() {
         if (!active) return;
         if (res.ok && data.order) {
           setOrder(data.order);
+          if (data.payment) setPayment(data.payment);
         } else {
           setLoadError(data.error || "Could not load invoice for this order.");
         }
@@ -205,8 +207,20 @@ export default function InvoicePage() {
                 </div>
                 <div className="flex justify-between gap-4 sm:justify-end print:justify-end">
                   <dt>Order ID:</dt>
-                  <dd className="font-bold text-[#1C1917]">#{order.id}</dd>
+                  <dd className="font-bold text-[#1C1917]">{order.id}</dd>
                 </div>
+                {payment?.id && (
+                  <div className="flex justify-between gap-4 sm:justify-end print:justify-end">
+                    <dt>Payment ID:</dt>
+                    <dd className="font-mono font-bold text-[#1C1917]">{payment.id}</dd>
+                  </div>
+                )}
+                {payment?.mode && (
+                  <div className="flex justify-between gap-4 sm:justify-end print:justify-end">
+                    <dt>Payment Method:</dt>
+                    <dd className="font-semibold capitalize text-[#1C1917]">{payment.mode}</dd>
+                  </div>
+                )}
                 <div className="flex justify-between gap-4 sm:justify-end print:justify-end">
                   <dt>Issue Date:</dt>
                   <dd className="font-semibold text-[#1C1917]">{issueDate}</dd>
@@ -242,16 +256,18 @@ export default function InvoicePage() {
                 Dispatch &amp; Transit
               </h2>
               <p className="text-sm font-bold text-[#1C1917]">11-17d Insured Delivery</p>
-              <p className="mt-0.5 text-[#57534E]">
-                Courier Partner:{" "}
-                <span className="font-medium text-[#1C1917]">{order.courierPartner || "BlueDart Express"}</span>
-              </p>
-              <p className="text-[#57534E]">
-                Tracking AWB:{" "}
-                <span className="font-semibold text-[#1C1917]">
-                  {order.trackingNumber || "Assigned at studio dispatch"}
-                </span>
-              </p>
+              {order.courierPartner?.trim() && (
+                <p className="mt-0.5 text-[#57534E]">
+                  Courier Partner:{" "}
+                  <span className="font-medium text-[#1C1917]">{order.courierPartner}</span>
+                </p>
+              )}
+              {order.trackingNumber?.trim() && (
+                <p className="text-[#57534E]">
+                  Tracking AWB:{" "}
+                  <span className="font-semibold text-[#1C1917]">{order.trackingNumber}</span>
+                </p>
+              )}
               <p className="text-[#57534E]">Packaging: Insured cushioned protective packaging</p>
             </div>
           </section>
