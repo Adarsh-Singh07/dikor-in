@@ -81,6 +81,10 @@ export async function POST(req: NextRequest) {
     receipt = crypto.randomUUID();
     notes.dikor_order_id = order.id;
     notes.payment_type = payType;
+    if (order.customerName) notes.customer_name = order.customerName.slice(0, 120);
+    if (order.customerEmail) notes.customer_email = order.customerEmail.slice(0, 120);
+    if (order.title) notes.item_title = order.title.slice(0, 120);
+    notes.amount_inr = String(order.totalPrice);
   } else {
     return err("Select a DIKOR order first.",400);
   }

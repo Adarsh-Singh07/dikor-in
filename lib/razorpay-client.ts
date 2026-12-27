@@ -297,8 +297,12 @@ export async function startRazorpayCheckout(
         ...(params.customerPhone ? { contact: params.customerPhone } : {}),
       },
       notes: {
-        ...(params.orderId ? { orderId: params.orderId } : {}),
-        ...(params.paymentType ? { paymentType: params.paymentType } : {}),
+        ...(params.orderId ? { dikor_order_id: params.orderId } : {}),
+        ...(params.paymentType ? { payment_type: params.paymentType } : {}),
+        ...(params.customerName ? { customer_name: params.customerName.slice(0, 120) } : {}),
+        ...(params.customerEmail ? { customer_email: params.customerEmail.slice(0, 120) } : {}),
+        ...(params.customerPhone ? { customer_phone: params.customerPhone.slice(0, 40) } : {}),
+        ...(params.description ? { item: params.description.slice(0, 120) } : {}),
       },
       theme: {
         color: "#9E7B34",
