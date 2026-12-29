@@ -31,24 +31,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   };
   useEffect(() => {
-    // Recover implicit #access_token= fragments if Supabase OAuth landed directly on a page
-    if (typeof window !== "undefined" && window.location.hash.includes("access_token=")) {
-      const params = new URLSearchParams(window.location.hash.slice(1));
-      const accessToken = params.get("access_token");
-      if (accessToken) {
-        fetch("/api/auth/google", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ access_token: accessToken }),
-        })
-          .then((r) => (r.ok ? r.json() : null))
-          .then(() => {
-            window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
-          })
-          .catch(() => {})
-          .finally(refresh);
-        return;
-      }
+    // Supabase can return to the configured site root instead of the callback.
+    // Forward the fragment intact, without exchanging it a second time here.
+    const {pathname, hash} = window.location;
+    if (pathname.replace(/\/+$/, "") === "/auth/callback") return;
+    const response = new URLSearchParams(hash.slice(1));
+    if (response.has("access_token") || response.has("error_description")) {
+      window.location.replace("/auth/callback" + hash);
+      return;
     }
     refresh();
   }, []);

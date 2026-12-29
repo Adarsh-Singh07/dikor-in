@@ -1,17 +1,16 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
-import { useAuth } from "@/lib/client";
+import { returnPath } from "@/lib/oauth-return";
 
 type Stage = 0 | 1 | 2 | 3;
 
 const STAGE_COPY: Record<Stage, { title: string; detail: string }> = {
   0: { title: "Checking your account", detail: "Confirming your Google sign-in." },
   1: { title: "Verifying session", detail: "Securing your connection with DIKOR." },
-  2: { title: "Opening your studio", detail: "Loading your orders and cart." },
+  2: { title: "Signing you in", detail: "Checking your DIKOR session." },
   3: { title: "You are signed in", detail: "Taking you back now." },
 };
 
@@ -153,115 +152,82 @@ function CallbackCard({ stage }: { stage: Stage }) {
 }
 
 function CallbackHandler() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const { refresh } = useAuth();
   const [stage, setStage] = useState<Stage>(0);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const url = new URL(window.location.href);
+    const hash = new URLSearchParams(url.hash.slice(1));
+    let next = returnPath(url.searchParams.get("next"));
 
-    const fail = (msg: string, nextParam?: string | null) => {
-      if (!active) return;
-      const qs = new URLSearchParams();
-      qs.set("error", msg);
-      if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")) {
-        qs.set("next", nextParam);
-      }
-      router.replace(`/auth?${qs.toString()}`);
-    };
+    function fail(error: string) {
+      if (signal.aborted) return;
+      controller.abort();
+      const query = new URLSearchParams({ error, next, stay: "1" });
+      window.location.replace("/auth?" + query);
+    }
 
-    const run = async () => {
-      let storedNext: string | null = null;
+    const timer = window.setTimeout(() => {
+      fail("Google sign-in timed out. Please try again or use an email code.");
+    }, 20000);
+
+    async function finish() {
+      if (signal.aborted) return;
       try {
-        storedNext = window.localStorage.getItem("dikor_oauth_next");
-        if (storedNext) window.localStorage.removeItem("dikor_oauth_next");
-      } catch {
-        // ignore
-      }
-      const explicitNext = searchParams.get("next") || storedNext;
-      const urlErr = searchParams.get("error_description") || searchParams.get("error");
-      if (urlErr) {
-        fail(urlErr, explicitNext);
-        return;
+        const saved = sessionStorage.getItem("dikor_oauth_next");
+        sessionStorage.removeItem("dikor_oauth_next");
+        if (!url.searchParams.has("next")) next = returnPath(saved);
+      } catch { /* Storage is optional. */ }
+
+      // Clear credentials before any asynchronous work. Keep Next's history state.
+      window.history.replaceState(window.history.state, "", "/auth/callback");
+      if ([hash, url.searchParams].some(p => p.has("error") || p.has("error_description"))) {
+        return fail("Google sign-in was cancelled or declined. Please try again.");
       }
 
-      let accessToken = "";
-
-      // 1. Check URL hash fragment (implicit flow)
-      if (typeof window !== "undefined" && window.location.hash.includes("access_token=")) {
-        const hashParams = new URLSearchParams(window.location.hash.slice(1));
-        const hashErr = hashParams.get("error_description") || hashParams.get("error");
-        if (hashErr) {
-          fail(hashErr, explicitNext);
-          return;
-        }
-        accessToken = hashParams.get("access_token") || "";
+      let accessToken = hash.get("access_token");
+      const code = url.searchParams.get("code");
+      setStage(1);
+      if (!accessToken && code && supabase) {
+        const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+        if (signal.aborted) return;
+        if (!error) accessToken = data.session?.access_token ?? null;
       }
-
-      // 2. Check PKCE ?code= in browser where localStorage holds code_verifier
-      const code = searchParams.get("code");
-      if (!accessToken && code) {
-        if (!supabase) {
-          fail("Google authentication is not configured.", explicitNext);
-          return;
-        }
-        setStage(1);
-        const { data: exData, error: exErr } = await supabase.auth.exchangeCodeForSession(code);
-        if (exErr) {
-          const { data: sesData } = await supabase.auth.getSession();
-          if (sesData?.session?.access_token) {
-            accessToken = sesData.session.access_token;
-          } else {
-            fail(exErr.message || "Google sign-in code expired. Please try again.", explicitNext);
-            return;
-          }
-        } else if (exData?.session?.access_token) {
-          accessToken = exData.session.access_token;
-        }
-      }
-
-      // 3. Final fallback check on Supabase browser session
-      if (!accessToken && supabase) {
-        const { data: sesData } = await supabase.auth.getSession();
-        if (sesData?.session?.access_token) {
-          accessToken = sesData.session.access_token;
-        }
-      }
-
-      if (!accessToken) {
-        fail("Missing Google sign-in token. Please try signing in again.", explicitNext);
-        return;
-      }
+      // Never substitute an unrelated session left in storage by a previous account.
+      if (!accessToken) return fail("This Google sign-in link has expired. Please sign in again.");
 
       setStage(2);
-      const res = await fetch("/api/auth/google", {
-        method: "POST",
+      const response = await fetch("/api/auth/google", {
+        method: "POST", credentials: "same-origin", cache: "no-store", signal,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ access_token: accessToken, next: explicitNext }),
+        body: JSON.stringify({ access_token: accessToken, next }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        fail(data.error || "Google account verification failed.", explicitNext);
-        return;
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok || !result.user?.id) {
+        return fail(result?.error || "Google sign-in failed. Please try again or use an email code.");
       }
 
+      // Do not bounce between /dashboard and /auth when the cookie was not saved.
+      const check = await fetch("/api/auth/me", {credentials:"same-origin", cache:"no-store", signal});
+      const session = check.ok ? await check.json() : null;
+      if (signal.aborted) return;
+      if (session?.user?.id !== result.user.id) {
+        return fail("Your session wasn’t saved. Allow cookies for dikor.in and try again.");
+      }
       setStage(3);
-      const dest =
-        typeof data.redirectTo === "string" && data.redirectTo.startsWith("/")
-          ? data.redirectTo
-          : "/dashboard";
-      window.location.replace(dest);
-    };
+      window.location.replace(returnPath(result.redirectTo, next));
+    }
 
-    void run().catch(() => {
-      fail("Could not complete Google sign-in. Please try again.", searchParams.get("next"));
-    });
-
+    // React can replay effects on mount. Run only the surviving setup.
+    void Promise.resolve().then(finish).catch(() => {
+      fail("Could not finish Google sign-in. Please try again or use an email code.");
+    }).finally(() => window.clearTimeout(timer));
     return () => {
-      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
     };
-  }, [router, searchParams, refresh]);
+  }, []);
 
   return <CallbackCard stage={stage} />;
 }

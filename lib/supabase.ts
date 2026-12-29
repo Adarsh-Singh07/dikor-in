@@ -9,6 +9,8 @@ export const supabase = supabaseUrl && supabaseAnonKey
   ? createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
         flowType: "implicit",
+        // The callback is the only consumer of the OAuth response.
+        detectSessionInUrl: false,
         persistSession: true,
         autoRefreshToken: true,
       },
@@ -17,4 +19,18 @@ export const supabase = supabaseUrl && supabaseAnonKey
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(supabaseUrl && supabaseAnonKey && supabaseAnonKey.length > 20);
+}
+
+export async function startGoogleSignIn(next: string) {
+  if (!supabase) throw new Error("Use email sign-in while Google is unavailable.");
+  try {
+    sessionStorage.setItem("dikor_oauth_next", next);
+  } catch {
+    // Use the default dashboard if the browser blocks storage.
+  }
+  // Use one exact, allow-listed callback regardless of the checkout step.
+  return supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: window.location.origin + "/auth/callback" },
+  });
 }

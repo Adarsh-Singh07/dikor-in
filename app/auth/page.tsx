@@ -6,19 +6,11 @@ import { ArrowLeft, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GoldButton, Field, inputCls } from "@/components/ui";
 import { api, useAuth } from "@/lib/client";
-import { supabase } from "@/lib/supabase";
+import { returnPath } from "@/lib/oauth-return";
+import { startGoogleSignIn, supabase } from "@/lib/supabase";
 
 type ViewMode = "customer" | "admin";
 type OtpStep = "email" | "code";
-
-function sanitizeNext(raw: string | null): string {
-  if (!raw) return "";
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
-    return "";
-  }
-  return trimmed;
-}
 
 function GoogleGlyph() {
   return (
@@ -48,7 +40,7 @@ function AuthContent() {
   const searchParams = useSearchParams();
   const { me, loading: authLoading, refresh } = useAuth();
 
-  const nextUrl = sanitizeNext(searchParams.get("next"));
+  const nextUrl = returnPath(searchParams.get("next"), "");
   const initialError = searchParams.get("error") || "";
   const staySignedInView = searchParams.get("stay") === "1";
 
@@ -87,6 +79,13 @@ function AuthContent() {
     return () => clearInterval(timer);
   }, [cooldown]);
 
+  useEffect(() => {
+    // Returning via Back may restore a page with its button still disabled.
+    const reset = () => setGoogleBusy(false);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+
   const handleGoogleSignIn = async () => {
     setError("");
     setNotice("");
@@ -98,16 +97,7 @@ function AuthContent() {
     setGoogleBusy(true);
     try {
       const targetNext = nextUrl || "/dashboard";
-      try {
-        window.localStorage.setItem("dikor_oauth_next", targetNext);
-      } catch {
-        // ignore
-      }
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(targetNext)}`;
-      const { error: oauthErr } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo },
-      });
+      const { error: oauthErr } = await startGoogleSignIn(targetNext);
       if (oauthErr) {
         setError(oauthErr.message || "Could not start Google sign-in.");
         setGoogleBusy(false);

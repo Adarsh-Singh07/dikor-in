@@ -8,14 +8,7 @@ import { hashPassword } from "@/lib/crypto-auth";
 import { signSession, sessionCookie } from "@/lib/auth";
 import { err } from "@/lib/api-lib";
 
-function sanitizeNext(raw: string | null | undefined, fallback = "/dashboard"): string {
-  if (!raw || typeof raw !== "string") return fallback;
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\") || /[\r\n]/.test(trimmed)) {
-    return fallback;
-  }
-  return trimmed;
-}
+import { returnPath } from "@/lib/oauth-return";
 
 function defaultNameFromEmail(email: string): string {
   const local = email.split("@")[0] || "Customer";
@@ -63,8 +56,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null);
   const accessToken = typeof body?.access_token === "string" ? body.access_token.trim() : "";
-  const rawNext = typeof body?.next === "string" ? body.next : null;
-  const explicitNext = rawNext ? sanitizeNext(rawNext, "/dashboard") : null;
+  const redirectTo = returnPath(body?.next);
 
   if (!accessToken) {
     return err("Access token is required.", 400);
@@ -108,9 +100,6 @@ export async function POST(req: NextRequest) {
   await dikorDB.claimGuestOrders(user.id, user.email, user.phone);
 
   const token = await signSession(user.id, user.role);
-  const defaultDest = "/dashboard";
-  const redirectTo = explicitNext ? sanitizeNext(explicitNext, defaultDest) : defaultDest;
-
   const res = NextResponse.json({
     ok: true,
     user: publicUser(user),

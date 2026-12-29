@@ -7,7 +7,7 @@ import { ArrowLeft, Camera, FileText, Layers, Ruler, ShieldCheck, Check } from "
 import PhotoPicker from "./PhotoPicker";
 import { productPrice } from "@/lib/catalog";
 import { useAuth, api } from "@/lib/client";
-import { supabase } from "@/lib/supabase";
+import { startGoogleSignIn, supabase } from "@/lib/supabase";
 import { prefetchRazorpayCheckout, startRazorpayCheckout } from "@/lib/razorpay-client";
 import RazorpayCheckoutButton from "@/components/RazorpayCheckoutButton";
 import { GoldButton, GhostButton, Field, inputCls } from "@/components/ui";
@@ -865,6 +865,12 @@ export default function OrderBuilder({
 
   const phoneOk = /^[6-9]\d{9}$/.test(ownerPhone.replace(/\D/g, "").replace(/^(?:91|0)(?=\d{10}$)/, ""));
   const needsName = selectedProductCategory !== "Gifting" && !name.trim();
+  useEffect(() => {
+    const reset = () => setGoogleBusy(false);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+
   const handleGoogleSignIn = async () => {
     setOtpError("");
     setOtpMessage("");
@@ -872,11 +878,6 @@ export default function OrderBuilder({
     await persistCurrentDraft();
 
     const targetNext = "/order?resume=1";
-    try {
-      window.localStorage.setItem("dikor_oauth_next", targetNext);
-    } catch {
-      // ignore
-    }
     if (!supabase) {
       router.push(`/auth?next=${encodeURIComponent(targetNext)}`);
       return;
@@ -884,11 +885,7 @@ export default function OrderBuilder({
 
     setGoogleBusy(true);
     try {
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(targetNext)}`;
-      const { error: oauthErr } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo },
-      });
+      const { error: oauthErr } = await startGoogleSignIn(targetNext);
       if (oauthErr) {
         setOtpError(oauthErr.message || "Could not start Google sign-in.");
         setGoogleBusy(false);
