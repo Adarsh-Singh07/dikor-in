@@ -1,3 +1,4 @@
+import { validWriteOrigin } from "./lib/request-origin";
 import {NextResponse, type NextRequest} from "next/server";
 import {randomBytes} from "node:crypto";
 
@@ -5,11 +6,7 @@ export function proxy(req: NextRequest) {
   const path=req.nextUrl.pathname;
   const api=path.startsWith("/api/");
   if(api && !["GET","HEAD","OPTIONS"].includes(req.method) && path!=="/api/razorpay/webhook"){
-    const origin=req.headers.get("origin");
-    const host=req.headers.get("host");
-    if (req.headers.get("sec-fetch-site")==="cross-site" ||
-        (origin && origin!=="https://"+host && !( !process.env.VERCEL && origin==="http://"+host)) ||
-        (!origin && req.cookies.has("dikor_session") && req.headers.get("sec-fetch-site")!=="same-origin"))
+    if (!validWriteOrigin(req.headers, req.cookies.has("dikor_session")))
       return NextResponse.json({error:"Use this website to submit changes."},{status:403});
   }
   const nonce=randomBytes(18).toString("base64");
